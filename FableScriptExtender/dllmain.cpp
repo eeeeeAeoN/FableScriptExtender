@@ -30,30 +30,135 @@ inline void* GetMemberFunctionAddress(T_Function func) {
     return converter.void_ptr;
 }
 
+// =================================================================================
+// --- AUTOMATED RegisterMain Helper ---
+// This function contains all the boilerplate for setting up a script's Main thread.
+// Any quest script can call this from their RegisterMain() method.
+// =================================================================================
+inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunction) {
+    LogToFile("====================================");
+    LogToFile("=== AutoRegisterMain CALLED ===");
+    LogToFile("====================================");
+
+    char buffer[256];
+    sprintf_s(buffer, "pScriptBase = 0x%p", pScriptBase);
+    LogToFile(buffer);
+    sprintf_s(buffer, "pMainFunction = 0x%p", pMainFunction);
+    LogToFile(buffer);
+
+    try {
+        LogToFile("Allocating CSpawnedFunc...");
+        CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
+
+        sprintf_s(buffer, "pSpawnedFunc allocated at 0x%p", pSpawnedFunc);
+        LogToFile(buffer);
+
+        if (pSpawnedFunc) {
+            LogToFile("Creating 'Main' FableString...");
+            FableString mainStr("Main");
+
+            LogToFile("Calling CSpawnedFunc_Construct...");
+            CSpawnedFunc_Construct(pSpawnedFunc, mainStr, 0);
+            LogToFile("CSpawnedFunc_Construct completed");
+
+            // Get the base address for ASLR
+            DWORD base = (DWORD)GetModuleHandleA(NULL);
+            auto ASLR_local = [&](DWORD addr) { return (void**)((addr - 0x400000) + base); };
+
+            LogToFile("Setting VTable and thunk...");
+            pSpawnedFunc->pVTable = ASLR_local(0x12F5C24);
+            pSpawnedFunc->pThunkToMain = pMainFunction;
+            pSpawnedFunc->pOwnerScript = pScriptBase;
+
+            sprintf_s(buffer, "pVTable = 0x%p, pThunkToMain = 0x%p, pOwnerScript = 0x%p",
+                pSpawnedFunc->pVTable, pSpawnedFunc->pThunkToMain, pSpawnedFunc->pOwnerScript);
+            LogToFile(buffer);
+
+            LogToFile("Creating 'Class' FableString...");
+            FableString classStr("Class");
+
+            LogToFile("Calling AddSpawnedFunction_func...");
+            AddSpawnedFunction_func(pScriptBase, pSpawnedFunc, classStr);
+            LogToFile("AddSpawnedFunction_func completed");
+
+            LogToFile("=== Successfully created and registered 'Main' thread ===");
+        }
+        else {
+            LogToFile("!!! ERROR: pSpawnedFunc allocation failed (returned nullptr) !!!");
+        }
+        LogToFile("=== AutoRegisterMain finished successfully ===");
+    }
+    catch (...) {
+        LogToFile("!!!!!!!!!! C++ EXCEPTION CAUGHT IN AutoRegisterMain !!!!!!!!!!");
+    }
+}
+
 // --- Main Quest Logic ---
 void MyCustomQuestScript::Main() {
     LogToFile("====================================");
     LogToFile("=== MAIN CALLED ===");
     LogToFile("====================================");
+
+    char buffer[256];
+
     try {
         if (!g_bAPIReady) {
             LogToFile("!!! ERROR: API not ready. Cannot run Main. !!!");
             return;
         }
 
+        LogToFile("--- Showing message box ---");
         FableString messageStr("Hello from our new and improved API!");
         ShowMessageAndSuspend_API(*g_pDSTGame, messageStr, 5.0f);
+        LogToFile("--- Message box shown successfully ---");
 
-        //CScriptThing* pHero = GetHero_API(*g_pDSTGame);
-        //if (pHero) {
-         //   FableString effectName("LARGEFIRE");
-        //    FableString boneName("BONE"), scriptName("");
-        //    CreateEffect_OnThing_API(*g_pDSTGame, nullptr, effectName, pHero, boneName, scriptName, false, false);
-        //    LogToFile("    - Level-up effect created successfully!");
-       // }
+        LogToFile("--- Attempting to get Hero ---");
+        CScriptThing* pHero = GetHero_API(*g_pDSTGame);
+
+        sprintf_s(buffer, "pHero = 0x%p", pHero);
+        LogToFile(buffer);
+
+        if (pHero) {
+            LogToFile("--- Hero found! Attempting to create effect ---");
+
+            sprintf_s(buffer, "g_pDSTGame = 0x%p, *g_pDSTGame = 0x%p", g_pDSTGame, *g_pDSTGame);
+            LogToFile(buffer);
+
+            try {
+                LogToFile("Creating FableString objects...");
+                FableString effectName("LARGEFIRE");
+                FableString boneName("HEAD");
+                FableString scriptName("");
+                LogToFile("FableString objects created");
+
+                LogToFile("Allocating result buffer for effect...");
+                // Allocate enough space for a CScriptThing pointer (the game will fill this in)
+                CScriptThing* pResultEffect = (CScriptThing*)Game_malloc(256); // Allocate a reasonable buffer
+                memset(pResultEffect, 0, 256);
+
+                sprintf_s(buffer, "pResultEffect buffer at 0x%p", pResultEffect);
+                LogToFile(buffer);
+
+                LogToFile("Calling CreateEffect_OnThing_API...");
+                CreateEffect_OnThing_API(*g_pDSTGame, pResultEffect, effectName, pHero, boneName, scriptName, false, false);
+
+                sprintf_s(buffer, "pResultEffect after call = 0x%p", pResultEffect);
+                LogToFile(buffer);
+
+                LogToFile("--- LARGEFIRE effect created successfully on hero's head! ---");
+            }
+            catch (...) {
+                LogToFile("!!!!!!!!!! EXCEPTION in CreateEffect_OnThing_API call !!!!!!!!!!");
+            }
+        }
+        else {
+            LogToFile("!!! WARNING: GetHero_API returned nullptr !!!");
+        }
+
+        LogToFile("=== Main completed successfully ===");
     }
     catch (...) {
-        LogToFile("!!!!!!!!!! C++ EXCEPTION CAUGHT IN MyQuest_Main !!!!!!!!!!");
+        LogToFile("!!!!!!!!!! C++ EXCEPTION CAUGHT IN MyQuest_Main (outer try block) !!!!!!!!!!");
     }
 }
 
@@ -89,7 +194,7 @@ void MyCustomQuestScript::RegisterMain() {
             LogToFile("Setting VTable and thunk...");
             pSpawnedFunc->pVTable = ASLR_local(0x12F5C24);
             pSpawnedFunc->pThunkToMain = (void*)((DWORD)ASLR_local(0xCDD440));
-            pSpawnedFunc->pOwnerScript = this;
+            pSpawnedFunc->pOwnerScript = &this->base;
 
             sprintf_s(buffer, "pVTable = 0x%p, pThunkToMain = 0x%p, pOwnerScript = 0x%p",
                 pSpawnedFunc->pVTable, pSpawnedFunc->pThunkToMain, pSpawnedFunc->pOwnerScript);

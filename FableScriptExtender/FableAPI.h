@@ -9,6 +9,7 @@
 #include <fstream>
 #include <sstream>
 #include <ostream>
+#include <vector>
 
 // Windows header last
 #include <windows.h>
@@ -39,6 +40,7 @@ class CGameScriptInterfaceBase;
 struct MyCustomQuestScript;
 struct CScriptBase_Retail;
 class CScriptDataBase;
+struct CScriptThing;
 
 class CGameScriptInterfaceBase {
 public:
@@ -50,11 +52,13 @@ struct CScriptBase_Retail {
     char unknown_padding[60];
 };
 
+// --- MODIFIED: pOwnerScript is now the more generic CScriptBase_Retail* ---
+// This allows ANY script class (MyCustomQuestScript, CLuaQuestHost, etc.) to be the owner.
 struct CSpawnedFunc {
     void** pVTable;
     char unknown_padding1[48];
     void* pThunkToMain;
-    MyCustomQuestScript* pOwnerScript;
+    CScriptBase_Retail* pOwnerScript; // Formerly MyCustomQuestScript*
 };
 
 struct CCharString {
@@ -106,10 +110,8 @@ extern tCSpawnedFunc_Constructor        CSpawnedFunc_Construct;
 extern tAddSpawnedFunction              AddSpawnedFunction_func;
 extern void* pEmptyDataAlloc;
 extern tScriptAllocFunc                 pSunnyvaleDataAlloc_func;
-
-// --- NEW: Global pointer to the game's singleton script interface ---
-// This is a pointer-to-a-pointer, as found in your research.
 extern CGameScriptInterfaceBase** g_pDSTGame;
+
 
 // --- NEW: FableString RAII Wrapper ---
 // This class automatically manages the lifecycle of a CCharString
@@ -121,9 +123,8 @@ public:
     // Constructor: Creates a CCharString from a C-style string literal.
     FableString(const char* literal) {
         m_charString = { 0 }; // Important to zero-initialize
-        if (CCharString_Construct_Literal) {
+        if (CCharString_Construct_Literal)
             CCharString_Construct_Literal(&m_charString, literal, -1);
-        }
     }
 
     // Destructor: Automatically destroys the CCharString when the object goes out of scope.
@@ -156,3 +157,4 @@ public:
 
 // --- 4. API Initialization Function ---
 void InitializeFableAPI();
+
