@@ -24,12 +24,18 @@
     <ClInclude Include="FableAPI.h">
       <Filter>Source Files</Filter>
     </ClInclude>
+    <ClInclude Include="GameInterface.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="FableAPI.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="GameInterface.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

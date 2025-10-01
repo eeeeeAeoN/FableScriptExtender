@@ -1,0 +1,212 @@
+#include "GameInterface.h"
+
+// --- Global Function Pointer Definitions ---
+
+// (Batches 1-4 are here)
+tDestructor           Destructor_API = nullptr;
+tError                Error_API = nullptr;
+tTraceMessage         TraceMessage_API = nullptr;
+tValidate             Validate_API = nullptr;
+tSetDebugCameraType   SetDebugCameraType_API = nullptr;
+tDeactivateBoastUi    DeactivateBoastUi_API = nullptr;
+tIsXbox               IsXbox_API = nullptr;
+tNewScriptFrame       NewScriptFrame_API = nullptr;
+tStartScriptingEntity                 StartScriptingEntity_API = nullptr;
+tIsEntityUnderScriptedControl         IsEntityUnderScriptedControl_API = nullptr;
+tIsActiveThreadTerminating            IsActiveThreadTerminating_API = nullptr;
+tIsLevelLoaded                        IsLevelLoaded_API = nullptr;
+tIsRegionLoaded                       IsRegionLoaded_API = nullptr;
+tIsRegionLoadedAndPreloaded           IsRegionLoadedAndPreloaded_API = nullptr;
+tIsRegionDefLoaded                    IsRegionDefLoaded_API = nullptr;
+tGetRegionName                        GetRegionName_API = nullptr;
+tMsgIsLevelLoaded                     MsgIsLevelLoaded_API = nullptr;
+tMsgIsLevelUnloaded                   MsgIsLevelUnloaded_API = nullptr;
+tMsgOnLevelLoaded                     MsgOnLevelLoaded_API = nullptr;
+tMsgOnLevelUnloaded                   MsgOnLevelUnloaded_API = nullptr;
+tMsgIsRegionLoaded                    MsgIsRegionLoaded_API = nullptr;
+tMsgIsRegionUnloaded                  MsgIsRegionUnloaded_API = nullptr;
+tMsgOnRegionLoaded                    MsgOnRegionLoaded_API = nullptr;
+tMsgOnRegionUnloaded                  MsgOnRegionUnloaded_API = nullptr;
+tMsgOnRegionPreunload                 MsgOnRegionPreunload_API = nullptr;
+tMsgOnQuestCompleted                  MsgOnQuestCompleted_API = nullptr;
+tMsgOnAnyQuestCompleted               MsgOnAnyQuestCompleted_API = nullptr;
+tMsgOnQuestFailed                     MsgOnQuestFailed_API = nullptr;
+tMsgOnQuestCompletedBeforeScreenShown MsgOnQuestCompletedBeforeScreenShown_API = nullptr;
+tMsgOnQuestFailedBeforeScreenShown    MsgOnQuestFailedBeforeScreenShown_API = nullptr;
+tMsgOnQuestAccepted                   MsgOnQuestAccepted_API = nullptr;
+tMsgOnFeatAccepted                    MsgOnFeatAccepted_API = nullptr;
+tMsgIsBoastMade                       MsgIsBoastMade_API = nullptr;
+tMsgOnHeroCastSpell                       MsgOnHeroCastSpell_API = nullptr;
+tMsgOnHeroPickedPocket                    MsgOnHeroPickedPocket_API = nullptr;
+tMsgOnHeroPickedLock                      MsgOnHeroPickedLock_API = nullptr;
+tMsgOnFishingGameFinished                 MsgOnFishingGameFinished_API = nullptr;
+tMsgOnTavernGameFinished                  MsgOnTavernGameFinished_API = nullptr;
+tMsgOnHeroRewardedWithItemsFrom           MsgOnHeroRewardedWithItemsFrom_API = nullptr;
+tMsgOnChestOpeningCancelled               MsgOnChestOpeningCancelled_API = nullptr;
+tDontPopulateNextLoadedRegion             DontPopulateNextLoadedRegion_API = nullptr;
+tGetWanderingPopulationScriptDefNameInCurrentRegion GetWanderingPopulationScriptDefNameInCurrentRegion_API = nullptr;
+tGetWanderingPopulationScriptDefNameInRegion GetWanderingPopulationScriptDefNameInRegion_API = nullptr;
+tIsHeroAllowedHenchmenInCurrentRegion     IsHeroAllowedHenchmenInCurrentRegion_API = nullptr;
+tIsHeroAllowedHenchmenInRegion            IsHeroAllowedHenchmenInRegion_API = nullptr;
+tPostAddScriptedEntities                  PostAddScriptedEntities_API = nullptr;
+tIsPlayerHoldingUnsheatheRangedWeaponButton IsPlayerHoldingUnsheatheRangedWeaponButton_API = nullptr;
+tIsPlayerHoldingLockTargetButton          IsPlayerHoldingLockTargetButton_API = nullptr;
+tIsPlayerHoldingFireRangedWeaponButton    IsPlayerHoldingFireRangedWeaponButton_API = nullptr;
+tIsPlayerHoldingFirstPersonTargetingButton IsPlayerHoldingFirstPersonTargetingButton_API = nullptr;
+tIsHeroInProjectileWeaponMode             IsHeroInProjectileWeaponMode_API = nullptr;
+tGetHero                                  GetHero_API = nullptr;
+tGetHeroTargetedThing                     GetHeroTargetedThing_API = nullptr;
+tGetThingWithScriptName1                  GetThingWithScriptName_ByName_API = nullptr;
+tGetThingWithScriptName2                  GetThingWithScriptName_ByNameAndRegion_API = nullptr;
+tGetRandomThingWithScriptName             GetRandomThingWithScriptName_API = nullptr;
+tGetAllThingsWithScriptName               GetAllThingsWithScriptName_API = nullptr;
+tGetAllCreaturesInAreaWithScriptName      GetAllCreaturesInAreaWithScriptName_API = nullptr;
+tGetNearestWithScriptName                 GetNearestWithScriptName_API = nullptr;
+tGetFurthestWithScriptName                GetFurthestWithScriptName_API = nullptr;
+tGetAllThingsWithDefNameByDistanceFrom GetAllThingsWithDefNameByDistanceFrom_API = nullptr;
+tGetAllThingsWithDefName               GetAllThingsWithDefName_API = nullptr;
+tGetNearestWithDefName                 GetNearestWithDefName_API = nullptr;
+tGetFurthestWithDefName                GetFurthestWithDefName_API = nullptr;
+tGetThingWithUID                       GetThingWithUID_API = nullptr;
+tGetAllCreaturesExcludingHero          GetAllCreaturesExcludingHero_API = nullptr;
+tGetAllThingsInLevel                   GetAllThingsInLevel_API = nullptr;
+tIsThingWithThisUIDAlive               IsThingWithThisUIDAlive_API = nullptr;
+tRegisterTimer                         RegisterTimer_API = nullptr;
+tDeregisterTimer                       DeregisterTimer_API = nullptr;
+tSetTimer                              SetTimer_API = nullptr;
+tGetTimer                              GetTimer_API = nullptr;
+tCreateCreature                        CreateCreature_API = nullptr;
+tCreateCreatureNearby                  CreateCreatureNearby_API = nullptr;
+tCreateCreatureOnEntity                CreateCreatureOnEntity_API = nullptr;
+tTurnCreatureInto                      TurnCreatureInto_API = nullptr;
+tSetCreatureCreationDelayFrames        SetCreatureCreationDelayFrames_API = nullptr;
+tResetCreatureCreationDelayFrames      ResetCreatureCreationDelayFrames_API = nullptr;
+tCreateObject1                         CreateObject_WithRotation_API = nullptr;
+tCreateObject2                         CreateObject_NoRotation_API = nullptr;
+tCreateObjectOnEntity                  CreateObjectOnEntity_API = nullptr;
+
+// Batch 5
+tCreateEffect1        CreateEffect_AtPosition_API = nullptr;
+tCreateEffect2        CreateEffect_OnThing_API = nullptr;
+tCreateLight          CreateLight_API = nullptr;
+tCreateExperienceOrb  CreateExperienceOrb_API = nullptr;
+tCreateExplosion      CreateExplosion_API = nullptr;
+tCreatePhysicalBarrier CreatePhysicalBarrier_API = nullptr;
+tCreateRumble         CreateRumble_API = nullptr;
+tClearAllRumbles      ClearAllRumbles_API = nullptr;
+tRemoveThing          RemoveThing_API = nullptr;
+tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API = nullptr;
+tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API = nullptr;
+tShowOnScreenMessage3 ShowMessageAndSuspend_API = nullptr;
+
+
+// --- API Initialization Function Definition ---
+void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
+    LogToFile("--- Initializing Game Interface API from VTable ---");
+    if (!pInterface || !pInterface->pVTable) {
+        LogToFile("!!! CRITICAL: CGameScriptInterface pointer or VTable is null! API not initialized. !!!");
+        return;
+    }
+
+    void** pVTable = pInterface->pVTable;
+
+    // --- Batches 1-4 ---
+    Destructor_API = (tDestructor)pVTable[0];
+    Error_API = (tError)pVTable[1];
+    TraceMessage_API = (tTraceMessage)pVTable[2];
+    Validate_API = (tValidate)pVTable[3];
+    SetDebugCameraType_API = (tSetDebugCameraType)pVTable[4];
+    DeactivateBoastUi_API = (tDeactivateBoastUi)pVTable[5];
+    IsXbox_API = (tIsXbox)pVTable[6];
+    NewScriptFrame_API = (tNewScriptFrame)pVTable[7];
+    StartScriptingEntity_API = (tStartScriptingEntity)pVTable[8];
+    IsEntityUnderScriptedControl_API = (tIsEntityUnderScriptedControl)pVTable[9];
+    IsActiveThreadTerminating_API = (tIsActiveThreadTerminating)pVTable[10];
+    IsLevelLoaded_API = (tIsLevelLoaded)pVTable[11];
+    IsRegionLoaded_API = (tIsRegionLoaded)pVTable[12];
+    IsRegionLoadedAndPreloaded_API = (tIsRegionLoadedAndPreloaded)pVTable[13];
+    IsRegionDefLoaded_API = (tIsRegionDefLoaded)pVTable[14];
+    GetRegionName_API = (tGetRegionName)pVTable[15];
+    MsgIsLevelLoaded_API = (tMsgIsLevelLoaded)pVTable[16];
+    MsgIsLevelUnloaded_API = (tMsgIsLevelUnloaded)pVTable[17];
+    MsgOnLevelLoaded_API = (tMsgOnLevelLoaded)pVTable[18];
+    MsgOnLevelUnloaded_API = (tMsgOnLevelUnloaded)pVTable[19];
+    MsgIsRegionLoaded_API = (tMsgIsRegionLoaded)pVTable[20];
+    MsgIsRegionUnloaded_API = (tMsgIsRegionUnloaded)pVTable[21];
+    MsgOnRegionLoaded_API = (tMsgOnRegionLoaded)pVTable[22];
+    MsgOnRegionUnloaded_API = (tMsgOnRegionUnloaded)pVTable[23];
+    MsgOnRegionPreunload_API = (tMsgOnRegionPreunload)pVTable[24];
+    MsgOnQuestCompleted_API = (tMsgOnQuestCompleted)pVTable[25];
+    MsgOnAnyQuestCompleted_API = (tMsgOnAnyQuestCompleted)pVTable[26];
+    MsgOnQuestFailed_API = (tMsgOnQuestFailed)pVTable[27];
+    MsgOnQuestCompletedBeforeScreenShown_API = (tMsgOnQuestCompletedBeforeScreenShown)pVTable[28];
+    MsgOnQuestFailedBeforeScreenShown_API = (tMsgOnQuestFailedBeforeScreenShown)pVTable[29];
+    MsgOnQuestAccepted_API = (tMsgOnQuestAccepted)pVTable[30];
+    MsgOnFeatAccepted_API = (tMsgOnFeatAccepted)pVTable[31];
+    MsgIsBoastMade_API = (tMsgIsBoastMade)pVTable[32];
+    MsgOnHeroCastSpell_API = (tMsgOnHeroCastSpell)pVTable[52];
+    MsgOnHeroPickedPocket_API = (tMsgOnHeroPickedPocket)pVTable[53];
+    MsgOnHeroPickedLock_API = (tMsgOnHeroPickedLock)pVTable[54];
+    MsgOnFishingGameFinished_API = (tMsgOnFishingGameFinished)pVTable[55];
+    MsgOnTavernGameFinished_API = (tMsgOnTavernGameFinished)pVTable[56];
+    MsgOnHeroRewardedWithItemsFrom_API = (tMsgOnHeroRewardedWithItemsFrom)pVTable[57];
+    MsgOnChestOpeningCancelled_API = (tMsgOnChestOpeningCancelled)pVTable[58];
+    DontPopulateNextLoadedRegion_API = (tDontPopulateNextLoadedRegion)pVTable[59];
+    GetWanderingPopulationScriptDefNameInCurrentRegion_API = (tGetWanderingPopulationScriptDefNameInCurrentRegion)pVTable[60];
+    GetWanderingPopulationScriptDefNameInRegion_API = (tGetWanderingPopulationScriptDefNameInRegion)pVTable[61];
+    IsHeroAllowedHenchmenInCurrentRegion_API = (tIsHeroAllowedHenchmenInCurrentRegion)pVTable[62];
+    IsHeroAllowedHenchmenInRegion_API = (tIsHeroAllowedHenchmenInRegion)pVTable[63];
+    PostAddScriptedEntities_API = (tPostAddScriptedEntities)pVTable[64];
+    IsPlayerHoldingUnsheatheRangedWeaponButton_API = (tIsPlayerHoldingUnsheatheRangedWeaponButton)pVTable[65];
+    IsPlayerHoldingLockTargetButton_API = (tIsPlayerHoldingLockTargetButton)pVTable[66];
+    IsPlayerHoldingFireRangedWeaponButton_API = (tIsPlayerHoldingFireRangedWeaponButton)pVTable[67];
+    IsPlayerHoldingFirstPersonTargetingButton_API = (tIsPlayerHoldingFirstPersonTargetingButton)pVTable[68];
+    IsHeroInProjectileWeaponMode_API = (tIsHeroInProjectileWeaponMode)pVTable[69];
+    GetHero_API = (tGetHero)pVTable[70];
+    GetHeroTargetedThing_API = (tGetHeroTargetedThing)pVTable[71];
+    GetThingWithScriptName_ByName_API = (tGetThingWithScriptName1)pVTable[72];
+    GetThingWithScriptName_ByNameAndRegion_API = (tGetThingWithScriptName2)pVTable[73];
+    GetRandomThingWithScriptName_API = (tGetRandomThingWithScriptName)pVTable[74];
+    GetAllThingsWithScriptName_API = (tGetAllThingsWithScriptName)pVTable[75];
+    GetAllCreaturesInAreaWithScriptName_API = (tGetAllCreaturesInAreaWithScriptName)pVTable[76];
+    GetNearestWithScriptName_API = (tGetNearestWithScriptName)pVTable[77];
+    GetFurthestWithScriptName_API = (tGetFurthestWithScriptName)pVTable[78];
+    GetAllThingsWithDefNameByDistanceFrom_API = (tGetAllThingsWithDefNameByDistanceFrom)pVTable[79];
+    GetAllThingsWithDefName_API = (tGetAllThingsWithDefName)pVTable[80];
+    GetNearestWithDefName_API = (tGetNearestWithDefName)pVTable[81];
+    GetFurthestWithDefName_API = (tGetFurthestWithDefName)pVTable[82];
+    GetThingWithUID_API = (tGetThingWithUID)pVTable[83];
+    GetAllCreaturesExcludingHero_API = (tGetAllCreaturesExcludingHero)pVTable[84];
+    GetAllThingsInLevel_API = (tGetAllThingsInLevel)pVTable[85];
+    IsThingWithThisUIDAlive_API = (tIsThingWithThisUIDAlive)pVTable[86];
+    RegisterTimer_API = (tRegisterTimer)pVTable[87];
+    DeregisterTimer_API = (tDeregisterTimer)pVTable[88];
+    SetTimer_API = (tSetTimer)pVTable[89];
+    GetTimer_API = (tGetTimer)pVTable[90];
+    CreateCreature_API = (tCreateCreature)pVTable[91];
+    CreateCreatureNearby_API = (tCreateCreatureNearby)pVTable[92];
+    CreateCreatureOnEntity_API = (tCreateCreatureOnEntity)pVTable[93];
+    TurnCreatureInto_API = (tTurnCreatureInto)pVTable[94];
+    SetCreatureCreationDelayFrames_API = (tSetCreatureCreationDelayFrames)pVTable[95];
+    ResetCreatureCreationDelayFrames_API = (tResetCreatureCreationDelayFrames)pVTable[96];
+    CreateObject_WithRotation_API = (tCreateObject1)pVTable[97];
+    CreateObject_NoRotation_API = (tCreateObject2)pVTable[98];
+    CreateObjectOnEntity_API = (tCreateObjectOnEntity)pVTable[99];
+
+    // --- Batch 5 ---
+    CreateEffect_AtPosition_API = (tCreateEffect1)pVTable[100]; // 0x190
+    CreateEffect_OnThing_API = (tCreateEffect2)pVTable[101]; // 0x194
+    CreateLight_API = (tCreateLight)pVTable[102]; // 0x198
+    CreateExperienceOrb_API = (tCreateExperienceOrb)pVTable[103]; // 0x19C
+    CreateExplosion_API = (tCreateExplosion)pVTable[104]; // 0x1A0
+    CreatePhysicalBarrier_API = (tCreatePhysicalBarrier)pVTable[105]; // 0x1A4
+    CreateRumble_API = (tCreateRumble)pVTable[106]; // 0x1A8
+    ClearAllRumbles_API = (tClearAllRumbles)pVTable[107]; // 0x1AC
+    RemoveThing_API = (tRemoveThing)pVTable[108]; // 0x1B0
+    ShowOnScreenMessage_WithFont_API = (tShowOnScreenMessage1)pVTable[109]; // 0x1B4
+    ShowOnScreenMessage_WithTexture_API = (tShowOnScreenMessage2)pVTable[110]; // 0x1B8
+    ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
+
+    LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
+}
+

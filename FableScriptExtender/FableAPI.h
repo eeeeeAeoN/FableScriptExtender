@@ -105,7 +105,11 @@ extern tCScriptBase_Constructor         CScriptBase_Construct;
 extern tCSpawnedFunc_Constructor        CSpawnedFunc_Construct;
 extern tAddSpawnedFunction              AddSpawnedFunction_func;
 extern void* pEmptyDataAlloc;
-extern tScriptAllocFunc                 pSunnyvaleDataAlloc_func; // NEW: Pointer to the Sunnyvale data allocator
+extern tScriptAllocFunc                 pSunnyvaleDataAlloc_func;
+
+// --- NEW: Global pointer to the game's singleton script interface ---
+// This is a pointer-to-a-pointer, as found in your research.
+extern CGameScriptInterfaceBase** g_pDSTGame;
 
 // --- NEW: FableString RAII Wrapper ---
 // This class automatically manages the lifecycle of a CCharString
@@ -117,12 +121,14 @@ public:
     // Constructor: Creates a CCharString from a C-style string literal.
     FableString(const char* literal) {
         m_charString = { 0 }; // Important to zero-initialize
-        CCharString_Construct_Literal(&m_charString, literal, -1);
+        if (CCharString_Construct_Literal) {
+            CCharString_Construct_Literal(&m_charString, literal, -1);
+        }
     }
 
     // Destructor: Automatically destroys the CCharString when the object goes out of scope.
     ~FableString() {
-        if (m_charString.pStringData) {
+        if (m_charString.pStringData && CCharString_Destroy) {
             CCharString_Destroy(&m_charString);
         }
     }

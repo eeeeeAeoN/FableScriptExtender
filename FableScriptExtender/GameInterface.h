@@ -1,0 +1,231 @@
+#pragma once
+#include "FableAPI.h" // We need this for CCharString, etc.
+#include <list> // For std::list used in some message functions
+#include <vector> // For std::vector used in Thing management functions
+
+// --- Forward Declarations for new game types ---
+// These are placeholders so the compiler knows these types exist.
+struct CScriptThing;
+class CScriptGameResourceObjectScriptedThingBase;
+enum EScriptAIPriority;
+enum EHeroAbility;
+struct C3DVector;
+struct C2DVector;
+struct CRGBColour;
+
+
+// --- CGameScriptInterface VTable Function Typedefs ---
+
+// --- Batches 1-4 (Indices 0-99) ---
+typedef void(__thiscall* tDestructor)(CGameScriptInterfaceBase* This);
+typedef void(__thiscall* tError)(CGameScriptInterfaceBase* This, const CCharString* pErrorType, const CCharString* pMessage, const CCharString* pContext, unsigned int unknown);
+typedef void(__thiscall* tTraceMessage)(CGameScriptInterfaceBase* This, const CCharString* pMessage);
+typedef void(__thiscall* tValidate)(CGameScriptInterfaceBase* This);
+typedef void(__thiscall* tSetDebugCameraType)(CGameScriptInterfaceBase* This, int cameraType);
+typedef void(__thiscall* tDeactivateBoastUi)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsXbox)(CGameScriptInterfaceBase* This);
+typedef void(__thiscall* tNewScriptFrame)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tStartScriptingEntity)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, CScriptGameResourceObjectScriptedThingBase* pScriptObject, EScriptAIPriority ePriority);
+typedef bool(__thiscall* tIsEntityUnderScriptedControl)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
+typedef bool(__thiscall* tIsActiveThreadTerminating)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsLevelLoaded)(CGameScriptInterfaceBase* This, const CCharString* pLevelName);
+typedef bool(__thiscall* tIsRegionLoaded)(CGameScriptInterfaceBase* This, const CCharString* pRegionName);
+typedef bool(__thiscall* tIsRegionLoadedAndPreloaded)(CGameScriptInterfaceBase* This, const CCharString* pRegionName);
+typedef bool(__thiscall* tIsRegionDefLoaded)(CGameScriptInterfaceBase* This, const CCharString* pRegionDef);
+typedef const CCharString* (__thiscall* tGetRegionName)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tMsgIsLevelLoaded)(CGameScriptInterfaceBase* This, const CCharString* pLevelName);
+typedef bool(__thiscall* tMsgIsLevelUnloaded)(CGameScriptInterfaceBase* This, const CCharString* pLevelName);
+typedef bool(__thiscall* tMsgOnLevelLoaded)(CGameScriptInterfaceBase* This, std::list<CCharString>* pOutLevelNames);
+typedef bool(__thiscall* tMsgOnLevelUnloaded)(CGameScriptInterfaceBase* This, std::list<CCharString>* pOutLevelNames);
+typedef bool(__thiscall* tMsgIsRegionLoaded)(CGameScriptInterfaceBase* This, const CCharString* pRegionName);
+typedef bool(__thiscall* tMsgIsRegionUnloaded)(CGameScriptInterfaceBase* This, const CCharString* pRegionName);
+typedef bool(__thiscall* tMsgOnRegionLoaded)(CGameScriptInterfaceBase* This, CCharString* pOutRegionName);
+typedef bool(__thiscall* tMsgOnRegionUnloaded)(CGameScriptInterfaceBase* This, CCharString* pOutRegionName);
+typedef bool(__thiscall* tMsgOnRegionPreunload)(CGameScriptInterfaceBase* This, CCharString* pOutRegionName);
+typedef bool(__thiscall* tMsgOnQuestCompleted)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
+typedef bool(__thiscall* tMsgOnAnyQuestCompleted)(CGameScriptInterfaceBase* This, CCharString* pOutQuestName);
+typedef bool(__thiscall* tMsgOnQuestFailed)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
+typedef bool(__thiscall* tMsgOnQuestCompletedBeforeScreenShown)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
+typedef bool(__thiscall* tMsgOnQuestFailedBeforeScreenShown)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
+typedef bool(__thiscall* tMsgOnQuestAccepted)(CGameScriptInterfaceBase* This, CCharString* pOutQuestName);
+typedef bool(__thiscall* tMsgOnFeatAccepted)(CGameScriptInterfaceBase* This, int* pOutFeatID);
+typedef bool(__thiscall* tMsgIsBoastMade)(CGameScriptInterfaceBase* This, int boastID);
+typedef bool(__thiscall* tMsgOnHeroCastSpell)(CGameScriptInterfaceBase* This, EHeroAbility* pAbility);
+typedef bool(__thiscall* tMsgOnHeroPickedPocket)(CGameScriptInterfaceBase* This, CScriptThing* pTargetThing);
+typedef bool(__thiscall* tMsgOnHeroPickedLock)(CGameScriptInterfaceBase* This, CScriptThing* pTargetThing);
+typedef bool(__thiscall* tMsgOnFishingGameFinished)(CGameScriptInterfaceBase* This, CScriptThing* pFishingSpot);
+typedef bool(__thiscall* tMsgOnTavernGameFinished)(CGameScriptInterfaceBase* This, const CScriptThing* pGame);
+typedef bool(__thiscall* tMsgOnHeroRewardedWithItemsFrom)(CGameScriptInterfaceBase* This, CCharString* pOutContainerName);
+typedef bool(__thiscall* tMsgOnChestOpeningCancelled)(CGameScriptInterfaceBase* This);
+typedef void(__thiscall* tDontPopulateNextLoadedRegion)(CGameScriptInterfaceBase* This);
+typedef void(__thiscall* tGetWanderingPopulationScriptDefNameInCurrentRegion)(CGameScriptInterfaceBase* This, CCharString* pOutDefName);
+typedef void(__thiscall* tGetWanderingPopulationScriptDefNameInRegion)(CGameScriptInterfaceBase* This, const CCharString* pRegionName, CCharString* pOutDefName);
+typedef bool(__thiscall* tIsHeroAllowedHenchmenInCurrentRegion)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsHeroAllowedHenchmenInRegion)(CGameScriptInterfaceBase* This, const CCharString* pRegionName);
+typedef void(__thiscall* tPostAddScriptedEntities)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsPlayerHoldingUnsheatheRangedWeaponButton)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsPlayerHoldingLockTargetButton)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsPlayerHoldingFireRangedWeaponButton)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsPlayerHoldingFirstPersonTargetingButton)(CGameScriptInterfaceBase* This);
+typedef bool(__thiscall* tIsHeroInProjectileWeaponMode)(CGameScriptInterfaceBase* This);
+typedef CScriptThing* (__thiscall* tGetHero)(CGameScriptInterfaceBase* This);
+typedef CScriptThing* (__thiscall* tGetHeroTargetedThing)(CGameScriptInterfaceBase* This, CScriptThing* pResult);
+typedef CScriptThing* (__thiscall* tGetThingWithScriptName1)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pName);
+typedef CScriptThing* (__thiscall* tGetThingWithScriptName2)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pName, const CCharString* pRegionName);
+typedef CScriptThing* (__thiscall* tGetRandomThingWithScriptName)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pName);
+typedef int(__thiscall* tGetAllThingsWithScriptName)(CGameScriptInterfaceBase* This, const CCharString* pName, std::vector<CScriptThing>* pOutThings);
+typedef int(__thiscall* tGetAllCreaturesInAreaWithScriptName)(CGameScriptInterfaceBase* This, const CCharString* pName, const C3DVector* pPosition, float radius, std::vector<CScriptThing>* pOutThings);
+typedef CScriptThing* (__thiscall* tGetNearestWithScriptName)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CScriptThing* pRelativeTo, const CCharString* pName);
+typedef CScriptThing* (__thiscall* tGetFurthestWithScriptName)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CScriptThing* pRelativeTo, const CCharString* pName);
+typedef int(__thiscall* tGetAllThingsWithDefNameByDistanceFrom)(CGameScriptInterfaceBase* This, const CScriptThing* pRelativeTo, const CCharString* pDefName, std::vector<CScriptThing>* pOutThings);
+typedef int(__thiscall* tGetAllThingsWithDefName)(CGameScriptInterfaceBase* This, const CCharString* pDefName, std::vector<CScriptThing>* pOutThings);
+typedef CScriptThing* (__thiscall* tGetNearestWithDefName)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CScriptThing* pRelativeTo, const CCharString* pDefName);
+typedef CScriptThing* (__thiscall* tGetFurthestWithDefName)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CScriptThing* pRelativeTo, const CCharString* pDefName);
+typedef CScriptThing* (__thiscall* tGetThingWithUID)(CGameScriptInterfaceBase* This, CScriptThing* pResult, unsigned __int64 uid);
+typedef int(__thiscall* tGetAllCreaturesExcludingHero)(CGameScriptInterfaceBase* This, std::vector<CScriptThing>* pOutThings);
+typedef int(__thiscall* tGetAllThingsInLevel)(CGameScriptInterfaceBase* This, const CCharString* pLevelName, std::vector<CScriptThing>* pOutThings);
+typedef bool(__thiscall* tIsThingWithThisUIDAlive)(CGameScriptInterfaceBase* This, unsigned __int64 uid);
+typedef int(__thiscall* tRegisterTimer)(CGameScriptInterfaceBase* This);
+typedef void(__thiscall* tDeregisterTimer)(CGameScriptInterfaceBase* This, int timerId);
+typedef void(__thiscall* tSetTimer)(CGameScriptInterfaceBase* This, int timerId, int time);
+typedef int(__thiscall* tGetTimer)(CGameScriptInterfaceBase* This, int timerId);
+typedef CScriptThing* (__thiscall* tCreateCreature)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, const CCharString* pScriptName, bool unknown);
+typedef CScriptThing* (__thiscall* tCreateCreatureNearby)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, float radius, const CCharString* pScriptName, bool unknown);
+typedef CScriptThing* (__thiscall* tCreateCreatureOnEntity)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const CScriptThing* pOnThing, const CCharString* pScriptName);
+typedef CScriptThing* (__thiscall* tTurnCreatureInto)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CScriptThing* pTarget, const CCharString* pNewDefName);
+typedef void(__thiscall* tSetCreatureCreationDelayFrames)(CGameScriptInterfaceBase* This, int frames);
+typedef void(__thiscall* tResetCreatureCreationDelayFrames)(CGameScriptInterfaceBase* This);
+typedef CScriptThing* (__thiscall* tCreateObject1)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, float rotation, const CCharString* pScriptName);
+typedef CScriptThing* (__thiscall* tCreateObject2)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, const CCharString* pScriptName);
+typedef CScriptThing* (__thiscall* tCreateObjectOnEntity)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const CScriptThing* pOnThing, const CCharString* pScriptName);
+
+// --- Batch 5 ---
+// VTable Index: 100 (Overload 1: At Position)
+typedef CScriptThing* (__thiscall* tCreateEffect1)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const C3DVector* pPosition, const CCharString* pScriptName, float lifetime, bool b1, bool b2);
+// VTable Index: 101 (Overload 2: On Thing)
+typedef CScriptThing* (__thiscall* tCreateEffect2)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const CScriptThing* pOnThing, const CCharString* pBoneName, const CCharString* pScriptName, bool b1, bool b2);
+// VTable Index: 102
+typedef CScriptThing* (__thiscall* tCreateLight)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, const CRGBColour* pColour, const CCharString* pScriptName, float f1, float f2, bool b1);
+// VTable Index: 103
+typedef CScriptThing* (__thiscall* tCreateExperienceOrb)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, int amount);
+// VTable Index: 104
+typedef CScriptThing* (__thiscall* tCreateExplosion)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
+// VTable Index: 105
+typedef CScriptThing* (__thiscall* tCreatePhysicalBarrier)(CGameScriptInterfaceBase* This, CScriptThing* pResult, float size, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
+// VTable Index: 106
+typedef CScriptThing* (__thiscall* tCreateRumble)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, float f1, float f2, CCharString scriptName);
+// VTable Index: 107
+typedef void(__thiscall* tClearAllRumbles)(CGameScriptInterfaceBase* This);
+// VTable Index: 108
+typedef void(__thiscall* tRemoveThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool b1, bool b2);
+// VTable Index: 109 (Overload 1)
+typedef void(__thiscall* tShowOnScreenMessage1)(CGameScriptInterfaceBase* This, const C2DVector* pPosition, const CCharString* pMessage, const CRGBColour* pColour, const CCharString* pFontName);
+// VTable Index: 110 (Overload 2)
+typedef void(__thiscall* tShowOnScreenMessage2)(CGameScriptInterfaceBase* This, const CCharString* pMessage, const CCharString* pTexture, const CCharString* pSound, float duration);
+// VTable Index: 111 (Overload 3 - The original ShowMessageAndSuspend)
+typedef void(__thiscall* tShowOnScreenMessage3)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
+
+
+// --- Global Function Pointer Declarations (Extern) ---
+
+// (Batches 1-4 are here)
+extern tDestructor           Destructor_API;
+extern tError                Error_API;
+extern tTraceMessage         TraceMessage_API;
+extern tValidate             Validate_API;
+extern tSetDebugCameraType   SetDebugCameraType_API;
+extern tDeactivateBoastUi    DeactivateBoastUi_API;
+extern tIsXbox               IsXbox_API;
+extern tNewScriptFrame       NewScriptFrame_API;
+extern tStartScriptingEntity                 StartScriptingEntity_API;
+extern tIsEntityUnderScriptedControl         IsEntityUnderScriptedControl_API;
+extern tIsActiveThreadTerminating            IsActiveThreadTerminating_API;
+extern tIsLevelLoaded                        IsLevelLoaded_API;
+extern tIsRegionLoaded                       IsRegionLoaded_API;
+extern tIsRegionLoadedAndPreloaded           IsRegionLoadedAndPreloaded_API;
+extern tIsRegionDefLoaded                    IsRegionDefLoaded_API;
+extern tGetRegionName                        GetRegionName_API;
+extern tMsgIsLevelLoaded                     MsgIsLevelLoaded_API;
+extern tMsgIsLevelUnloaded                   MsgIsLevelUnloaded_API;
+extern tMsgOnLevelLoaded                     MsgOnLevelLoaded_API;
+extern tMsgOnLevelUnloaded                   MsgOnLevelUnloaded_API;
+extern tMsgIsRegionLoaded                    MsgIsRegionLoaded_API;
+extern tMsgIsRegionUnloaded                  MsgIsRegionUnloaded_API;
+extern tMsgOnRegionLoaded                    MsgOnRegionLoaded_API;
+extern tMsgOnRegionUnloaded                  MsgOnRegionUnloaded_API;
+extern tMsgOnRegionPreunload                 MsgOnRegionPreunload_API;
+extern tMsgOnQuestCompleted                  MsgOnQuestCompleted_API;
+extern tMsgOnAnyQuestCompleted               MsgOnAnyQuestCompleted_API;
+extern tMsgOnQuestFailed                     MsgOnQuestFailed_API;
+extern tMsgOnQuestCompletedBeforeScreenShown MsgOnQuestCompletedBeforeScreenShown_API;
+extern tMsgOnQuestFailedBeforeScreenShown    MsgOnQuestFailedBeforeScreenShown_API;
+extern tMsgOnQuestAccepted                   MsgOnQuestAccepted_API;
+extern tMsgOnFeatAccepted                    MsgOnFeatAccepted_API;
+extern tMsgIsBoastMade                       MsgIsBoastMade_API;
+extern tMsgOnHeroCastSpell                       MsgOnHeroCastSpell_API;
+extern tMsgOnHeroPickedPocket                    MsgOnHeroPickedPocket_API;
+extern tMsgOnHeroPickedLock                      MsgOnHeroPickedLock_API;
+extern tMsgOnFishingGameFinished                 MsgOnFishingGameFinished_API;
+extern tMsgOnTavernGameFinished                  MsgOnTavernGameFinished_API;
+extern tMsgOnHeroRewardedWithItemsFrom           MsgOnHeroRewardedWithItemsFrom_API;
+extern tMsgOnChestOpeningCancelled               MsgOnChestOpeningCancelled_API;
+extern tDontPopulateNextLoadedRegion             DontPopulateNextLoadedRegion_API;
+extern tGetWanderingPopulationScriptDefNameInCurrentRegion GetWanderingPopulationScriptDefNameInCurrentRegion_API;
+extern tGetWanderingPopulationScriptDefNameInRegion GetWanderingPopulationScriptDefNameInRegion_API;
+extern tIsHeroAllowedHenchmenInCurrentRegion     IsHeroAllowedHenchmenInCurrentRegion_API;
+extern tIsHeroAllowedHenchmenInRegion            IsHeroAllowedHenchmenInRegion_API;
+extern tPostAddScriptedEntities                  PostAddScriptedEntities_API;
+extern tIsPlayerHoldingUnsheatheRangedWeaponButton IsPlayerHoldingUnsheatheRangedWeaponButton_API;
+extern tIsPlayerHoldingLockTargetButton          IsPlayerHoldingLockTargetButton_API;
+extern tIsPlayerHoldingFireRangedWeaponButton    IsPlayerHoldingFireRangedWeaponButton_API;
+extern tIsPlayerHoldingFirstPersonTargetingButton IsPlayerHoldingFirstPersonTargetingButton_API;
+extern tIsHeroInProjectileWeaponMode             IsHeroInProjectileWeaponMode_API;
+extern tGetHero                                  GetHero_API;
+extern tGetHeroTargetedThing                     GetHeroTargetedThing_API;
+extern tGetThingWithScriptName1                  GetThingWithScriptName_ByName_API;
+extern tGetThingWithScriptName2                  GetThingWithScriptName_ByNameAndRegion_API;
+extern tGetRandomThingWithScriptName             GetRandomThingWithScriptName_API;
+extern tGetAllThingsWithScriptName               GetAllThingsWithScriptName_API;
+extern tGetAllCreaturesInAreaWithScriptName      GetAllCreaturesInAreaWithScriptName_API;
+extern tGetNearestWithScriptName                 GetNearestWithScriptName_API;
+extern tGetFurthestWithScriptName                GetFurthestWithScriptName_API;
+extern tGetAllThingsWithDefNameByDistanceFrom GetAllThingsWithDefNameByDistanceFrom_API;
+extern tGetAllThingsWithDefName               GetAllThingsWithDefName_API;
+extern tGetNearestWithDefName                 GetNearestWithDefName_API;
+extern tGetFurthestWithDefName                GetFurthestWithDefName_API;
+extern tGetThingWithUID                       GetThingWithUID_API;
+extern tGetAllCreaturesExcludingHero          GetAllCreaturesExcludingHero_API;
+extern tGetAllThingsInLevel                   GetAllThingsInLevel_API;
+extern tIsThingWithThisUIDAlive               IsThingWithThisUIDAlive_API;
+extern tRegisterTimer                         RegisterTimer_API;
+extern tDeregisterTimer                       DeregisterTimer_API;
+extern tSetTimer                              SetTimer_API;
+extern tGetTimer                              GetTimer_API;
+extern tCreateCreature                        CreateCreature_API;
+extern tCreateCreatureNearby                  CreateCreatureNearby_API;
+extern tCreateCreatureOnEntity                CreateCreatureOnEntity_API;
+extern tTurnCreatureInto                      TurnCreatureInto_API;
+extern tSetCreatureCreationDelayFrames        SetCreatureCreationDelayFrames_API;
+extern tResetCreatureCreationDelayFrames      ResetCreatureCreationDelayFrames_API;
+extern tCreateObject1                         CreateObject_WithRotation_API;
+extern tCreateObject2                         CreateObject_NoRotation_API;
+extern tCreateObjectOnEntity                  CreateObjectOnEntity_API;
+
+// Batch 5
+extern tCreateEffect1        CreateEffect_AtPosition_API;
+extern tCreateEffect2        CreateEffect_OnThing_API;
+extern tCreateLight          CreateLight_API;
+extern tCreateExperienceOrb  CreateExperienceOrb_API;
+extern tCreateExplosion      CreateExplosion_API;
+extern tCreatePhysicalBarrier CreatePhysicalBarrier_API;
+extern tCreateRumble         CreateRumble_API;
+extern tClearAllRumbles      ClearAllRumbles_API;
+extern tRemoveThing          RemoveThing_API;
+extern tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API;
+extern tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API;
+extern tShowOnScreenMessage3 ShowMessageAndSuspend_API; // The original function
+
+
+// --- API Initialization Function ---
+void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);
+

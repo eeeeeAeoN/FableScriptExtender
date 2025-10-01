@@ -139,11 +139,13 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="FableAPI.h" />
+    <ClInclude Include="GameInterface.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="FableAPI.cpp" />
+    <ClCompile Include="GameInterface.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

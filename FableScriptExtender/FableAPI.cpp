@@ -1,12 +1,10 @@
 #include "FableAPI.h"
 
 // --- 1. Global Variable Definition ---
-// The single definition of the global variable.
 DWORD g_fableBase = 0;
 
 
 // --- 2. Global Function Pointer Definitions ---
-// The actual function pointers are defined here.
 t_malloc                         Game_malloc = nullptr;
 tCCharString_Constructor_Literal CCharString_Construct_Literal = nullptr;
 tCCharString_Constructor_Copy    CCharString_Construct_Copy = nullptr;
@@ -18,7 +16,10 @@ tCScriptBase_Constructor         CScriptBase_Construct = nullptr;
 tCSpawnedFunc_Constructor        CSpawnedFunc_Construct = nullptr;
 tAddSpawnedFunction              AddSpawnedFunction_func = nullptr;
 void* pEmptyDataAlloc = nullptr;
-tScriptAllocFunc                 pSunnyvaleDataAlloc_func = nullptr; // NEW
+tScriptAllocFunc                 pSunnyvaleDataAlloc_func = nullptr;
+
+// --- NEW: Definition for the global script interface pointer ---
+CGameScriptInterfaceBase** g_pDSTGame = nullptr;
 
 
 // --- 3. API Initialization Function ---
@@ -35,7 +36,6 @@ void InitializeFableAPI() {
     LogToFile(ss.str());
 
     // Initialize all our pointers using the ASLR helper.
-    // As we find more functions, we will add them here.
     Game_malloc = ASLR<t_malloc>(0xBFEA0E);
     CCharString_Construct_Literal = ASLR<tCCharString_Constructor_Literal>(0x99EBF0);
     CCharString_Construct_Copy = ASLR<tCCharString_Constructor_Copy>(0x99EC30);
@@ -47,9 +47,10 @@ void InitializeFableAPI() {
     CSpawnedFunc_Construct = ASLR<tCSpawnedFunc_Constructor>(0xCDD450);
     AddSpawnedFunction_func = ASLR<tAddSpawnedFunction>(0xCB7E50);
     pEmptyDataAlloc = ASLR<void*>(0xCD4AC0);
-
-    // NEW: Address for the Sunnyvale Master Script's data allocator.
     pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDD550);
+
+    // --- NEW: Get the address of the global pDSTGame pointer ---
+    g_pDSTGame = ASLR<CGameScriptInterfaceBase**>(0x143E8F8);
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

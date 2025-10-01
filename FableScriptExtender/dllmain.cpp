@@ -1,22 +1,19 @@
 #include "FableAPI.h" 
+#include "GameInterface.h"
+#include <Windows.h>
 
-// --- Global Variables for this file ---
-bool g_bInitialized = false;
-DWORD jumpBackAddress = 0; // This is specific to the hook, so it stays here.
+// --- Global Flags ---
+bool g_bAPIReady = false;
 
-// Helper template to safely get the address of a member function.
-template<typename T_Function>
-inline void* GetMemberFunctionAddress(T_Function func) {
-    union { T_Function func_ptr; void* void_ptr; } converter;
-    converter.func_ptr = func;
-    return converter.void_ptr;
-}
-
-// Our custom script class now lives in the main file.
+// --- Custom Quest Script Class ---
 struct MyCustomQuestScript {
     CScriptBase_Retail base;
     CGameScriptInterfaceBase* pInterface;
     class CScriptDataBase* pData;
+
+    MyCustomQuestScript(CScriptDataBase* data, CGameScriptInterfaceBase* interface);
+    static void* operator new(size_t size) { return Game_malloc(size); }
+    static void operator delete(void* p) {}
 
     void Destructor(bool bDelete);
     void RegisterMain();
@@ -25,55 +22,117 @@ struct MyCustomQuestScript {
     void OnPersist_Stub(void* pPersistContext);
 };
 
-// --- Our Custom Quest Logic & VTable ---
+// --- Helper to get member function addresses ---
+template<typename T_Function>
+inline void* GetMemberFunctionAddress(T_Function func) {
+    union { T_Function func_ptr; void* void_ptr; } converter;
+    converter.func_ptr = func;
+    return converter.void_ptr;
+}
+
+// --- Main Quest Logic ---
 void MyCustomQuestScript::Main() {
-    LogToFile(">>> MyQuest_Main called! Displaying message in-game. <<<");
+    LogToFile("====================================");
+    LogToFile("=== MAIN CALLED ===");
+    LogToFile("====================================");
     try {
-        if (!this->pInterface) {
-            LogToFile("!!! ERROR: pInterface is null in MyQuest_Main. !!!");
+        if (!g_bAPIReady) {
+            LogToFile("!!! ERROR: API not ready. Cannot run Main. !!!");
             return;
         }
-        tShowMessageAndSuspend ShowMessage = (tShowMessageAndSuspend)this->pInterface->pVTable[111];
 
-        // Using our new FableString wrapper makes this much cleaner!
-        FableString messageStr("Hello from my automated custom quest!");
-        ShowMessage(this->pInterface, messageStr, 5.0f);
+        FableString messageStr("Hello from our new and improved API!");
+        ShowMessageAndSuspend_API(*g_pDSTGame, messageStr, 5.0f);
 
-        LogToFile("  - ShowMessageAndSuspend successfully called.");
+        //CScriptThing* pHero = GetHero_API(*g_pDSTGame);
+        //if (pHero) {
+         //   FableString effectName("LARGEFIRE");
+        //    FableString boneName("BONE"), scriptName("");
+        //    CreateEffect_OnThing_API(*g_pDSTGame, nullptr, effectName, pHero, boneName, scriptName, false, false);
+        //    LogToFile("    - Level-up effect created successfully!");
+       // }
     }
     catch (...) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION CAUGHT IN MyQuest_Main !!!!!!!!!!");
     }
 }
 
+// --- RegisterMain creates the script thread ---
 void MyCustomQuestScript::RegisterMain() {
-    LogToFile(">>> MyQuest_RegisterMain called! Setting up the main script thread. <<<");
-    try {
-        CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
-        if (pSpawnedFunc) {
-            FableString mainStr("Main");
-            CSpawnedFunc_Construct(pSpawnedFunc, mainStr, 0);
+    LogToFile("====================================");
+    LogToFile("=== REGISTERMAIN CALLED ===");
+    LogToFile("====================================");
 
-            pSpawnedFunc->pVTable = (void**)ASLR<DWORD>(0x12F5C24);
-            pSpawnedFunc->pThunkToMain = (void*)ASLR<DWORD>(0xCDD440);
+    char buffer[256];
+    sprintf_s(buffer, "this = 0x%p", this);
+    LogToFile(buffer);
+
+    try {
+        LogToFile("Allocating CSpawnedFunc...");
+        CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
+
+        sprintf_s(buffer, "pSpawnedFunc allocated at 0x%p", pSpawnedFunc);
+        LogToFile(buffer);
+
+        if (pSpawnedFunc) {
+            LogToFile("Creating 'Main' FableString...");
+            FableString mainStr("Main");
+
+            LogToFile("Calling CSpawnedFunc_Construct...");
+            CSpawnedFunc_Construct(pSpawnedFunc, mainStr, 0);
+            LogToFile("CSpawnedFunc_Construct completed");
+
+            // Get the base address for ASLR
+            DWORD base = (DWORD)GetModuleHandleA(NULL);
+            auto ASLR_local = [&](DWORD addr) { return (void**)((addr - 0x400000) + base); };
+
+            LogToFile("Setting VTable and thunk...");
+            pSpawnedFunc->pVTable = ASLR_local(0x12F5C24);
+            pSpawnedFunc->pThunkToMain = (void*)((DWORD)ASLR_local(0xCDD440));
             pSpawnedFunc->pOwnerScript = this;
 
-            FableString classStr("Class");
-            AddSpawnedFunction_func(&this->base, pSpawnedFunc, classStr);
+            sprintf_s(buffer, "pVTable = 0x%p, pThunkToMain = 0x%p, pOwnerScript = 0x%p",
+                pSpawnedFunc->pVTable, pSpawnedFunc->pThunkToMain, pSpawnedFunc->pOwnerScript);
+            LogToFile(buffer);
 
-            LogToFile("  - Successfully created and registered 'Class' thread.");
+            LogToFile("Creating 'Class' FableString...");
+            FableString classStr("Class");
+
+            LogToFile("Calling AddSpawnedFunction_func...");
+            AddSpawnedFunction_func(&this->base, pSpawnedFunc, classStr);
+            LogToFile("AddSpawnedFunction_func completed");
+
+            LogToFile("=== Successfully created and registered 'Class' thread ===");
         }
-        LogToFile(">>> MyQuest_RegisterMain finished successfully. <<<");
+        else {
+            LogToFile("!!! ERROR: pSpawnedFunc allocation failed (returned nullptr) !!!");
+        }
+        LogToFile("=== RegisterMain finished successfully ===");
     }
     catch (...) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION CAUGHT IN MyQuest_RegisterMain !!!!!!!!!!");
     }
 }
 
-void MyCustomQuestScript::Destructor(bool bDelete) { LogToFile(">>> MyQuest_Destructor called! <<<"); }
-void MyCustomQuestScript::Init_Stub() { LogToFile(">>> MyQuest_Init_Stub called! <<<"); }
-void MyCustomQuestScript::OnPersist_Stub(void* pCtx) { LogToFile(">>> MyQuest_OnPersist_Stub called! <<<"); }
+void MyCustomQuestScript::Destructor(bool bDelete) {
+    LogToFile("====================================");
+    LogToFile("=== DESTRUCTOR CALLED ===");
+    LogToFile("====================================");
+}
 
+void MyCustomQuestScript::Init_Stub() {
+    LogToFile("====================================");
+    LogToFile("=== INIT_STUB CALLED ===");
+    LogToFile("====================================");
+}
+
+void MyCustomQuestScript::OnPersist_Stub(void* pCtx) {
+    LogToFile("====================================");
+    LogToFile("=== ONPERSIST_STUB CALLED ===");
+    LogToFile("====================================");
+}
+
+// --- VTable for Custom Quest ---
 void* g_MyCustomQuestVTable[] = {
     GetMemberFunctionAddress(&MyCustomQuestScript::Destructor),
     GetMemberFunctionAddress(&MyCustomQuestScript::RegisterMain),
@@ -82,93 +141,118 @@ void* g_MyCustomQuestVTable[] = {
     GetMemberFunctionAddress(&MyCustomQuestScript::OnPersist_Stub)
 };
 
+// --- Constructor ---
+MyCustomQuestScript::MyCustomQuestScript(CScriptDataBase* data, CGameScriptInterfaceBase* interface) {
+    LogToFile("====================================");
+    LogToFile("=== CONSTRUCTOR CALLED ===");
+    LogToFile("====================================");
 
-// --- Custom Allocator & Script Registration ---
-CScriptBase_Retail* __fastcall MyCustomQuestAlloc(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
-    LogToFile("--- MyCustomQuestAlloc called by the game engine! ---");
-    MyCustomQuestScript* pQuestScript = (MyCustomQuestScript*)Game_malloc(sizeof(MyCustomQuestScript));
-    if (!pQuestScript) { return nullptr; }
-    CScriptBase_Construct(&pQuestScript->base);
-    pQuestScript->pData = pData;
-    pQuestScript->pInterface = pInterface;
-    pQuestScript->base.pVTable = g_MyCustomQuestVTable;
-    LogToFile("--- Custom script object created successfully. ---");
-    return &pQuestScript->base; // Return the base class pointer
+    char buffer[256];
+    sprintf_s(buffer, "this = 0x%p", this);
+    LogToFile(buffer);
+    sprintf_s(buffer, "data = 0x%p, interface = 0x%p", data, interface);
+    LogToFile(buffer);
+
+    CScriptBase_Construct(&this->base);
+    LogToFile("CScriptBase_Construct completed");
+
+    this->pData = data;
+    this->pInterface = interface;
+    this->base.pVTable = g_MyCustomQuestVTable;
+
+    sprintf_s(buffer, "VTable set to 0x%p", g_MyCustomQuestVTable);
+    LogToFile(buffer);
+    sprintf_s(buffer, "base.pVTable = 0x%p", this->base.pVTable);
+    LogToFile(buffer);
+
+    LogToFile("=== Constructor completed successfully ===");
 }
 
-// --- NEW: Automated Script Registration Helper ---
-// This function handles all the boilerplate for registering a new script.
+// --- Generic Allocator Template ---
+template<typename T_QuestScript>
+CScriptBase_Retail* __fastcall GenericQuestAllocator(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
+    LogToFile("====================================");
+    LogToFile("=== ALLOCATOR CALLED BY GAME ENGINE ===");
+    LogToFile("====================================");
+
+    char buffer[256];
+    sprintf_s(buffer, "pData = 0x%p, pInterface = 0x%p", pData, pInterface);
+    LogToFile(buffer);
+
+    T_QuestScript* pScript = new T_QuestScript(pData, pInterface);
+
+    sprintf_s(buffer, "Script object created at 0x%p", pScript);
+    LogToFile(buffer);
+    sprintf_s(buffer, "Returning base pointer at 0x%p", &pScript->base);
+    LogToFile(buffer);
+
+    return &pScript->base;
+}
+
+// --- Script Registration Helper ---
 void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName,
     int scriptId, bool isMaster, tScriptAllocFunc allocFunc) {
-
     std::string logMsg = "--- Registering Script: ";
     logMsg += scriptName;
     LogToFile(logMsg);
 
-    // 1. Use our FableString RAII wrapper. No more manual cleanup!
     FableString sectionStr(sectionName);
     FableString scriptNameStr(scriptName);
 
-    // 2. Check the section.
     CheckSection(pScriptInfoManager, sectionStr);
 
-    // 3. Populate the CScriptInfo struct.
     CScriptInfo newScriptInfo = { 0 };
     newScriptInfo.pAllocFunc = allocFunc;
-    // Use the Sunnyvale Master Script's data allocator like native quests.
     newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
     newScriptInfo.ID = scriptId;
     newScriptInfo.MasterScript = isMaster;
 
-    // We still need to manually copy the name string for the struct.
     CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
-
-    // 4. Add the script and set its status.
     AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
+
+    // Use ESAS_UNSTARTED instead of hardcoded 1
     SetScriptActiveStatus_Func(scriptNameStr, ESAS_UNSTARTED);
 
-    // 5. Clean up the copied name string. The FableString objects clean themselves up.
     CCharString_Destroy(&newScriptInfo.Name);
-
     LogToFile("--- Script Registered Successfully ---");
 }
 
-
-// This is the function called by our hook. It's now much cleaner.
+// --- CRITICAL: This function is called FROM THE HOOK while esi is valid ---
 void InjectCustomScripts() {
-    if (!g_bInitialized) {
-        InitializeFableAPI(); // Initialize all our game pointers from FableAPI.cpp
-        jumpBackAddress = ASLR<DWORD>(0xCDB359); // This is hook-specific
-        g_bInitialized = true;
-    }
+    LogToFile("====================================");
+    LogToFile("=== InjectCustomScripts CALLED ===");
+    LogToFile("====================================");
 
-    LogToFile("--- InjectCustomScripts started ---");
+    // Get pScriptInfoManager from esi register (it's valid RIGHT NOW)
     void* pScriptInfoManager;
     __asm { mov pScriptInfoManager, esi }
 
-    // This one line replaces the entire old function body.
-    RegisterNewScript(pScriptInfoManager, "S_TTS2", "TonyTestScripts2_Custom", 1, false, &MyCustomQuestAlloc);
+    char buffer[256];
+    sprintf_s(buffer, "pScriptInfoManager = 0x%p", pScriptInfoManager);
+    LogToFile(buffer);
 
-    // To add a second quest, we would just add another line here.
-    // RegisterNewScript(pScriptInfoManager, "S_AQ2", "AnotherQuest2", 2, false, &MyOtherQuestAlloc);
+    // Register immediately while we're in the right context
+    RegisterNewScript(pScriptInfoManager, "S_TTS2", "TonyTestScripts2_Custom",
+        1, false, &GenericQuestAllocator<MyCustomQuestScript>);
 
-    LogToFile("--- InjectCustomScripts finished ---");
+    LogToFile("=== InjectCustomScripts FINISHED ===");
 }
 
-
-// --- The Naked Hook Function ---
+// --- The Naked Hook Function - MUST CALL InjectCustomScripts IMMEDIATELY ---
 void __declspec(naked) MyHook() {
     __asm {
         pushad
-        sub esp, 28
+        sub esp, 28h
         fstenv[esp]
 
+        // Call our injection function while esi still contains pScriptInfoManager
         call InjectCustomScripts
 
         fldenv[esp]
-        add esp, 28
+        add esp, 28h
         popad
 
+        // Original instructions we're replacing
         pop edi
         pop esi
         pop ebp
@@ -178,23 +262,43 @@ void __declspec(naked) MyHook() {
     }
 }
 
-
-// --- DLL Entry Point ---
-void InstallHook() {
-    LogToFile("--- InstallHook started ---");
-
-    // Initialize the API to get g_fableBase for ASLR.
+// --- Setup Thread - Now only initializes the API ---
+DWORD WINAPI SetupThread(LPVOID lpParam) {
+    LogToFile("--- Setup Thread Started ---");
     InitializeFableAPI();
 
-    if (!g_fableBase) {
-        LogToFile("!!! CRITICAL: Failed to get g_fableBase! Hook cannot be installed. !!!");
-        return;
+    LogToFile("--- Waiting for game to initialize pDSTGame... ---");
+    int attempts = 0;
+    while (attempts < 300) {
+        if (g_pDSTGame && *g_pDSTGame) {
+            LogToFile("--- pDSTGame found! Initializing Game Interface API. ---");
+            InitializeGameInterface(*g_pDSTGame);
+            g_bAPIReady = true;
+            LogToFile("--- API is ready for script execution. ---");
+            return 0;
+        }
+        Sleep(100);
+        attempts++;
     }
 
-    DWORD hookAddress = ASLR<DWORD>(0xCDB355);
+    LogToFile("!!! CRITICAL: pDSTGame not found. API cannot be initialized. !!!");
+    return 1;
+}
+
+// --- Hook Installation ---
+void InstallHook() {
+    LogToFile("--- InstallHook started ---");
+    DWORD base = (DWORD)GetModuleHandleA(NULL);
+    if (!base) {
+        LogToFile("!!! CRITICAL: GetModuleHandleA failed in InstallHook! Hook cannot be installed. !!!");
+        return;
+    }
+    auto ASLR_local = [&](DWORD addr) { return (addr - 0x400000) + base; };
+
+    DWORD hookAddress = ASLR_local(0xCDB355);
     DWORD hookFunctionAddress = (DWORD)&MyHook;
     DWORD relativeOffset = hookFunctionAddress - hookAddress - 5;
-    BYTE patch[5] = { 0xE9, 0x00, 0x00, 0x00, 0x00 }; // JMP instruction
+    BYTE patch[5] = { 0xE9, 0x00, 0x00, 0x00, 0x00 };
     memcpy(patch + 1, &relativeOffset, 4);
 
     DWORD oldProtect;
@@ -208,14 +312,15 @@ void InstallHook() {
     }
 }
 
-
+// --- DLL Entry Point ---
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
     if (ul_reason_for_call == DLL_PROCESS_ATTACH) {
         std::ofstream logfile("C:/Temp/FableQuestHook.log", std::ofstream::out | std::ofstream::trunc);
         LogToFile("--- Fable Custom Quest DLL Attached ---");
         DisableThreadLibraryCalls(hModule);
+
         InstallHook();
+        CreateThread(NULL, 0, SetupThread, NULL, 0, NULL);
     }
     return TRUE;
 }
-
