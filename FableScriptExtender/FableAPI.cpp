@@ -18,6 +18,7 @@ tCScriptBase_Constructor         CScriptBase_Construct = nullptr;
 tCSpawnedFunc_Constructor        CSpawnedFunc_Construct = nullptr;
 tAddSpawnedFunction              AddSpawnedFunction_func = nullptr;
 void* pEmptyDataAlloc = nullptr;
+tScriptAllocFunc                 pSunnyvaleDataAlloc_func = nullptr; // NEW
 
 
 // --- 3. API Initialization Function ---
@@ -47,6 +48,8 @@ void InitializeFableAPI() {
     AddSpawnedFunction_func = ASLR<tAddSpawnedFunction>(0xCB7E50);
     pEmptyDataAlloc = ASLR<void*>(0xCD4AC0);
 
+    // NEW: Address for the Sunnyvale Master Script's data allocator.
+    pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDD550);
+
     LogToFile("--- Fable API Pointers Initialized ---");
 }
-

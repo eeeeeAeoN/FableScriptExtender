@@ -34,10 +34,11 @@ void MyCustomQuestScript::Main() {
             return;
         }
         tShowMessageAndSuspend ShowMessage = (tShowMessageAndSuspend)this->pInterface->pVTable[111];
-        CCharString messageStr = { 0 };
-        CCharString_Construct_Literal(&messageStr, "Hello from my custom quest!", -1);
-        ShowMessage(this->pInterface, &messageStr, 5.0f);
-        CCharString_Destroy(&messageStr);
+
+        // Using our new FableString wrapper makes this much cleaner!
+        FableString messageStr("Hello from my automated custom quest!");
+        ShowMessage(this->pInterface, messageStr, 5.0f);
+
         LogToFile("  - ShowMessageAndSuspend successfully called.");
     }
     catch (...) {
@@ -50,17 +51,16 @@ void MyCustomQuestScript::RegisterMain() {
     try {
         CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
         if (pSpawnedFunc) {
-            CCharString mainStr = { 0 };
-            CCharString_Construct_Literal(&mainStr, "Main", -1);
-            CSpawnedFunc_Construct(pSpawnedFunc, &mainStr, 0);
-            CCharString_Destroy(&mainStr);
+            FableString mainStr("Main");
+            CSpawnedFunc_Construct(pSpawnedFunc, mainStr, 0);
+
             pSpawnedFunc->pVTable = (void**)ASLR<DWORD>(0x12F5C24);
             pSpawnedFunc->pThunkToMain = (void*)ASLR<DWORD>(0xCDD440);
             pSpawnedFunc->pOwnerScript = this;
-            CCharString classStr = { 0 };
-            CCharString_Construct_Literal(&classStr, "Class", -1);
-            AddSpawnedFunction_func(&this->base, pSpawnedFunc, &classStr);
-            CCharString_Destroy(&classStr);
+
+            FableString classStr("Class");
+            AddSpawnedFunction_func(&this->base, pSpawnedFunc, classStr);
+
             LogToFile("  - Successfully created and registered 'Class' thread.");
         }
         LogToFile(">>> MyQuest_RegisterMain finished successfully. <<<");
@@ -84,7 +84,7 @@ void* g_MyCustomQuestVTable[] = {
 
 
 // --- Custom Allocator & Script Registration ---
-MyCustomQuestScript* __fastcall MyCustomQuestAlloc(class CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
+CScriptBase_Retail* __fastcall MyCustomQuestAlloc(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
     LogToFile("--- MyCustomQuestAlloc called by the game engine! ---");
     MyCustomQuestScript* pQuestScript = (MyCustomQuestScript*)Game_malloc(sizeof(MyCustomQuestScript));
     if (!pQuestScript) { return nullptr; }
@@ -93,39 +93,66 @@ MyCustomQuestScript* __fastcall MyCustomQuestAlloc(class CScriptDataBase* pData,
     pQuestScript->pInterface = pInterface;
     pQuestScript->base.pVTable = g_MyCustomQuestVTable;
     LogToFile("--- Custom script object created successfully. ---");
-    return pQuestScript;
+    return &pQuestScript->base; // Return the base class pointer
 }
 
-void RegisterMyNewScript() {
+// --- NEW: Automated Script Registration Helper ---
+// This function handles all the boilerplate for registering a new script.
+void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName,
+    int scriptId, bool isMaster, tScriptAllocFunc allocFunc) {
+
+    std::string logMsg = "--- Registering Script: ";
+    logMsg += scriptName;
+    LogToFile(logMsg);
+
+    // 1. Use our FableString RAII wrapper. No more manual cleanup!
+    FableString sectionStr(sectionName);
+    FableString scriptNameStr(scriptName);
+
+    // 2. Check the section.
+    CheckSection(pScriptInfoManager, sectionStr);
+
+    // 3. Populate the CScriptInfo struct.
+    CScriptInfo newScriptInfo = { 0 };
+    newScriptInfo.pAllocFunc = allocFunc;
+    // Use the Sunnyvale Master Script's data allocator like native quests.
+    newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
+    newScriptInfo.ID = scriptId;
+    newScriptInfo.MasterScript = isMaster;
+
+    // We still need to manually copy the name string for the struct.
+    CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
+
+    // 4. Add the script and set its status.
+    AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
+    SetScriptActiveStatus_Func(scriptNameStr, ESAS_UNSTARTED);
+
+    // 5. Clean up the copied name string. The FableString objects clean themselves up.
+    CCharString_Destroy(&newScriptInfo.Name);
+
+    LogToFile("--- Script Registered Successfully ---");
+}
+
+
+// This is the function called by our hook. It's now much cleaner.
+void InjectCustomScripts() {
     if (!g_bInitialized) {
         InitializeFableAPI(); // Initialize all our game pointers from FableAPI.cpp
         jumpBackAddress = ASLR<DWORD>(0xCDB359); // This is hook-specific
         g_bInitialized = true;
     }
 
-    LogToFile("--- RegisterMyNewScript started ---");
+    LogToFile("--- InjectCustomScripts started ---");
     void* pScriptInfoManager;
     __asm { mov pScriptInfoManager, esi }
-    const char* newScriptName = "TonyTestScripts2_Custom";
-    CScriptInfo newScriptInfo = { 0 };
-    CCharString sectionStr = { 0 }, scriptNameStr = { 0 };
-    CCharString_Construct_Literal(&sectionStr, "S_TTS2", -1);
-    CheckSection(pScriptInfoManager, sectionStr);
-    CCharString_Construct_Literal(&scriptNameStr, newScriptName, -1);
-    CCharString_Construct_Copy(&newScriptInfo.Name, &scriptNameStr);
-    newScriptInfo.ID = 1;
-    newScriptInfo.MasterScript = false;
-    newScriptInfo.pAllocFunc = &MyCustomQuestAlloc;
-    newScriptInfo.pAllocDataFunc = pEmptyDataAlloc;
-    AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
-    CCharString_Destroy(&newScriptInfo.Name);
-    CCharString_Destroy(&scriptNameStr);
-    CCharString_Destroy(&sectionStr);
-    CCharString scriptNameToSet = { 0 };
-    CCharString_Construct_Literal(&scriptNameToSet, newScriptName, -1);
-    SetScriptActiveStatus_Func(&scriptNameToSet, ESAS_UNSTARTED);
-    CCharString_Destroy(&scriptNameToSet);
-    LogToFile("--- RegisterMyNewScript finished ---");
+
+    // This one line replaces the entire old function body.
+    RegisterNewScript(pScriptInfoManager, "S_TTS2", "TonyTestScripts2_Custom", 1, false, &MyCustomQuestAlloc);
+
+    // To add a second quest, we would just add another line here.
+    // RegisterNewScript(pScriptInfoManager, "S_AQ2", "AnotherQuest2", 2, false, &MyOtherQuestAlloc);
+
+    LogToFile("--- InjectCustomScripts finished ---");
 }
 
 
@@ -135,10 +162,13 @@ void __declspec(naked) MyHook() {
         pushad
         sub esp, 28
         fstenv[esp]
-        call RegisterMyNewScript
+
+        call InjectCustomScripts
+
         fldenv[esp]
         add esp, 28
         popad
+
         pop edi
         pop esi
         pop ebp
@@ -152,8 +182,10 @@ void __declspec(naked) MyHook() {
 // --- DLL Entry Point ---
 void InstallHook() {
     LogToFile("--- InstallHook started ---");
-    // This needs to be called here so the ASLR helper works for the hook address itself.
-    InitializeFableAPI(); // We need g_fableBase to be set
+
+    // Initialize the API to get g_fableBase for ASLR.
+    InitializeFableAPI();
+
     if (!g_fableBase) {
         LogToFile("!!! CRITICAL: Failed to get g_fableBase! Hook cannot be installed. !!!");
         return;
@@ -162,8 +194,9 @@ void InstallHook() {
     DWORD hookAddress = ASLR<DWORD>(0xCDB355);
     DWORD hookFunctionAddress = (DWORD)&MyHook;
     DWORD relativeOffset = hookFunctionAddress - hookAddress - 5;
-    BYTE patch[5] = { 0xE9, 0x00, 0x00, 0x00, 0x00 };
+    BYTE patch[5] = { 0xE9, 0x00, 0x00, 0x00, 0x00 }; // JMP instruction
     memcpy(patch + 1, &relativeOffset, 4);
+
     DWORD oldProtect;
     if (VirtualProtect((LPVOID)hookAddress, 5, PAGE_EXECUTE_READWRITE, &oldProtect)) {
         memcpy((void*)hookAddress, patch, 5);

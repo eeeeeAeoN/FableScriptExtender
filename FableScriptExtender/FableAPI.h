@@ -34,10 +34,11 @@ inline T ASLR(DWORD absoluteAddress) {
     return (T)(g_fableBase + (absoluteAddress - defaultFableBase));
 }
 
-
 // --- 1. Recreated Game Structures ---
 class CGameScriptInterfaceBase;
 struct MyCustomQuestScript;
+struct CScriptBase_Retail;
+class CScriptDataBase;
 
 class CGameScriptInterfaceBase {
 public:
@@ -60,9 +61,13 @@ struct CCharString {
     void* pStringData;
 };
 
+// --- NEW: Typedef for script allocator functions ---
+// This defines the standard signature for functions that create script objects.
+typedef CScriptBase_Retail* (__fastcall* tScriptAllocFunc)(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface);
+
 struct CScriptInfo {
-    void* pAllocFunc;
-    void* pAllocDataFunc;
+    tScriptAllocFunc pAllocFunc;
+    tScriptAllocFunc pAllocDataFunc;
     CCharString Name;
     int ID;
     bool MasterScript;
@@ -100,8 +105,48 @@ extern tCScriptBase_Constructor         CScriptBase_Construct;
 extern tCSpawnedFunc_Constructor        CSpawnedFunc_Construct;
 extern tAddSpawnedFunction              AddSpawnedFunction_func;
 extern void* pEmptyDataAlloc;
+extern tScriptAllocFunc                 pSunnyvaleDataAlloc_func; // NEW: Pointer to the Sunnyvale data allocator
 
+// --- NEW: FableString RAII Wrapper ---
+// This class automatically manages the lifecycle of a CCharString
+// to prevent memory leaks and simplify script registration code.
+class FableString {
+public:
+    CCharString m_charString;
+
+    // Constructor: Creates a CCharString from a C-style string literal.
+    FableString(const char* literal) {
+        m_charString = { 0 }; // Important to zero-initialize
+        CCharString_Construct_Literal(&m_charString, literal, -1);
+    }
+
+    // Destructor: Automatically destroys the CCharString when the object goes out of scope.
+    ~FableString() {
+        if (m_charString.pStringData) {
+            CCharString_Destroy(&m_charString);
+        }
+    }
+
+    // Allow the class to be passed directly to functions expecting a CCharString
+    operator CCharString() const {
+        return m_charString;
+    }
+
+    // Allow the class to be passed where a pointer is needed
+    operator const CCharString* () const {
+        return &m_charString;
+    }
+
+    // For clarity when a non-const pointer is needed
+    CCharString* get() {
+        return &m_charString;
+    }
+
+    // Delete copy and assignment to prevent unintended ownership transfers.
+    // If a copy is needed, it should be done explicitly using CCharString_Construct_Copy.
+    FableString(const FableString&) = delete;
+    FableString& operator=(const FableString&) = delete;
+};
 
 // --- 4. API Initialization Function ---
 void InitializeFableAPI();
-
