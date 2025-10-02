@@ -1,16 +1,23 @@
 #include "FableAPI.h" 
 #include "GameInterface.h"
-#include "LuaManager.h" // Include our new Lua system
+#include "LuaManager.h"
 #include <Windows.h>
 #include <string>
-#include <vector> // Needed for std::vector
+#include <vector>
 
 // --- Global Flags ---
-bool g_bAPIReady = false; // The ONLY flag we need now.
+bool g_bAPIReady = false;
 
 // =================================================================================
 // --- AUTOMATED REGISTRATION INFRASTRUCTURE ---
 // =================================================================================
+
+// C++ struct for component scripts
+struct EntityScriptDefinition {
+    std::string name;
+    std::string file;
+    int id;
+};
 
 // C++ struct to hold the data we'll read from quests.lua
 struct QuestDefinition {
@@ -19,13 +26,16 @@ struct QuestDefinition {
     int id;
     std::string section;
     bool master;
+    std::vector<EntityScriptDefinition> entityScripts;
 };
 
-// Global vector to store all loaded quest definitions
+// Global vector to store all loaded quest definitions (in their nested structure)
 std::vector<QuestDefinition> g_questDefinitions;
-// --- DEFINITIVE FIX: ---
+
+// A flattened list of all script filenames for the allocator template
+std::vector<std::string> g_scriptFileNamesForAllocators;
+
 // Store CScriptInfo objects on the heap to prevent dangling pointers.
-// The game engine stores a pointer to these structs, so they must have a persistent lifetime.
 std::vector<CScriptInfo> g_scriptInfos;
 
 
@@ -51,11 +61,11 @@ struct LuaQuestHost {
 // --- The Allocator Factory Template ---
 template<int N>
 CScriptBase_Retail* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
-    if (N >= g_questDefinitions.size()) {
+    if (N >= g_scriptFileNamesForAllocators.size()) {
         LogToFile("!!! FATAL ERROR: QuestAllocator called with invalid index N !!!");
         return nullptr;
     }
-    const std::string& scriptName = g_questDefinitions[N].file;
+    const std::string& scriptName = g_scriptFileNamesForAllocators[N];
     char buffer[256];
     sprintf_s(buffer, "--- QuestAllocator<%d> CALLED: Creating LuaQuestHost for '%s.lua' ---", N, scriptName.c_str());
     LogToFile(buffer);
@@ -64,8 +74,8 @@ CScriptBase_Retail* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScrip
 
 
 // --- The Allocator Pool ---
-constexpr int MAX_QUESTS = 100;
-tScriptAllocFunc g_allocatorPool[MAX_QUESTS] = {
+constexpr int MAX_TOTAL_SCRIPTS = 100;
+tScriptAllocFunc g_allocatorPool[MAX_TOTAL_SCRIPTS] = {
     &QuestAllocator<0>,   &QuestAllocator<1>,   &QuestAllocator<2>,   &QuestAllocator<3>,   &QuestAllocator<4>,
     &QuestAllocator<5>,   &QuestAllocator<6>,   &QuestAllocator<7>,   &QuestAllocator<8>,   &QuestAllocator<9>,
     &QuestAllocator<10>,  &QuestAllocator<11>,  &QuestAllocator<12>,  &QuestAllocator<13>,  &QuestAllocator<14>,
@@ -85,7 +95,6 @@ inline void* GetMemberFunctionAddress(T_Function func) {
 // --- AUTOMATED RegisterMain Helper (Unchanged) ---
 // =================================================================================
 inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunction) {
-    LogToFile("--- AutoRegisterMain CALLED ---");
     try {
         CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
         if (pSpawnedFunc) {
@@ -98,10 +107,6 @@ inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunctio
             pSpawnedFunc->pOwnerScript = pScriptBase;
             FableString classStr("Class");
             AddSpawnedFunction_func(pScriptBase, pSpawnedFunc, classStr);
-            LogToFile("--- 'Main' thread registered successfully via AutoRegisterMain ---");
-        }
-        else {
-            LogToFile("!!! ERROR: pSpawnedFunc allocation failed in AutoRegisterMain !!!");
         }
     }
     catch (...) {
@@ -110,62 +115,39 @@ inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunctio
 }
 
 // =================================================================================
-// --- LuaQuestHost Implementation (Largely Unchanged) ---
+// --- LuaQuestHost Implementation (Unchanged) ---
 // =================================================================================
 void LuaQuestHost::Main() {
-    LogToFile("====================================");
-    LogToFile("=== LuaQuestHost C++ MAIN CALLED ===");
-    LogToFile("====================================");
-    if (!g_bAPIReady) {
-        LogToFile("!!! ERROR: API not ready. Cannot run Lua Main. !!!");
-        return;
-    }
+    if (!g_bAPIReady) return;
     std::string scriptPath = "C:/Temp/" + this->m_scriptName + ".lua";
-    char buffer[512];
-    sprintf_s(buffer, "--- Attempting to load and execute script: %s ---", scriptPath.c_str());
-    LogToFile(buffer);
     try {
         sol::state& lua = LuaManager::GetInstance().GetLuaState();
-        auto load_result = lua.script_file(scriptPath, [](lua_State*, sol::protected_function_result pfr) {
+        lua.script_file(scriptPath, [](lua_State*, sol::protected_function_result pfr) {
             sol::error err = pfr;
             LogToFile("!!! LUA LOAD ERROR: " + std::string(err.what()));
             return pfr;
             });
-        if (!load_result.valid()) {
-            LogToFile("!!! CRITICAL: Script file could not be loaded. Check path and syntax.");
-            return;
-        }
         sol::protected_function luaMain = lua["Main"];
         if (luaMain.valid()) {
-            LogToFile("--- Found 'Main' function in script. Executing now... ---");
             auto result = luaMain();
             if (!result.valid()) {
                 sol::error err = result;
                 LogToFile("!!! LUA RUNTIME ERROR in Main(): " + std::string(err.what()));
             }
-            else {
-                LogToFile("--- Lua 'Main' executed successfully. ---");
-            }
-        }
-        else {
-            LogToFile("!!! ERROR: Could not find global function 'Main' in " + scriptPath);
         }
     }
     catch (const std::exception& e) {
-        sprintf_s(buffer, "!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::Main for script %s: %s !!!!!!!!!!", m_scriptName.c_str(), e.what());
-        LogToFile(buffer);
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::Main !!!!!!!!!!");
     }
-    LogToFile("=== LuaQuestHost C++ MAIN finished. ===");
 }
 
 void LuaQuestHost::RegisterMain() {
-    LogToFile("--- LuaQuestHost::RegisterMain CALLED ---");
     AutoRegisterMain(&this->base, GetMemberFunctionAddress(&LuaQuestHost::Main));
 }
 
-void LuaQuestHost::Destructor(bool bDelete) { LogToFile("--- LuaQuestHost::DESTRUCTOR CALLED ---"); }
-void LuaQuestHost::Init_Stub() { LogToFile("--- LuaQuestHost::INIT_STUB CALLED ---"); }
-void LuaQuestHost::OnPersist_Stub(void* pCtx) { LogToFile("--- LuaQuestHost::ONPERSIST_STUB CALLED ---"); }
+void LuaQuestHost::Destructor(bool bDelete) {}
+void LuaQuestHost::Init_Stub() {}
+void LuaQuestHost::OnPersist_Stub(void* pCtx) {}
 
 void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::Destructor),
@@ -176,16 +158,11 @@ void* g_LuaQuestHostVTable[] = {
 };
 
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName) {
-    char buffer[256];
-    sprintf_s(buffer, "--- LuaQuestHost::CONSTRUCTOR CALLED for script: %s ---", scriptName.c_str());
-    LogToFile(buffer);
     CScriptBase_Construct(&this->base);
     this->pData = data;
     this->pInterface = interface;
     this->m_scriptName = scriptName;
     this->base.pVTable = g_LuaQuestHostVTable;
-    sprintf_s(buffer, "--- VTable set to 0x%p ---", g_LuaQuestHostVTable);
-    LogToFile(buffer);
 }
 
 // --- Script Registration Helper ---
@@ -199,9 +176,10 @@ void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const 
     FableString sectionStr(sectionName);
     FableString scriptNameStr(scriptName);
 
+    LogToFile("    1. Calling CheckSection...");
     CheckSection(pScriptInfoManager, sectionStr);
+    LogToFile("    1. CheckSection returned.");
 
-    // Create a CScriptInfo struct that will live permanently in our global vector
     g_scriptInfos.emplace_back();
     CScriptInfo& newScriptInfo = g_scriptInfos.back();
 
@@ -217,12 +195,17 @@ void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const 
     newScriptInfo.ID = scriptId;
     newScriptInfo.MasterScript = isMaster;
 
+    LogToFile("    2. Copying script name...");
     CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
+    LogToFile("    2. Script name copied.");
 
-    // Pass the address of the persistent struct to the game
+    LogToFile("    3. Calling AddScript...");
     AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
+    LogToFile("    3. AddScript returned.");
 
-    SetScriptActiveStatus_Func(scriptNameStr, ESAS_UNSTARTED);
+    LogToFile("    4. Calling SetScriptActiveStatus_Func...");
+    SetScriptActiveStatus_Func(&newScriptInfo.Name, ESAS_UNSTARTED);
+    LogToFile("    4. SetScriptActiveStatus_Func returned.");
 
     sprintf_s(buffer, "--- Script '%s' Registered Successfully ---", scriptName);
     LogToFile(buffer);
@@ -232,11 +215,6 @@ void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const 
 // --- AUTOMATED SCRIPT INJECTION LOGIC ---
 // =================================================================================
 void InjectCustomScripts() {
-    LogToFile("====================================");
-    LogToFile("=== InjectCustomScripts CALLED ===");
-    LogToFile("====================================");
-
-    // Save esi IMMEDIATELY.
     void* pScriptInfoManager;
     __asm { mov pScriptInfoManager, esi }
 
@@ -244,74 +222,89 @@ void InjectCustomScripts() {
     sprintf_s(buffer, "pScriptInfoManager captured: 0x%p", pScriptInfoManager);
     LogToFile(buffer);
 
-    // Now, wait for the background thread to prepare the C++ API.
     while (!g_bAPIReady) {
         Sleep(10);
     }
-    LogToFile("--- C++ API is ready, proceeding with injection. ---");
 
-    // Initialize Lua on the main game thread.
-    LogToFile("--- Initializing Lua Manager... ---");
+    LogToFile("--- Initializing Lua Manager...");
     LuaManager::GetInstance().Initialize();
 
     try {
-        // Load quest data from Lua.
         sol::state& lua = LuaManager::GetInstance().GetLuaState();
-        std::string registryPath = "C:/Temp/quests.lua";
-        auto load_result = lua.script_file(registryPath, [](lua_State*, sol::protected_function_result pfr) {
+        lua.script_file("C:/Temp/quests.lua", [](lua_State*, sol::protected_function_result pfr) {
             sol::error err = pfr;
             LogToFile("!!! LUA LOAD ERROR in quests.lua: " + std::string(err.what()));
             return pfr;
             });
 
-        if (!load_result.valid()) {
-            LogToFile("!!! CRITICAL: Could not load quests.lua.");
-            return;
-        }
-
         sol::table questsTable = lua["Quests"];
-        if (!questsTable.valid()) {
-            LogToFile("!!! CRITICAL: Could not find 'Quests' table in quests.lua.");
-            return;
-        }
+        if (!questsTable.valid()) return;
 
         LogToFile("--- Reading quest definitions from quests.lua... ---");
         for (const auto& key_value_pair : questsTable) {
             sol::table questData = key_value_pair.second.as<sol::table>();
-            QuestDefinition def;
-            def.name = questData.get_or<std::string>("name", "");
-            def.file = questData.get_or<std::string>("file", "");
-            def.id = questData.get_or("id", -1);
-            def.section = questData.get_or<std::string>("section", "");
-            def.master = questData.get_or("master", false);
 
-            if (def.name.empty() || def.file.empty() || def.id == -1 || def.section.empty()) {
-                LogToFile("!!! WARNING: Skipping invalid quest definition in quests.lua.");
-                continue;
+            QuestDefinition questDef;
+            questDef.name = questData.get_or<std::string>("name", "");
+            questDef.file = questData.get_or<std::string>("file", "");
+            questDef.id = questData.get_or("id", -1);
+            questDef.section = questData.get_or<std::string>("section", "");
+            questDef.master = questData.get_or("master", false);
+
+            if (questDef.name.empty()) continue;
+
+            sol::table entityScriptsTable = questData["entity_scripts"];
+            if (entityScriptsTable.valid()) {
+                for (const auto& entity_kvp : entityScriptsTable) {
+                    sol::table entityData = entity_kvp.second.as<sol::table>();
+                    EntityScriptDefinition entityDef;
+                    entityDef.name = entityData.get_or<std::string>("name", "");
+                    entityDef.file = entityData.get_or<std::string>("file", "");
+                    entityDef.id = entityData.get_or("id", -1);
+                    if (!entityDef.name.empty()) {
+                        questDef.entityScripts.push_back(entityDef);
+                    }
+                }
             }
-            g_questDefinitions.push_back(def);
-            sprintf_s(buffer, "--- Found Quest: '%s' (File: %s.lua, ID: %d) ---", def.name.c_str(), def.file.c_str(), def.id);
+            g_questDefinitions.push_back(questDef);
+        }
+
+        LogToFile("--- Populating flattened script list for allocators... ---");
+        for (const auto& quest : g_questDefinitions) {
+            g_scriptFileNamesForAllocators.push_back(quest.file);
+            sprintf_s(buffer, "    Added '%s' to allocator list.", quest.file.c_str());
             LogToFile(buffer);
-        }
-
-        // Reserve memory in the script info vector to prevent reallocation
-        g_scriptInfos.reserve(g_questDefinitions.size());
-
-        // Register the scripts.
-        LogToFile("--- Registering loaded quests with the game engine... ---");
-        for (size_t i = 0; i < g_questDefinitions.size(); ++i) {
-            if (i >= MAX_QUESTS) {
-                LogToFile("!!! ERROR: Exceeded MAX_QUESTS limit.");
-                break;
+            for (const auto& entityScript : quest.entityScripts) {
+                g_scriptFileNamesForAllocators.push_back(entityScript.file);
+                sprintf_s(buffer, "    Added '%s' to allocator list.", entityScript.file.c_str());
+                LogToFile(buffer);
             }
-            const auto& quest = g_questDefinitions[i];
-            RegisterNewScript(pScriptInfoManager, quest.section.c_str(), quest.name.c_str(),
-                quest.id, quest.master, g_allocatorPool[i]);
         }
+
+        g_scriptInfos.reserve(g_scriptFileNamesForAllocators.size());
+        LogToFile("--- Global script info vector reserved.");
+
+        LogToFile("--- Starting registration loop... ---");
+        size_t allocatorIndex = 0;
+        for (const auto& quest : g_questDefinitions) {
+            if (allocatorIndex >= MAX_TOTAL_SCRIPTS) break;
+
+            sprintf_s(buffer, "Registering Master Quest: '%s' with Allocator #%zu", quest.name.c_str(), allocatorIndex);
+            LogToFile(buffer);
+            RegisterNewScript(pScriptInfoManager, quest.section.c_str(), quest.name.c_str(), quest.id, quest.master, g_allocatorPool[allocatorIndex++]);
+
+            for (const auto& entityScript : quest.entityScripts) {
+                if (allocatorIndex >= MAX_TOTAL_SCRIPTS) break;
+
+                sprintf_s(buffer, "    Registering Entity Script: '%s' with Allocator #%zu", entityScript.name.c_str(), allocatorIndex);
+                LogToFile(buffer);
+                RegisterNewScript(pScriptInfoManager, quest.section.c_str(), entityScript.name.c_str(), entityScript.id, false, g_allocatorPool[allocatorIndex++]);
+            }
+        }
+
     }
     catch (const std::exception& e) {
-        sprintf_s(buffer, "!!!!!!!!!! C++ EXCEPTION in InjectCustomScripts: %s !!!!!!!!!!", e.what());
-        LogToFile(buffer);
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in InjectCustomScripts !!!!!!!!!!");
     }
     LogToFile("=== InjectCustomScripts FINISHED ===");
 }
@@ -335,32 +328,24 @@ void __declspec(naked) MyHook() {
     }
 }
 
-// --- Setup Thread - Now simpler and safer ---
+// --- Setup Thread (UNCHANGED) ---
 DWORD WINAPI SetupThread(LPVOID lpParam) {
-    LogToFile("--- Setup Thread Started ---");
     InitializeFableAPI();
-    LogToFile("--- Waiting for game to initialize pDSTGame... ---");
-    while (true) { // Loop indefinitely until pDSTGame is found
+    while (true) {
         if (g_pDSTGame && *g_pDSTGame) {
-            LogToFile("--- pDSTGame found! Initializing Game Interface API. ---");
             InitializeGameInterface(*g_pDSTGame);
-            g_bAPIReady = true; // Signal that the C++ API is ready.
-            LogToFile("--- C++ API is ready. Handing off to main thread. ---");
-            return 0; // Terminate the thread
+            g_bAPIReady = true;
+            return 0;
         }
         Sleep(100);
     }
-    return 1; // Should never be reached
+    return 1;
 }
 
 // --- Hook Installation (UNCHANGED) ---
 void InstallHook() {
-    LogToFile("--- InstallHook started ---");
     DWORD base = (DWORD)GetModuleHandleA(NULL);
-    if (!base) {
-        LogToFile("!!! CRITICAL: GetModuleHandleA failed in InstallHook! Hook cannot be installed. !!!");
-        return;
-    }
+    if (!base) return;
     auto ASLR_local = [&](DWORD addr) { return (addr - 0x400000) + base; };
     DWORD hookAddress = ASLR_local(0xCDB355);
     DWORD hookFunctionAddress = (DWORD)&MyHook;
@@ -371,10 +356,6 @@ void InstallHook() {
     if (VirtualProtect((LPVOID)hookAddress, 5, PAGE_EXECUTE_READWRITE, &oldProtect)) {
         memcpy((void*)hookAddress, patch, 5);
         VirtualProtect((LPVOID)hookAddress, 5, oldProtect, &oldProtect);
-        LogToFile("--- Hook installed successfully! ---");
-    }
-    else {
-        LogToFile("--- VirtualProtect FAILED! Hook not installed. ---");
     }
 }
 
