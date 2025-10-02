@@ -117,6 +117,9 @@
     <ClInclude Include="..\Vendor\lua\lzio.h">
       <Filter>Source Files\Lua</Filter>
     </ClInclude>
+    <ClInclude Include="LuaQuestHost.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">

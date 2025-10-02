@@ -209,4 +209,3 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
 
     LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
 }
-

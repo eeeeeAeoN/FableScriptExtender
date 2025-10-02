@@ -228,4 +228,3 @@ extern tShowOnScreenMessage3 ShowMessageAndSuspend_API; // The original function
 
 // --- API Initialization Function ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);
-

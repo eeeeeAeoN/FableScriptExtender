@@ -84,6 +84,7 @@
     <ClInclude Include="FableAPI.h" />
     <ClInclude Include="GameInterface.h" />
     <ClInclude Include="LuaManager.h" />
+    <ClInclude Include="LuaQuestHost.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>

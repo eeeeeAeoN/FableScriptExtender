@@ -157,4 +157,3 @@ public:
 
 // --- 4. API Initialization Function ---
 void InitializeFableAPI();
-

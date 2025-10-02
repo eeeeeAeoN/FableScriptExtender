@@ -21,4 +21,3 @@ private:
 
     sol::state m_lua;
 };
-

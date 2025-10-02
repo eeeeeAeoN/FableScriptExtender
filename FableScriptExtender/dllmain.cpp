@@ -1,12 +1,15 @@
 #include "FableAPI.h" 
 #include "GameInterface.h"
 #include "LuaManager.h"
+#include "LuaQuestHost.h" // NEW: Include the new header
 #include <Windows.h>
-#include <string>
 #include <vector>
 
 // --- Global Flags ---
 bool g_bAPIReady = false;
+
+// The global pointer to the currently executing quest host.
+LuaQuestHost* g_pCurrentQuestHost = nullptr;
 
 // =================================================================================
 // --- AUTOMATED REGISTRATION INFRASTRUCTURE ---
@@ -38,27 +41,29 @@ std::vector<std::string> g_scriptFileNamesForAllocators;
 // Store CScriptInfo objects on the heap to prevent dangling pointers.
 std::vector<CScriptInfo> g_scriptInfos;
 
+// --- Helper to get member function addresses ---
+template<typename T_Function>
+inline void* GetMemberFunctionAddress(T_Function func) {
+    union { T_Function func_ptr; void* void_ptr; } converter;
+    converter.func_ptr = func;
+    return converter.void_ptr;
+}
 
-// The generic Lua Quest Host remains unchanged.
-struct LuaQuestHost {
-    CScriptBase_Retail base;
-    CGameScriptInterfaceBase* pInterface;
-    class CScriptDataBase* pData;
-    std::string m_scriptName;
 
-    LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName);
-    static void* operator new(size_t size) { return Game_malloc(size); }
-    static void operator delete(void* p) {}
-
-    void Destructor(bool bDelete);
-    void RegisterMain();
-    void Main();
-    void Init_Stub();
-    void OnPersist_Stub(void* pPersistContext);
+// =================================================================================
+// --- NEW: Thread Runner Pool ---
+// =================================================================================
+constexpr int MAX_QUEST_THREADS = 20; // Max concurrent threads per quest instance
+typedef void(LuaQuestHost::* tThreadRunner)();
+tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
+    &LuaQuestHost::ThreadRunner<0>,  &LuaQuestHost::ThreadRunner<1>,  &LuaQuestHost::ThreadRunner<2>,  &LuaQuestHost::ThreadRunner<3>,  &LuaQuestHost::ThreadRunner<4>,
+    &LuaQuestHost::ThreadRunner<5>,  &LuaQuestHost::ThreadRunner<6>,  &LuaQuestHost::ThreadRunner<7>,  &LuaQuestHost::ThreadRunner<8>,  &LuaQuestHost::ThreadRunner<9>,
+    &LuaQuestHost::ThreadRunner<10>, &LuaQuestHost::ThreadRunner<11>, &LuaQuestHost::ThreadRunner<12>, &LuaQuestHost::ThreadRunner<13>, &LuaQuestHost::ThreadRunner<14>,
+    &LuaQuestHost::ThreadRunner<15>, &LuaQuestHost::ThreadRunner<16>, &LuaQuestHost::ThreadRunner<17>, &LuaQuestHost::ThreadRunner<18>, &LuaQuestHost::ThreadRunner<19>
 };
 
 
-// --- The Allocator Factory Template ---
+// The Allocator Factory Template
 template<int N>
 CScriptBase_Retail* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
     if (N >= g_scriptFileNamesForAllocators.size()) {
@@ -73,23 +78,15 @@ CScriptBase_Retail* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScrip
 }
 
 
-// --- The Allocator Pool ---
+// The Allocator Pool
 constexpr int MAX_TOTAL_SCRIPTS = 100;
 tScriptAllocFunc g_allocatorPool[MAX_TOTAL_SCRIPTS] = {
     &QuestAllocator<0>,   &QuestAllocator<1>,   &QuestAllocator<2>,   &QuestAllocator<3>,   &QuestAllocator<4>,
     &QuestAllocator<5>,   &QuestAllocator<6>,   &QuestAllocator<7>,   &QuestAllocator<8>,   &QuestAllocator<9>,
     &QuestAllocator<10>,  &QuestAllocator<11>,  &QuestAllocator<12>,  &QuestAllocator<13>,  &QuestAllocator<14>,
     &QuestAllocator<15>,  &QuestAllocator<16>,  &QuestAllocator<17>,  &QuestAllocator<18>,  &QuestAllocator<19>
+    // Add more as needed, up to MAX_TOTAL_SCRIPTS
 };
-
-
-// --- Helper to get member function addresses ---
-template<typename T_Function>
-inline void* GetMemberFunctionAddress(T_Function func) {
-    union { T_Function func_ptr; void* void_ptr; } converter;
-    converter.func_ptr = func;
-    return converter.void_ptr;
-}
 
 // =================================================================================
 // --- AUTOMATED RegisterMain Helper (Unchanged) ---
@@ -115,10 +112,14 @@ inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunctio
 }
 
 // =================================================================================
-// --- LuaQuestHost Implementation (Unchanged) ---
+// --- LuaQuestHost Implementation ---
 // =================================================================================
 void LuaQuestHost::Main() {
     if (!g_bAPIReady) return;
+
+    // NEW: Set the global pointer to this instance for the duration of Main's execution
+    g_pCurrentQuestHost = this;
+
     std::string scriptPath = "C:/Temp/" + this->m_scriptName + ".lua";
     try {
         sol::state& lua = LuaManager::GetInstance().GetLuaState();
@@ -127,18 +128,25 @@ void LuaQuestHost::Main() {
             LogToFile("!!! LUA LOAD ERROR: " + std::string(err.what()));
             return pfr;
             });
+
         sol::protected_function luaMain = lua["Main"];
         if (luaMain.valid()) {
             auto result = luaMain();
             if (!result.valid()) {
                 sol::error err = result;
-                LogToFile("!!! LUA RUNTIME ERROR in Main(): " + std::string(err.what()));
+                LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + m_scriptName + "': " + std::string(err.what()));
             }
+        }
+        else {
+            LogToFile("!!! LUA WARNING: Main() function not found in '" + m_scriptName + ".lua'");
         }
     }
     catch (const std::exception& e) {
-        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::Main !!!!!!!!!!");
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::Main for '" + m_scriptName + "': " + std::string(e.what()) + " !!!!!!!!!!");
     }
+
+    // NEW: Clear the global pointer when Main is finished
+    g_pCurrentQuestHost = nullptr;
 }
 
 void LuaQuestHost::RegisterMain() {
@@ -148,6 +156,97 @@ void LuaQuestHost::RegisterMain() {
 void LuaQuestHost::Destructor(bool bDelete) {}
 void LuaQuestHost::Init_Stub() {}
 void LuaQuestHost::OnPersist_Stub(void* pCtx) {}
+
+// --- ThreadRunner implementation ---
+template<int N>
+void LuaQuestHost::ThreadRunner() {
+    char buffer[256];
+    sprintf_s(buffer, "--- ThreadRunner<%d> triggered for quest '%s' ---", N, m_scriptName.c_str());
+    LogToFile(buffer);
+
+    // Ensure the global pointer is set for this thread's execution context
+    g_pCurrentQuestHost = this;
+
+    try {
+        if (m_threadFunctions.count(N)) {
+            const std::string& funcName = m_threadFunctions.at(N);
+            sol::state& lua = LuaManager::GetInstance().GetLuaState();
+            sol::protected_function luaThreadFunc = lua[funcName];
+
+            sprintf_s(buffer, "    Attempting to run Lua function '%s'...", funcName.c_str());
+            LogToFile(buffer);
+
+            if (luaThreadFunc.valid()) {
+                auto result = luaThreadFunc();
+                if (!result.valid()) {
+                    sol::error err = result;
+                    LogToFile("!!! LUA RUNTIME ERROR in thread '" + funcName + "': " + std::string(err.what()));
+                }
+                else {
+                    LogToFile("    Lua thread function '" + funcName + "' finished execution.");
+                }
+            }
+            else {
+                LogToFile("!!! LUA ERROR: Could not find thread function '" + funcName + "' in Lua state.");
+            }
+        }
+        else {
+            sprintf_s(buffer, "!!! C++ ERROR: ThreadRunner<%d> triggered but no Lua function was mapped!", N);
+            LogToFile(buffer);
+        }
+    }
+    catch (const std::exception& e) {
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::ThreadRunner !!!!!!!!!!");
+    }
+
+    // Clear the pointer when the thread is finished.
+    g_pCurrentQuestHost = nullptr;
+}
+
+
+// --- CreateThread implementation ---
+void LuaQuestHost::CreateThread(const std::string& luaFunctionName) {
+    char buffer[512];
+    sprintf_s(buffer, "--- Quest '%s' is creating a thread for Lua function '%s' ---", m_scriptName.c_str(), luaFunctionName.c_str());
+    LogToFile(buffer);
+
+    if (m_threadCount >= MAX_QUEST_THREADS) {
+        LogToFile("!!! ERROR: Maximum number of threads (" + std::to_string(MAX_QUEST_THREADS) + ") reached for this quest. Cannot create more. !!!");
+        return;
+    }
+
+    int threadIndex = m_threadCount++;
+    m_threadFunctions[threadIndex] = luaFunctionName;
+
+    sprintf_s(buffer, "    1. Assigning to thread slot #%d.", threadIndex);
+    LogToFile(buffer);
+
+    CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
+    if (pSpawnedFunc) {
+        LogToFile("    2. CSpawnedFunc memory allocated.");
+        FableString threadNameStr(luaFunctionName.c_str());
+        CSpawnedFunc_Construct(pSpawnedFunc, threadNameStr, 0);
+        LogToFile("    3. CSpawnedFunc constructed.");
+
+        DWORD base = (DWORD)GetModuleHandleA(NULL);
+        auto ASLR_local = [&](DWORD addr) { return (void**)((addr - 0x400000) + base); };
+
+        pSpawnedFunc->pVTable = ASLR_local(0x12F5C24);
+        pSpawnedFunc->pThunkToMain = GetMemberFunctionAddress(g_threadRunnerPool[threadIndex]);
+        pSpawnedFunc->pOwnerScript = &this->base;
+
+        sprintf_s(buffer, "    4. VTable, Owner, and Thunk (to ThreadRunner<%d>) assigned.", threadIndex);
+        LogToFile(buffer);
+
+        FableString classStr("Class");
+        AddSpawnedFunction_func(&this->base, pSpawnedFunc, classStr);
+        LogToFile("    5. Thread successfully registered with game engine.");
+    }
+    else {
+        LogToFile("!!! C++ ERROR: Game_malloc failed for CSpawnedFunc in CreateThread!");
+    }
+}
+
 
 void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::Destructor),
@@ -163,6 +262,7 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
     this->pInterface = interface;
     this->m_scriptName = scriptName;
     this->base.pVTable = g_LuaQuestHostVTable;
+    this->m_threadCount = 0;
 }
 
 // --- Script Registration Helper ---
