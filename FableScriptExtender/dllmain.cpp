@@ -7,9 +7,11 @@
 #include <vector>
 
 // --- Global Flags ---
-// g_bAPIReady is now the single source of truth. It's only set to true when
-// ALL systems (FableAPI, GameInterface, and Lua) are ready.
-bool g_bAPIReady = false;
+// This flag now tracks the one-time initialization of the entire hook system.
+static bool g_bHookInitialized = false;
+
+// --- Forward Declarations ---
+void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, tScriptAllocFunc allocFunc);
 
 template<typename T_Function>
 inline void* GetMemberFunctionAddress(T_Function func) {
@@ -64,11 +66,14 @@ void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::OnPersist_Stub)
 };
 
-LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName) {
+LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
+    : m_scriptName(scriptName),
+    m_pQuestState(nullptr),
+    m_env(LuaManager::GetInstance().GetLuaState(), sol::create, LuaManager::GetInstance().GetLuaState().globals())
+{
     CScriptBase_Construct(&this->base);
     this->pInterface = interface;
     this->pData = data;
-    this->m_scriptName = scriptName;
     this->base.pVTable = g_LuaQuestHostVTable;
     this->m_threadCount = 0;
     this->m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
@@ -76,20 +81,23 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
 
 LuaQuestHost::~LuaQuestHost() {}
 
+const std::string& LuaQuestHost::GetScriptName() const {
+    return m_scriptName;
+}
+
 void LuaQuestHost::Init() {
-    // Lua is now guaranteed to be ready by the time this is called.
     LogToFile("--- Quest '" + m_scriptName + "': C++ Init() phase ---");
     try {
-        sol::state& lua = LuaManager::GetInstance().GetLuaState();
         std::string scriptPath = "C:/Temp/" + this->m_scriptName + ".lua";
-        lua.script_file(scriptPath, [this](lua_State*, sol::protected_function_result pfr) {
-            if (!pfr.valid()) { sol::error err = pfr; LogToFile("!!! LUA LOAD ERROR in '" + this->m_scriptName + ".lua': " + std::string(err.what())); }
-            return pfr;
-            });
-        sol::protected_function luaInit = lua["Init"];
+        LuaManager::GetInstance().GetLuaState().script_file(scriptPath, m_env);
+
+        sol::protected_function luaInit = m_env["Init"];
         if (luaInit.valid()) {
             sol::protected_function_result result = luaInit(this->m_pQuestState.get());
             if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + m_scriptName + "': " + std::string(err.what())); }
+        }
+        else {
+            LogToFile("    (Info) Lua script '" + m_scriptName + "' has no Init() function. Skipping.");
         }
     }
     catch (const std::exception& e) {
@@ -100,8 +108,7 @@ void LuaQuestHost::Init() {
 void LuaQuestHost::Main() {
     LogToFile("--- Quest '" + m_scriptName + "': C++ Main() phase ---");
     try {
-        sol::state& lua = LuaManager::GetInstance().GetLuaState();
-        sol::protected_function luaMain = lua["Main"];
+        sol::protected_function luaMain = m_env["Main"];
         if (luaMain.valid()) {
             sol::protected_function_result result = luaMain(this->m_pQuestState.get());
             if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + m_scriptName + "': " + std::string(err.what())); }
@@ -133,8 +140,7 @@ template<int N> void LuaQuestHost::ThreadRunner() {
     try {
         if (m_threadFunctions.count(N)) {
             const std::string& funcName = m_threadFunctions.at(N);
-            sol::state& lua = LuaManager::GetInstance().GetLuaState();
-            sol::protected_function luaFunc = lua[funcName];
+            sol::protected_function luaFunc = m_env[funcName];
             if (luaFunc.valid()) {
                 sol::protected_function_result result = luaFunc(this->m_pQuestState.get());
                 if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in thread '" + funcName + "': " + std::string(err.what())); }
@@ -164,34 +170,30 @@ void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const 
 }
 
 void InjectCustomScripts() {
-    // --- JUST-IN-TIME INITIALIZATION ---
-    // This is now the gatekeeper. This code will only run ONCE, the very first
-    // time the hook is triggered. By this point, the game is guaranteed to be stable.
-    if (!g_bAPIReady) {
-        // We can now safely initialize the Game Interface.
-        if (g_pDSTGame && *g_pDSTGame) {
-            InitializeGameInterface(*g_pDSTGame);
-        }
-        else {
-            LogToFile("!!! CRITICAL: InjectCustomScripts called but g_pDSTGame is null!");
-            return;
-        }
-
-        // And we can now safely initialize Lua.
-        LuaManager::GetInstance().Initialize();
-
-        // Finally, set the flag to prevent this from ever running again.
-        g_bAPIReady = true;
-        LogToFile("--- Just-In-Time Initialization Complete. All systems ready. ---");
-    }
-    // --- END JUST-IN-TIME INITIALIZATION ---
-
-
     void* pMan;
     __asm { mov pMan, esi }
 
+    // --- ONE-TIME INITIALIZATION ---
+    // This block now runs only once, the first time the hook is called,
+    // ensuring all APIs are initialized synchronously and safely.
+    if (!g_bHookInitialized) {
+        LogToFile("--- Hook triggered for the first time. Initializing systems... ---");
+        InitializeFableAPI();
+        if (g_pDSTGame && *g_pDSTGame) {
+            InitializeGameInterface(*g_pDSTGame);
+            LuaManager::GetInstance().Initialize();
+            g_bHookInitialized = true;
+            LogToFile("--- All systems initialized successfully. ---");
+        }
+        else {
+            LogToFile("!!! CRITICAL: Could not initialize systems. g_pDSTGame is null. !!!");
+            return;
+        }
+    }
+
     try {
-        sol::state& lua = LuaManager::GetInstance().GetLuaState();
+        sol::state lua;
+        lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table);
         lua.script_file("C:/Temp/quests.lua");
         sol::table qTable = lua["Quests"];
         if (!qTable) {
@@ -233,11 +235,13 @@ void InjectCustomScripts() {
                 RegisterNewScript(pMan, q.section.c_str(), es.name.c_str(), es.id, false, g_allocatorPool[idx++]);
             }
         }
+        LogToFile("--- Custom scripts registered with the game. ---");
     }
     catch (const std::exception& e) {
         LogToFile("C++ EXCEPTION in InjectCustomScripts: " + std::string(e.what()));
     }
 }
+
 
 void __declspec(naked) MyHook() {
     __asm {
@@ -257,22 +261,13 @@ void __declspec(naked) MyHook() {
     }
 }
 
-// The SetupThread is now much simpler. Its only job is to get the addresses
-// of functions that are NOT in the CGameScriptInterface VTable.
-DWORD WINAPI SetupThread(LPVOID lp) {
-    InitializeFableAPI();
-    return 0;
-}
-
 void InstallHook() {
-    DWORD b = (DWORD)GetModuleHandleA(NULL);
-    if (!b) return;
-    auto a = [&](DWORD ad) { return (ad - 0x400000) + b; };
-    DWORD hA = a(0xCDB355);
+    // We must call this first to get the base address for ASLR calculations.
+    InitializeFableAPI();
+    DWORD hA = ASLR<DWORD>(0xCDB355);
     DWORD hFA = (DWORD)&MyHook;
     DWORD rO = hFA - hA - 5;
-    BYTE p[5] = { 0, 0, 0, 0, 0 };
-    p[0] = 0xE9;
+    BYTE p[5] = { 0xE9, 0, 0, 0, 0 };
     memcpy(p + 1, &rO, 4);
     DWORD oP;
     if (VirtualProtect((LPVOID)hA, 5, PAGE_EXECUTE_READWRITE, &oP)) {
@@ -286,8 +281,9 @@ BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
         std::ofstream("C:/Temp/FableQuestHook.log", std::ios::trunc);
         LogToFile("--- Fable Custom Quest DLL Attached ---");
         DisableThreadLibraryCalls(h);
+        // DllMain is now safe: it only installs the hook.
+        // All other initialization is deferred until the hook is called.
         InstallHook();
-        CreateThread(NULL, 0, SetupThread, NULL, 0, NULL);
     }
     return TRUE;
 }

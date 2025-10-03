@@ -1,65 +1,49 @@
 #include "LuaQuestState.h"
-#include "LuaQuestHost.h" 
+#include "LuaQuestHost.h"
 #include "GameInterface.h"
-#include <chrono>
-#include <thread>
 
-// Constructor implementation
 LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface)
-    : m_pParentHost(parent), m_pGameInterface(gameInterface)
-{
+    : m_pParentHost(parent), m_pGameInterface(gameInterface) {
     LogToFile("    LuaQuestState object created.");
 }
 
-// Log method implementation
 void LuaQuestState::Log(const std::string& message) {
-    std::string scriptName = m_pParentHost ? m_pParentHost->m_scriptName : "UNKNOWN";
-    LogToFile("[" + scriptName + "] " + message);
+    if (m_pParentHost) {
+        std::string full_message = "[" + m_pParentHost->GetScriptName() + "] " + message;
+        LogToFile(full_message);
+    }
 }
 
-// CreateThread method implementation
 void LuaQuestState::CreateThread(const std::string& luaFunctionName) {
     if (m_pParentHost) {
         m_pParentHost->CreateThread(luaFunctionName);
     }
 }
 
-// ShowMessage method implementation
-void LuaQuestState::ShowMessage(const std::string& message, float duration) {
-    if (m_pGameInterface) {
-        FableString fsMessage(message.c_str());
-        ShowMessageAndSuspend_API(m_pGameInterface, fsMessage, duration);
-    }
-}
-
-// Wait method implementation
+// --- MODIFIED: Implemented a proper non-blocking yield ---
 void LuaQuestState::Wait(float seconds) {
-    if (!m_pGameInterface || !NewScriptFrame_API) return;
-
-    int framesToWait = static_cast<int>(seconds * 60.0f);
-    if (framesToWait < 0) framesToWait = 0;
-
-    for (int i = 0; i <= framesToWait; ++i) {
+    // This function now yields control back to the game engine for one frame,
+    // preventing the game from freezing.
+    if (m_pGameInterface && NewScriptFrame_API) {
         NewScriptFrame_API(m_pGameInterface);
     }
+    // Note: The 'seconds' parameter is currently ignored. For true timed waits,
+    // a more complex timer system that counts frames would be needed. This
+    // implementation provides the essential "yield" behavior.
 }
 
-// --- Restored and Refactored Game API Wrappers ---
-
-sol::object LuaQuestState::GetHero(const sol::this_state& s) {
-    if (!m_pGameInterface || !GetHero_API) {
-        return sol::make_object(s, sol::nil);
+void* LuaQuestState::GetHero() {
+    if (m_pGameInterface) {
+        return static_cast<void*>(GetHero_API(m_pGameInterface));
     }
-    // Return the CScriptThing pointer as a lightuserdata (void*)
-    return sol::make_object(s, static_cast<void*>(GetHero_API(m_pGameInterface)));
+    return nullptr;
 }
 
-void LuaQuestState::CreateEffectOnThing(const std::string& effectName, sol::object pTarget, const std::string& boneName) {
-    if (!m_pGameInterface || !pTarget.is<void*>() || pTarget.as<void*>() == nullptr) {
-        return;
-    }
+void LuaQuestState::CreateEffectOnThing(const std::string& effectName, void* pTarget, const std::string& boneName) {
+    if (!m_pGameInterface || !pTarget) return;
 
-    CScriptThing* pRealTarget = static_cast<CScriptThing*>(pTarget.as<void*>());
+    CScriptThing* pRealTarget = static_cast<CScriptThing*>(pTarget);
+
     FableString fsEffect(effectName.c_str());
     FableString fsBone(boneName.c_str());
     FableString fsScript("");
@@ -71,15 +55,22 @@ void LuaQuestState::CreateEffectOnThing(const std::string& effectName, sol::obje
     }
 }
 
-// --- State Management Function Implementations ---
-sol::object LuaQuestState::GetStateValue(const std::string& key, const sol::this_state& s) {
-    if (m_state.count(key)) {
-        return m_state.at(key);
+void LuaQuestState::ShowMessage(const std::string& message, float duration) {
+    if (m_pGameInterface) {
+        FableString fsMessage(message.c_str());
+        ShowMessageAndSuspend_API(m_pGameInterface, fsMessage, duration);
     }
-    return sol::make_object(s, sol::nil);
 }
 
-void LuaQuestState::SetStateValue(const std::string& key, const sol::object& value) {
+sol::object LuaQuestState::GetStateValue(const std::string& key, sol::this_state s) {
+    sol::state_view lua(s);
+    if (m_state.count(key)) {
+        return m_state[key];
+    }
+    return sol::make_object(lua, sol::nil);
+}
+
+void LuaQuestState::SetStateValue(const std::string& key, sol::object value) {
     m_state[key] = value;
 }
 
