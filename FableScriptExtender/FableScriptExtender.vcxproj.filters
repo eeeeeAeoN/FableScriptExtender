@@ -120,6 +120,9 @@
     <ClInclude Include="LuaQuestHost.h">
       <Filter>Source Files</Filter>
     </ClInclude>
+    <ClInclude Include="LuaQuestState.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -229,6 +232,9 @@
     </ClCompile>
     <ClCompile Include="..\Vendor\lua\lzio.c">
       <Filter>Source Files\Lua</Filter>
+    </ClCompile>
+    <ClCompile Include="LuaQuestState.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -85,6 +85,7 @@
     <ClInclude Include="GameInterface.h" />
     <ClInclude Include="LuaManager.h" />
     <ClInclude Include="LuaQuestHost.h" />
+    <ClInclude Include="LuaQuestState.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -128,6 +129,7 @@
     <ClCompile Include="LuaManager.cpp">
       <CompileAs Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Default</CompileAs>
     </ClCompile>
+    <ClCompile Include="LuaQuestState.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
