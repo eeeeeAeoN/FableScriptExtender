@@ -155,18 +155,32 @@ void LuaQuestHost::OnPersist_Stub(void* pCtx) {}
 void LuaQuestHost::RegisterMain() { AutoRegisterMain(&this->base, GetMemberFunctionAddress(&LuaQuestHost::Main)); }
 
 void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, tScriptAllocFunc allocFunc) {
-    FableString sectionStr(sectionName);
-    FableString scriptNameStr(scriptName);
-    CheckSection(pScriptInfoManager, sectionStr);
+    // --- DIAGNOSTIC MODIFICATION ---
+    // Instead of creating FableStrings on the stack, we create them on the heap.
+    // We will NOT delete them. This is an intentional memory leak for testing.
+    // If the crashes stop, it proves the FableString destructor was the cause.
+    FableString* pSectionStr = new FableString(sectionName);
+    FableString* pScriptNameStr = new FableString(scriptName);
+
+    CheckSection(pScriptInfoManager, *pSectionStr);
+
     g_scriptInfos.emplace_back();
     CScriptInfo& newScriptInfo = g_scriptInfos.back();
     newScriptInfo.pAllocFunc = allocFunc;
     newScriptInfo.pAllocDataFunc = isMaster ? pSunnyvaleDataAlloc_func : (tScriptAllocFunc)pEmptyDataAlloc;
     newScriptInfo.ID = scriptId;
     newScriptInfo.MasterScript = isMaster;
-    CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
-    AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
+
+    // The copy here is good, it means the script name itself is likely safe.
+    CCharString_Construct_Copy(&newScriptInfo.Name, pScriptNameStr->get());
+
+    // AddScript is the most likely function to hold onto the section string pointer.
+    AddScript(pScriptInfoManager, &newScriptInfo, *pSectionStr);
+
     SetScriptActiveStatus_Func(&newScriptInfo.Name, ESAS_UNSTARTED);
+
+    // Notice there is no 'delete pSectionStr' or 'delete pScriptNameStr'.
+    // We are leaking them on purpose.
 }
 
 void InjectCustomScripts() {
@@ -192,19 +206,36 @@ void InjectCustomScripts() {
     }
 
     try {
+        LogToFile("[Diag] Top of try block."); // Canary #1
         sol::state lua;
         lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table);
+
+        LogToFile("[Diag] Lua state created. Loading file quests.lua..."); // Canary #2
         lua.script_file("C:/Temp/quests.lua");
+
+        LogToFile("[Diag] quests.lua loaded. Accessing 'Quests' table..."); // Canary #3
         sol::table qTable = lua["Quests"];
         if (!qTable) {
             LogToFile("!!! ERROR: Could not find 'Quests' table in quests.lua");
             return;
         }
 
+        LogToFile("[Diag] Clearing old definitions..."); // Canary #4
         g_questDefinitions.clear();
         g_scriptFileNamesForAllocators.clear();
         g_scriptInfos.clear();
 
+        LogToFile("[Diag] Starting to parse Quests table..."); // Canary #5
+        for (auto kvp : qTable) {
+            // This loop is a prime suspect for memory issues.
+            // Let's log each iteration.
+            sol::table qd = kvp.second;
+            std::string questName = qd["name"];
+            LogToFile("[Diag]   - Parsing quest: " + questName);
+        }
+        LogToFile("[Diag] Finished parsing Quests table."); // Canary #6
+
+        // Re-run the parsing to actually populate the vectors
         for (auto kvp : qTable) {
             sol::table qd = kvp.second;
             g_questDefinitions.emplace_back(QuestDefinition{ qd["name"], qd["file"], qd["section"], qd["id"], qd["master"] });
@@ -217,6 +248,7 @@ void InjectCustomScripts() {
             }
         }
 
+        LogToFile("[Diag] Populating allocator filenames..."); // Canary #7
         for (auto& q : g_questDefinitions) {
             g_scriptFileNamesForAllocators.push_back(q.file);
             for (auto& es : q.entityScripts) {
@@ -224,18 +256,22 @@ void InjectCustomScripts() {
             }
         }
 
+        LogToFile("[Diag] Reserving script info memory..."); // Canary #8
         g_scriptInfos.reserve(g_scriptFileNamesForAllocators.size());
 
+        LogToFile("[Diag] Starting script registration loop..."); // Canary #9
         size_t idx = 0;
         for (auto& q : g_questDefinitions) {
             if (idx >= MAX_TOTAL_SCRIPTS) break;
+            LogToFile("[Diag]   - Registering quest script: " + q.name); // Canary #9a
             RegisterNewScript(pMan, q.section.c_str(), q.name.c_str(), q.id, q.master, g_allocatorPool[idx++]);
             for (auto& es : q.entityScripts) {
                 if (idx >= MAX_TOTAL_SCRIPTS) break;
+                LogToFile("[Diag]   - Registering entity script: " + es.name); // Canary #9b
                 RegisterNewScript(pMan, q.section.c_str(), es.name.c_str(), es.id, false, g_allocatorPool[idx++]);
             }
         }
-        LogToFile("--- Custom scripts registered with the game. ---");
+        LogToFile("--- Custom scripts registered with the game. ---"); // Final success message
     }
     catch (const std::exception& e) {
         LogToFile("C++ EXCEPTION in InjectCustomScripts: " + std::string(e.what()));
@@ -287,4 +323,3 @@ BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
     }
     return TRUE;
 }
-

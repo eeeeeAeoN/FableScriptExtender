@@ -36,4 +36,3 @@ LuaManager& LuaManager::GetInstance() {
 sol::state& LuaManager::GetLuaState() {
     return m_lua;
 }
-

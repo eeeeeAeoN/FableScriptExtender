@@ -30,4 +30,3 @@ private:
     CGameScriptInterfaceBase* m_pGameInterface;
     std::map<std::string, sol::object> m_state;
 };
-

@@ -73,4 +73,3 @@ sol::object LuaQuestState::GetStateValue(const std::string& key, sol::this_state
 void LuaQuestState::SetStateValue(const std::string& key, sol::object value) {
     m_state[key] = value;
 }
-
