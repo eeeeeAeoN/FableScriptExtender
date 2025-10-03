@@ -126,6 +126,17 @@ typedef void(__thiscall* tShowOnScreenMessage2)(CGameScriptInterfaceBase* This, 
 typedef void(__thiscall* tShowOnScreenMessage3)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
 
 
+typedef void(__thiscall* tAddQuestRegion)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, const CCharString* pRegionName);
+typedef void(__thiscall* tActivateQuest)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
+typedef void(__thiscall* tAddQuestCard)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, const CCharString* pQuestDescription, bool b1, bool b2);
+typedef void(__thiscall* tKickOffQuestStartScreen)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, bool isStory, bool isGold);
+typedef CCharString* (__thiscall* tGetActiveQuestName)(CGameScriptInterfaceBase* This, CCharString* result);
+typedef void(__thiscall* tSetQuestCardGoldReward)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, int amount);
+typedef void(__thiscall* tSetQuestCardRenownReward)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, int amount);
+typedef void(__thiscall* tGiveHeroQuestCardDirectly)(CGameScriptInterfaceBase* This, const CCharString* pTextDBEntry, const CCharString* pQuestName, bool bFlag);
+typedef void(__thiscall* tSetQuestCardObjective)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, const CCharString* pObjectiveText, const CCharString* pRegion1, const CCharString* pRegion2);
+
+
 // --- Global Function Pointer Declarations (Extern) ---
 
 // (Batches 1-4 are here)
@@ -224,6 +235,17 @@ extern tRemoveThing          RemoveThing_API;
 extern tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API;
 extern tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API;
 extern tShowOnScreenMessage3 ShowMessageAndSuspend_API; // The original function
+
+//quest batch
+extern tAddQuestRegion       AddQuestRegion_API;
+extern tActivateQuest        ActivateQuest_API;
+extern tAddQuestCard         AddQuestCard_API;
+extern tKickOffQuestStartScreen KickOffQuestStartScreen_API;
+extern tGetActiveQuestName   GetActiveQuestName_API;
+extern tSetQuestCardGoldReward SetQuestCardGoldReward_API;
+extern tSetQuestCardRenownReward SetQuestCardRenownReward_API;
+extern tGiveHeroQuestCardDirectly GiveHeroQuestCardDirectly_API;
+extern tSetQuestCardObjective SetQuestCardObjective_API;
 
 
 // --- API Initialization Function ---

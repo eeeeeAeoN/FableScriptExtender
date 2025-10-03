@@ -20,16 +20,10 @@ void LuaQuestState::CreateThread(const std::string& luaFunctionName) {
     }
 }
 
-// --- MODIFIED: Implemented a proper non-blocking yield ---
 void LuaQuestState::Wait(float seconds) {
-    // This function now yields control back to the game engine for one frame,
-    // preventing the game from freezing.
     if (m_pGameInterface && NewScriptFrame_API) {
         NewScriptFrame_API(m_pGameInterface);
     }
-    // Note: The 'seconds' parameter is currently ignored. For true timed waits,
-    // a more complex timer system that counts frames would be needed. This
-    // implementation provides the essential "yield" behavior.
 }
 
 void* LuaQuestState::GetHero() {
@@ -62,6 +56,101 @@ void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     }
 }
 
+// --- QUEST API WRAPPERS ---
+
+void LuaQuestState::AddQuestRegion(const std::string& questName, const std::string& regionName) {
+    if (m_pGameInterface && AddQuestRegion_API) {
+        FableString fsQuest(questName.c_str());
+        FableString fsRegion(regionName.c_str());
+        AddQuestRegion_API(m_pGameInterface, fsQuest, fsRegion);
+    }
+}
+
+bool LuaQuestState::IsRegionLoaded(const std::string& regionName) {
+    if (m_pGameInterface && IsRegionLoaded_API) {
+        FableString fsRegion(regionName.c_str());
+        return IsRegionLoaded_API(m_pGameInterface, fsRegion);
+    }
+    return false;
+}
+
+void LuaQuestState::ActivateQuest(const std::string& questName) {
+    if (m_pGameInterface && ActivateQuest_API) {
+        FableString fsQuest(questName.c_str());
+        ActivateQuest_API(m_pGameInterface, fsQuest);
+    }
+}
+
+void LuaQuestState::AddQuestCard(const std::string& questName, const std::string& questDescription, bool b1, bool b2) {
+    if (m_pGameInterface && AddQuestCard_API) {
+        FableString fsName(questName.c_str());
+        FableString fsDesc(questDescription.c_str());
+        AddQuestCard_API(m_pGameInterface, fsName, fsDesc, b1, b2);
+    }
+}
+
+void LuaQuestState::GiveQuestCardDirectly(const std::string& textDBEntry, const std::string& questName, bool flag) {
+    if (m_pGameInterface && GiveHeroQuestCardDirectly_API) {
+        FableString fsEntry(textDBEntry.c_str());
+        FableString fsQuest(questName.c_str());
+        GiveHeroQuestCardDirectly_API(m_pGameInterface, fsEntry, fsQuest, flag);
+    }
+}
+
+void LuaQuestState::SetQuestGoldReward(const std::string& questName, int amount) {
+    if (m_pGameInterface && SetQuestCardGoldReward_API) {
+        FableString fsQuest(questName.c_str());
+        SetQuestCardGoldReward_API(m_pGameInterface, fsQuest, amount);
+    }
+}
+
+void LuaQuestState::SetQuestRenownReward(const std::string& questName, int amount) {
+    if (m_pGameInterface && SetQuestCardRenownReward_API) {
+        FableString fsQuest(questName.c_str());
+        SetQuestCardRenownReward_API(m_pGameInterface, fsQuest, amount);
+    }
+}
+
+void LuaQuestState::SetQuestCardObjective(const std::string& questName, const std::string& objectiveText, const std::string& region1, const std::string& region2) {
+    if (m_pGameInterface && SetQuestCardObjective_API) {
+        FableString fsQuest(questName.c_str());
+        FableString fsObjective(objectiveText.c_str());
+        FableString fsRegion1(region1.c_str());
+        FableString fsRegion2(region2.c_str());
+        SetQuestCardObjective_API(m_pGameInterface, fsQuest, fsObjective, fsRegion1, fsRegion2);
+    }
+}
+
+void LuaQuestState::KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold) {
+    if (m_pGameInterface && KickOffQuestStartScreen_API) {
+        FableString fsQuest(questName.c_str());
+        KickOffQuestStartScreen_API(m_pGameInterface, fsQuest, isStory, isGold);
+    }
+}
+
+std::string LuaQuestState::GetActiveQuestName() {
+    if (m_pGameInterface && GetActiveQuestName_API) {
+        CCharString result;
+        result.pStringData = nullptr;
+        GetActiveQuestName_API(m_pGameInterface, &result);
+
+        // This is a bit of a hack to extract the string content.
+        // CCharString's internal structure is { char* text, int length, int capacity }
+        if (result.pStringData) {
+            char* text = *(char**)result.pStringData;
+            if (text) {
+                std::string name(text);
+                CCharString_Destroy(&result); // Clean up the CCharString memory
+                return name;
+            }
+        }
+    }
+    return "";
+}
+
+
+// --- STATE MANAGEMENT ---
+
 sol::object LuaQuestState::GetStateValue(const std::string& key, sol::this_state s) {
     sol::state_view lua(s);
     if (m_state.count(key)) {
@@ -73,3 +162,4 @@ sol::object LuaQuestState::GetStateValue(const std::string& key, sol::this_state
 void LuaQuestState::SetStateValue(const std::string& key, sol::object value) {
     m_state[key] = value;
 }
+

@@ -99,6 +99,16 @@ tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API = nullptr;
 tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API = nullptr;
 tShowOnScreenMessage3 ShowMessageAndSuspend_API = nullptr;
 
+//questbatch
+tAddQuestRegion       AddQuestRegion_API = nullptr;
+tActivateQuest        ActivateQuest_API = nullptr;
+tAddQuestCard         AddQuestCard_API = nullptr;
+tKickOffQuestStartScreen KickOffQuestStartScreen_API = nullptr;
+tGetActiveQuestName      GetActiveQuestName_API = nullptr;
+tSetQuestCardGoldReward     SetQuestCardGoldReward_API = nullptr;
+tSetQuestCardRenownReward   SetQuestCardRenownReward_API = nullptr;
+tGiveHeroQuestCardDirectly  GiveHeroQuestCardDirectly_API = nullptr;
+tSetQuestCardObjective      SetQuestCardObjective_API = nullptr; // <-- ADDED
 
 // --- API Initialization Function Definition ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
@@ -206,6 +216,16 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     ShowOnScreenMessage_WithFont_API = (tShowOnScreenMessage1)pVTable[109]; // 0x1B4
     ShowOnScreenMessage_WithTexture_API = (tShowOnScreenMessage2)pVTable[110]; // 0x1B8
     ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
+
+    AddQuestRegion_API = (tAddQuestRegion)pVTable[271]; // 0x43C
+    ActivateQuest_API = (tActivateQuest)pVTable[276];   // 0x450
+    AddQuestCard_API = (tAddQuestCard)pVTable[292];     // 0x490
+    GiveHeroQuestCardDirectly_API = (tGiveHeroQuestCardDirectly)pVTable[295]; // 0x49C
+    SetQuestCardObjective_API = (tSetQuestCardObjective)pVTable[296];   // 0x4A0 <-- ADDED
+    SetQuestCardGoldReward_API = (tSetQuestCardGoldReward)pVTable[297]; // 0x4A4
+    SetQuestCardRenownReward_API = (tSetQuestCardRenownReward)pVTable[298]; // 0x4A8
+    KickOffQuestStartScreen_API = (tKickOffQuestStartScreen)pVTable[309]; // 0x4D4
+    GetActiveQuestName_API = (tGetActiveQuestName)pVTable[655];   // 0xA3C
 
     LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
 }

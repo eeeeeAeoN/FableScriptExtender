@@ -1,14 +1,12 @@
 #include "LuaManager.h"
-#include "LuaQuestState.h" // Include the full header
+#include "LuaQuestState.h" 
 
 void LuaManager::Initialize() {
     LogToFile("--- Initializing LuaManager ---");
 
     m_lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
 
-    // Create the "Quest" usertype (our toolbox)
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest",
-        // Constructor, allows lua to create it (though we won't use this)
         sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>()
     );
 
@@ -19,6 +17,18 @@ void LuaManager::Initialize() {
     questState_type["GetHero"] = &LuaQuestState::GetHero;
     questState_type["CreateEffectOnThing"] = &LuaQuestState::CreateEffectOnThing;
     questState_type["ShowMessage"] = &LuaQuestState::ShowMessage;
+
+    // --- BIND QUEST FUNCTIONS ---
+    questState_type["AddQuestRegion"] = &LuaQuestState::AddQuestRegion;
+    questState_type["IsRegionLoaded"] = &LuaQuestState::IsRegionLoaded;
+    questState_type["ActivateQuest"] = &LuaQuestState::ActivateQuest;
+    questState_type["AddQuestCard"] = &LuaQuestState::AddQuestCard;
+    questState_type["GiveQuestCardDirectly"] = &LuaQuestState::GiveQuestCardDirectly;
+    questState_type["SetQuestGoldReward"] = &LuaQuestState::SetQuestGoldReward;
+    questState_type["SetQuestRenownReward"] = &LuaQuestState::SetQuestRenownReward;
+    questState_type["SetQuestCardObjective"] = &LuaQuestState::SetQuestCardObjective;
+    questState_type["KickOffQuestStartScreen"] = &LuaQuestState::KickOffQuestStartScreen;
+    questState_type["GetActiveQuestName"] = &LuaQuestState::GetActiveQuestName;
 
     // Bind state management functions
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
@@ -36,3 +46,4 @@ LuaManager& LuaManager::GetInstance() {
 sol::state& LuaManager::GetLuaState() {
     return m_lua;
 }
+
