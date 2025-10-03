@@ -1,10 +1,11 @@
-#include "FableAPI.h" 
+#include "FableAPI.h"
 #include "GameInterface.h"
 #include "LuaManager.h"
 #include "LuaQuestHost.h"
 #include "LuaQuestState.h"
 #include <Windows.h>
 #include <vector>
+#include <list> // For the string registry
 
 // --- Global Flags ---
 // This flag now tracks the one-time initialization of the entire hook system.
@@ -23,6 +24,8 @@ inline void* GetMemberFunctionAddress(T_Function func) {
 inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunction) {
     CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
     if (pSpawnedFunc) {
+        // This FableString is safe because it's local and the game functions
+        // that use it (Construct, AddSpawnedFunction) copy its data immediately.
         FableString mainStr("Main");
         CSpawnedFunc_Construct(pSpawnedFunc, mainStr, 0);
         pSpawnedFunc->pVTable = ASLR<void**>(0x12F5C24);
@@ -44,9 +47,12 @@ tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
 
 struct EntityScriptDefinition { std::string name, file; int id; };
 struct QuestDefinition { std::string name, file, section; int id; bool master; std::vector<EntityScriptDefinition> entityScripts; };
+
+// --- Global Data for Script Registration ---
 std::vector<QuestDefinition> g_questDefinitions;
 std::vector<std::string> g_scriptFileNamesForAllocators;
 std::vector<CScriptInfo> g_scriptInfos;
+std::list<FableString> g_scriptStringRegistry; // SOLUTION: This list now owns the FableStrings, preventing their premature destruction.
 constexpr int MAX_TOTAL_SCRIPTS = 100;
 
 template<int N>
@@ -66,6 +72,7 @@ void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::OnPersist_Stub)
 };
 
+// --- LuaQuestHost Member Function Implementations ---
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
     : m_scriptName(scriptName),
     m_pQuestState(nullptr),
@@ -154,15 +161,14 @@ void LuaQuestHost::Destructor(bool bDelete) {}
 void LuaQuestHost::OnPersist_Stub(void* pCtx) {}
 void LuaQuestHost::RegisterMain() { AutoRegisterMain(&this->base, GetMemberFunctionAddress(&LuaQuestHost::Main)); }
 
+// --- THE FIX ---
 void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, tScriptAllocFunc allocFunc) {
-    // --- DIAGNOSTIC MODIFICATION ---
-    // Instead of creating FableStrings on the stack, we create them on the heap.
-    // We will NOT delete them. This is an intentional memory leak for testing.
-    // If the crashes stop, it proves the FableString destructor was the cause.
-    FableString* pSectionStr = new FableString(sectionName);
-    FableString* pScriptNameStr = new FableString(scriptName);
+    // Create the FableString objects directly inside our persistent list.
+    // emplace_back constructs the object in-place and returns a reference to it.
+    FableString& sectionStr = g_scriptStringRegistry.emplace_back(sectionName);
+    FableString& scriptNameStr = g_scriptStringRegistry.emplace_back(scriptName);
 
-    CheckSection(pScriptInfoManager, *pSectionStr);
+    CheckSection(pScriptInfoManager, sectionStr);
 
     g_scriptInfos.emplace_back();
     CScriptInfo& newScriptInfo = g_scriptInfos.back();
@@ -171,25 +177,21 @@ void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const 
     newScriptInfo.ID = scriptId;
     newScriptInfo.MasterScript = isMaster;
 
-    // The copy here is good, it means the script name itself is likely safe.
-    CCharString_Construct_Copy(&newScriptInfo.Name, pScriptNameStr->get());
+    // This copy is correct. The script info gets its own copy of the name.
+    CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
 
-    // AddScript is the most likely function to hold onto the section string pointer.
-    AddScript(pScriptInfoManager, &newScriptInfo, *pSectionStr);
+    // This now passes a reference to a FableString that lives in our global list,
+    // so its memory will not be freed when this function returns.
+    AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
 
     SetScriptActiveStatus_Func(&newScriptInfo.Name, ESAS_UNSTARTED);
-
-    // Notice there is no 'delete pSectionStr' or 'delete pScriptNameStr'.
-    // We are leaking them on purpose.
 }
 
 void InjectCustomScripts() {
     void* pMan;
     __asm { mov pMan, esi }
 
-    // --- ONE-TIME INITIALIZATION ---
-    // This block now runs only once, the first time the hook is called,
-    // ensuring all APIs are initialized synchronously and safely.
+    // This block now runs only once, the first time the hook is called.
     if (!g_bHookInitialized) {
         LogToFile("--- Hook triggered for the first time. Initializing systems... ---");
         InitializeFableAPI();
@@ -206,36 +208,22 @@ void InjectCustomScripts() {
     }
 
     try {
-        LogToFile("[Diag] Top of try block."); // Canary #1
         sol::state lua;
         lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table);
-
-        LogToFile("[Diag] Lua state created. Loading file quests.lua..."); // Canary #2
         lua.script_file("C:/Temp/quests.lua");
-
-        LogToFile("[Diag] quests.lua loaded. Accessing 'Quests' table..."); // Canary #3
         sol::table qTable = lua["Quests"];
         if (!qTable) {
             LogToFile("!!! ERROR: Could not find 'Quests' table in quests.lua");
             return;
         }
 
-        LogToFile("[Diag] Clearing old definitions..."); // Canary #4
+        // --- THE FIX ---
+        // Clear all old data, including our string registry, before registering new scripts.
+        g_scriptStringRegistry.clear();
         g_questDefinitions.clear();
         g_scriptFileNamesForAllocators.clear();
         g_scriptInfos.clear();
 
-        LogToFile("[Diag] Starting to parse Quests table..."); // Canary #5
-        for (auto kvp : qTable) {
-            // This loop is a prime suspect for memory issues.
-            // Let's log each iteration.
-            sol::table qd = kvp.second;
-            std::string questName = qd["name"];
-            LogToFile("[Diag]   - Parsing quest: " + questName);
-        }
-        LogToFile("[Diag] Finished parsing Quests table."); // Canary #6
-
-        // Re-run the parsing to actually populate the vectors
         for (auto kvp : qTable) {
             sol::table qd = kvp.second;
             g_questDefinitions.emplace_back(QuestDefinition{ qd["name"], qd["file"], qd["section"], qd["id"], qd["master"] });
@@ -248,7 +236,6 @@ void InjectCustomScripts() {
             }
         }
 
-        LogToFile("[Diag] Populating allocator filenames..."); // Canary #7
         for (auto& q : g_questDefinitions) {
             g_scriptFileNamesForAllocators.push_back(q.file);
             for (auto& es : q.entityScripts) {
@@ -256,22 +243,18 @@ void InjectCustomScripts() {
             }
         }
 
-        LogToFile("[Diag] Reserving script info memory..."); // Canary #8
         g_scriptInfos.reserve(g_scriptFileNamesForAllocators.size());
 
-        LogToFile("[Diag] Starting script registration loop..."); // Canary #9
         size_t idx = 0;
         for (auto& q : g_questDefinitions) {
             if (idx >= MAX_TOTAL_SCRIPTS) break;
-            LogToFile("[Diag]   - Registering quest script: " + q.name); // Canary #9a
             RegisterNewScript(pMan, q.section.c_str(), q.name.c_str(), q.id, q.master, g_allocatorPool[idx++]);
             for (auto& es : q.entityScripts) {
                 if (idx >= MAX_TOTAL_SCRIPTS) break;
-                LogToFile("[Diag]   - Registering entity script: " + es.name); // Canary #9b
                 RegisterNewScript(pMan, q.section.c_str(), es.name.c_str(), es.id, false, g_allocatorPool[idx++]);
             }
         }
-        LogToFile("--- Custom scripts registered with the game. ---"); // Final success message
+        LogToFile("--- Custom scripts registered with the game. ---");
     }
     catch (const std::exception& e) {
         LogToFile("C++ EXCEPTION in InjectCustomScripts: " + std::string(e.what()));
@@ -317,8 +300,7 @@ BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
         std::ofstream("C:/Temp/FableQuestHook.log", std::ios::trunc);
         LogToFile("--- Fable Custom Quest DLL Attached ---");
         DisableThreadLibraryCalls(h);
-        // DllMain is now safe: it only installs the hook.
-        // All other initialization is deferred until the hook is called.
+        // All initialization is deferred until the hook is called.
         InstallHook();
     }
     return TRUE;
