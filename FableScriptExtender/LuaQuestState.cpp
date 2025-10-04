@@ -124,28 +124,33 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
     FableString cutsceneNameStr(cutsceneName.c_str());
     RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, nullptr, nullptr, false, true);
 
+    // ======================== START OF FIX ========================
+
     // 5. Cleanup starts immediately after the cutscene finishes
     PauseAllNonScriptedEntities_API(m_pGameInterface, false);
 
-    // 6. --- CORRECT CLEANUP SEQUENCE ---
-    // 6a. Clean up movie object's internal data
-    CleanupMoviePImp_API(movieObjectBuffer + 4);
+    // 6. --- CORRECTED CLEANUP ---
+    // 6a. Call the specific destructor for the movie object via its VTable.
+    // The destructor handles all internal cleanup AND tells the game to exit cinematic mode.
+    // The virtual destructor is at index 0 of the VTable.
+    typedef void(__thiscall* tMovieObject_Destructor)(void* This);
+    tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0];
+    pfnMovieDtor(pMovieObject);
+    Log("    [DEBUG] Movie object destructed. Cinematic mode should now end.");
 
-    // 6b. Destruct the movie object itself
-    CBaseObject_Destroy_API(pMovieObject);
-
-    // 6c. --- THE FIX: Use the correct map destructor ---
-    // This function will correctly erase all the map's contents.
+    // 6b. Destruct and free the actor map.
     Log("    [DEBUG] Destructing map object...");
     StdMap_Destroy_API(pMapBuffer);
     Log("    [DEBUG] Map object destructed.");
 
-    // 6d. Free the raw memory for the map
+    // 6c. Free the raw memory for the map.
     Log("    [DEBUG] Freeing map heap allocation...");
     Game_free(pMapBuffer);
     Log("    [DEBUG] Map freed.");
 
     Log("--- Cutscene Finished ---");
+
+    // ========================= END OF FIX =========================
 }
 
 
