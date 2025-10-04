@@ -48,8 +48,7 @@ tGetWanderingPopulationScriptDefNameInCurrentRegion GetWanderingPopulationScript
 tGetWanderingPopulationScriptDefNameInRegion GetWanderingPopulationScriptDefNameInRegion_API = nullptr;
 tIsHeroAllowedHenchmenInCurrentRegion     IsHeroAllowedHenchmenInCurrentRegion_API = nullptr;
 tIsHeroAllowedHenchmenInRegion            IsHeroAllowedHenchmenInRegion_API = nullptr;
-// [BINDING] Definition for entity binding finalization on CGameInterface
-tPostAddScriptedEntities_CGameInterface   PostAddScriptedEntities_CGameInterface_API = nullptr;
+tPostAddScriptedEntities                  PostAddScriptedEntities_API = nullptr;
 tIsPlayerHoldingUnsheatheRangedWeaponButton IsPlayerHoldingUnsheatheRangedWeaponButton_API = nullptr;
 tIsPlayerHoldingLockTargetButton          IsPlayerHoldingLockTargetButton_API = nullptr;
 tIsPlayerHoldingFireRangedWeaponButton    IsPlayerHoldingFireRangedWeaponButton_API = nullptr;
@@ -99,6 +98,10 @@ tRemoveThing          RemoveThing_API = nullptr;
 tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API = nullptr;
 tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API = nullptr;
 tShowOnScreenMessage3 ShowMessageAndSuspend_API = nullptr;
+
+// [BINDING]
+tEntityAttachToScript EntityAttachToScript_API = nullptr;
+
 
 //questbatch
 tAddQuestRegion       AddQuestRegion_API = nullptr;
@@ -172,8 +175,7 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     GetWanderingPopulationScriptDefNameInRegion_API = (tGetWanderingPopulationScriptDefNameInRegion)pVTable[61];
     IsHeroAllowedHenchmenInCurrentRegion_API = (tIsHeroAllowedHenchmenInCurrentRegion)pVTable[62];
     IsHeroAllowedHenchmenInRegion_API = (tIsHeroAllowedHenchmenInRegion)pVTable[63];
-    // [BINDING] Initialize the CGameInterface version of PostAddScriptedEntities. Index 64 (offset 0x100).
-    PostAddScriptedEntities_CGameInterface_API = (tPostAddScriptedEntities_CGameInterface)pVTable[64];
+    PostAddScriptedEntities_API = (tPostAddScriptedEntities)pVTable[64];
     IsPlayerHoldingUnsheatheRangedWeaponButton_API = (tIsPlayerHoldingUnsheatheRangedWeaponButton)pVTable[65];
     IsPlayerHoldingLockTargetButton_API = (tIsPlayerHoldingLockTargetButton)pVTable[66];
     IsPlayerHoldingFireRangedWeaponButton_API = (tIsPlayerHoldingFireRangedWeaponButton)pVTable[67];
@@ -225,8 +227,10 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
 
     // --- VTable offset 0x118 for getting a Thing as a Script Object ---
-    // CORRECTED: This uses the new, correct function signature.
     GetThingAsScriptObject_API = (tGetThingAsScriptObject)pVTable[70];
+
+    // [THE FIX] The correct VTable index for EntityAttachToScript is 465 (offset 0x744).
+    EntityAttachToScript_API = (tEntityAttachToScript)pVTable[465]; // 0x744
 
     AddQuestRegion_API = (tAddQuestRegion)pVTable[271]; // 0x43C
     ActivateQuest_API = (tActivateQuest)pVTable[276];   // 0x450
@@ -246,3 +250,4 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
 
     LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
 }
+

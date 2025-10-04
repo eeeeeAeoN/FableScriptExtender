@@ -1,10 +1,9 @@
 #pragma once
-#include "FableAPI.h" // We need this for CCharString, etc.
-#include <list> // For std::list used in some message functions
-#include <vector> // For std::vector used in Thing management functions
+#include "FableAPI.h"
+#include <list> 
+#include <vector> 
 
 // --- Forward Declarations for new game types ---
-// These are placeholders so the compiler knows these types exist.
 struct CScriptThing;
 class CScriptGameResourceObjectScriptedThingBase;
 enum EScriptAIPriority;
@@ -63,10 +62,7 @@ typedef void(__thiscall* tGetWanderingPopulationScriptDefNameInCurrentRegion)(CG
 typedef void(__thiscall* tGetWanderingPopulationScriptDefNameInRegion)(CGameScriptInterfaceBase* This, const CCharString* pRegionName, CCharString* pOutDefName);
 typedef bool(__thiscall* tIsHeroAllowedHenchmenInCurrentRegion)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tIsHeroAllowedHenchmenInRegion)(CGameScriptInterfaceBase* This, const CCharString* pRegionName);
-
-// [BINDING] Typedef for entity binding finalization on CGameScriptInterface
-typedef void(__thiscall* tPostAddScriptedEntities_CGameInterface)(CGameScriptInterfaceBase* This);
-
+typedef void(__thiscall* tPostAddScriptedEntities)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tIsPlayerHoldingUnsheatheRangedWeaponButton)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tIsPlayerHoldingLockTargetButton)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tIsPlayerHoldingFireRangedWeaponButton)(CGameScriptInterfaceBase* This);
@@ -104,30 +100,21 @@ typedef CScriptThing* (__thiscall* tCreateObject2)(CGameScriptInterfaceBase* Thi
 typedef CScriptThing* (__thiscall* tCreateObjectOnEntity)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const CScriptThing* pOnThing, const CCharString* pScriptName);
 
 // --- Batch 5 ---
-// VTable Index: 100 (Overload 1: At Position)
 typedef CScriptThing* (__thiscall* tCreateEffect1)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const C3DVector* pPosition, const CCharString* pScriptName, float lifetime, bool b1, bool b2);
-// VTable Index: 101 (Overload 2: On Thing)
 typedef CScriptThing* (__thiscall* tCreateEffect2)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const CScriptThing* pOnThing, const CCharString* pBoneName, const CCharString* pScriptName, bool b1, bool b2);
-// VTable Index: 102
 typedef CScriptThing* (__thiscall* tCreateLight)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, const CRGBColour* pColour, const CCharString* pScriptName, float f1, float f2, bool b1);
-// VTable Index: 103
 typedef CScriptThing* (__thiscall* tCreateExperienceOrb)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, int amount);
-// VTable Index: 104
 typedef CScriptThing* (__thiscall* tCreateExplosion)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
-// VTable Index: 105
 typedef CScriptThing* (__thiscall* tCreatePhysicalBarrier)(CGameScriptInterfaceBase* This, CScriptThing* pResult, float size, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
-// VTable Index: 106
 typedef CScriptThing* (__thiscall* tCreateRumble)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, float f1, float f2, CCharString scriptName);
-// VTable Index: 107
 typedef void(__thiscall* tClearAllRumbles)(CGameScriptInterfaceBase* This);
-// VTable Index: 108
 typedef void(__thiscall* tRemoveThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool b1, bool b2);
-// VTable Index: 109 (Overload 1)
 typedef void(__thiscall* tShowOnScreenMessage1)(CGameScriptInterfaceBase* This, const C2DVector* pPosition, const CCharString* pMessage, const CRGBColour* pColour, const CCharString* pFontName);
-// VTable Index: 110 (Overload 2)
 typedef void(__thiscall* tShowOnScreenMessage2)(CGameScriptInterfaceBase* This, const CCharString* pMessage, const CCharString* pTexture, const CCharString* pSound, float duration);
-// VTable Index: 111 (Overload 3 - The original ShowMessageAndSuspend)
 typedef void(__thiscall* tShowOnScreenMessage3)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
+
+// [BINDING] The crucial final step for entity initialization
+typedef void(__thiscall* tEntityAttachToScript)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pQuestName);
 
 
 typedef void(__thiscall* tAddQuestRegion)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, const CCharString* pRegionName);
@@ -193,10 +180,7 @@ extern tGetWanderingPopulationScriptDefNameInCurrentRegion GetWanderingPopulatio
 extern tGetWanderingPopulationScriptDefNameInRegion GetWanderingPopulationScriptDefNameInRegion_API;
 extern tIsHeroAllowedHenchmenInCurrentRegion     IsHeroAllowedHenchmenInCurrentRegion_API;
 extern tIsHeroAllowedHenchmenInRegion            IsHeroAllowedHenchmenInRegion_API;
-
-// [BINDING] Extern for entity binding finalization
-extern tPostAddScriptedEntities_CGameInterface PostAddScriptedEntities_CGameInterface_API;
-
+extern tPostAddScriptedEntities                  PostAddScriptedEntities_API;
 extern tIsPlayerHoldingUnsheatheRangedWeaponButton IsPlayerHoldingUnsheatheRangedWeaponButton_API;
 extern tIsPlayerHoldingLockTargetButton          IsPlayerHoldingLockTargetButton_API;
 extern tIsPlayerHoldingFireRangedWeaponButton    IsPlayerHoldingFireRangedWeaponButton_API;
@@ -245,7 +229,10 @@ extern tClearAllRumbles      ClearAllRumbles_API;
 extern tRemoveThing          RemoveThing_API;
 extern tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API;
 extern tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API;
-extern tShowOnScreenMessage3 ShowMessageAndSuspend_API; // The original function
+extern tShowOnScreenMessage3 ShowMessageAndSuspend_API;
+
+// [BINDING]
+extern tEntityAttachToScript EntityAttachToScript_API;
 
 //quest batch
 extern tAddQuestRegion       AddQuestRegion_API;
@@ -265,3 +252,4 @@ extern tPauseAllNonScriptedEntities   PauseAllNonScriptedEntities_API;
 
 // --- API Initialization Function ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);
+

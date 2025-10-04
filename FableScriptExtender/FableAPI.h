@@ -18,7 +18,6 @@
 
 // --- 0. Shared Helper Functions & Globals ---
 
-// The logger is now an inline function in the header, available to all files.
 inline void LogToFile(const std::string& message) {
     std::ofstream logfile("C:/Temp/FableQuestHook.log", std::ios_base::app);
     if (logfile.is_open()) {
@@ -26,24 +25,48 @@ inline void LogToFile(const std::string& message) {
     }
 }
 
-// Declare g_fableBase as an external variable. It will be defined once in FableAPI.cpp.
 extern DWORD g_fableBase;
 
-// The ASLR helper is now an inline template in the header, available to all files.
 template<typename T>
 inline T ASLR(DWORD absoluteAddress) {
     DWORD defaultFableBase = 0x400000;
     return (T)(g_fableBase + (absoluteAddress - defaultFableBase));
 }
 
+template<typename T_Function>
+inline void* GetMemberFunctionAddress(T_Function func) {
+    union { T_Function func_ptr; void* void_ptr; } converter;
+    converter.func_ptr = func;
+    return converter.void_ptr;
+}
+
+struct CScriptBase_Retail;
+
+inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunction);
+
+
 // --- 1. Recreated Game Structures ---
 class CGameScriptInterfaceBase;
-struct MyCustomQuestScript;
-struct CScriptBase_Retail;
-class CScriptDataBase;
-struct CScriptThing;
+struct CScriptDataBase;
 
-// --- NEW: Placeholder structs for cutscene functionality ---
+class LuaQuestHost;
+class LuaEntityHost;
+
+struct CCPPointerInfo {
+    int RefCount;
+    void* DeleteFunc;
+    void* Data;
+};
+struct CImp {
+    void* Data;
+    CCPPointerInfo* Info;
+};
+struct CScriptThing {
+    void** pVTable;
+    CImp pImp;
+};
+
+
 struct CScriptGameResourceObjectMovieBase {};
 struct CScriptGameResourceObjectScriptedThingBase {
     void** pVTable;
@@ -51,8 +74,8 @@ struct CScriptGameResourceObjectScriptedThingBase {
     void* PImp_Info;
 };
 
-// [BINDING] Placeholder for the binding object.
-struct CEntityScriptBindingBase {};
+//idk gemini told me to put this here
+extern void** g_pCScriptThingVTable;
 
 
 class CGameScriptInterfaceBase {
@@ -76,10 +99,14 @@ struct CCharString {
     void* pStringData;
 };
 
-typedef CScriptBase_Retail* (__fastcall* tScriptAllocFunc)(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface);
+typedef void* (__fastcall* tScriptAllocFunc)(CScriptDataBase*, CGameScriptInterfaceBase*);
+typedef void* (__fastcall* tEntityScriptAllocFunc)(void* a1, CScriptBase_Retail* parent, CScriptDataBase* pdata, const CScriptThing* thing);
+
+tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName);
+
 
 struct CScriptInfo {
-    tScriptAllocFunc pAllocFunc;
+    void* pAllocFunc;
     tScriptAllocFunc pAllocDataFunc;
     CCharString Name;
     int ID;
@@ -89,6 +116,17 @@ struct CScriptInfo {
 
 enum EScriptActiveStatus {
     ESAS_UNSTARTED = 0,
+};
+
+struct CEntityScriptBindingBase {
+    void** pVTable;
+    CCharString EntityScriptName;
+    CScriptBase_Retail* pParentScript;
+    char unknown_padding[4];
+    tEntityScriptAllocFunc pAllocFunc;
+    bool bSomething;
+    char unknown_padding2[3];
+    int unknown_zero;
 };
 
 
@@ -106,19 +144,16 @@ typedef void(__thiscall* tCSpawnedFunc_Constructor)(CSpawnedFunc* This, const CC
 typedef void(__thiscall* tAddSpawnedFunction)(CScriptBase_Retail* This, CSpawnedFunc* pFunc, const CCharString* sectionName);
 typedef void(__thiscall* tShowMessageAndSuspend)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
 
-// --- NEW: Typedef for the global RunCutsceneMacro function ---
-// Note: This is assumed to be __cdecl based on the number of arguments.
 typedef void(__fastcall* tRunCutsceneMacro)(
-    const CCharString* macro_name,  // ECX
-    void* entitymap,                 // EDX - this is a reference (pointer to the map object)
-    void* flagmap,                   // Stack
-    void* input_args,                // Stack
-    bool setupcond,                  // Stack
-    bool skippable                   // Stack
+    const CCharString* macro_name,
+    void* entitymap,
+    void* flagmap,
+    void* input_args,
+    bool setupcond,
+    bool skippable
     );
 
 
-// --- NEW: Typedefs for Actor Map and Object Manipulation ---
 typedef void(__thiscall* tStdMap_Constructor)(void* This);
 typedef CScriptGameResourceObjectScriptedThingBase* (__thiscall* tStdMap_OperatorBracket)(void* This, const CCharString* pKey);
 typedef void(__thiscall* tStdMap_Destructor)(void* This);
@@ -128,9 +163,10 @@ typedef void(__thiscall* tCBaseObject_Destructor)(void* This);
 typedef CScriptThing* (__thiscall* tGetThingAsScriptObject)(CGameScriptInterfaceBase* This, CScriptGameResourceObjectScriptedThingBase* pResult, CScriptThing* pThingToGet, int unknown);
 typedef void(__thiscall* tCleanupPImp)(void* This);
 
-// [BINDING] Typedefs for the new entity binding functions
 typedef void(__thiscall* tAddEntityScriptBinding)(CScriptBase_Retail* This, CEntityScriptBindingBase* pBinding);
+// [COMPILER_FIX] Added the missing typedef for the CScriptBase version of PostAddScriptedEntities.
 typedef void(__thiscall* tPostAddScriptedEntities_CScriptBase)(CScriptBase_Retail* This);
+
 
 // --- 3. Global Function Pointer Declarations (Extern) ---
 extern t_malloc                         Game_malloc;
@@ -149,7 +185,11 @@ extern CGameScriptInterfaceBase** g_pDSTGame;
 extern tRunCutsceneMacro                RunCutsceneMacro_Func;
 extern t_free                           Game_free;
 
-// --- NEW: Global Pointers for Actor Map and Object Manipulation ---
+extern tAddEntityScriptBinding AddEntityScriptBinding_API;
+extern tPostAddScriptedEntities_CScriptBase PostAddScriptedEntities_CScriptBase_API;
+extern void** g_pEntityScriptBindingVTable;
+
+
 extern tStdMap_Constructor StdMap_Construct_API;
 extern tStdMap_OperatorBracket StdMap_OperatorBracket_API;
 extern tStdMap_Destructor StdMap_Destroy_API;
@@ -161,12 +201,7 @@ extern void** g_pMovieObjectVTable; // VTable for the movie object
 extern tCleanupPImp CleanupMoviePImp_API;
 extern tCleanupPImp CleanupScriptObjectMap_API;
 
-// [BINDING] Global pointers for entity binding
-extern tAddEntityScriptBinding                  AddEntityScriptBinding_API;
-extern tPostAddScriptedEntities_CScriptBase     PostAddScriptedEntities_CScriptBase_API;
-extern void** g_pEntityScriptBindingVTable;
-
-// --- NEW: FableString RAII Wrapper ---
+// --- FableString RAII Wrapper ---
 class FableString {
 public:
     CCharString m_charString;
@@ -199,8 +234,20 @@ public:
     FableString& operator=(const FableString&) = delete;
 };
 
+inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunction) {
+    CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
+    if (pSpawnedFunc) {
+        FableString mainStr("Main");
+        CSpawnedFunc_Construct(pSpawnedFunc, mainStr, 0);
+        pSpawnedFunc->pVTable = ASLR<void**>(0x12F5C24);
+        pSpawnedFunc->pThunkToMain = pMainFunction;
+        pSpawnedFunc->pOwnerScript = pScriptBase;
+        FableString classStr("Class");
+        AddSpawnedFunction_func(pScriptBase, pSpawnedFunc, classStr);
+    }
+}
+
+
 // --- 4. API Initialization Function ---
 void InitializeFableAPI();
 
-// [BINDING] Forward declaration for our allocator lookup helper function
-tScriptAllocFunc GetAllocatorForScript(const std::string& scriptName);

@@ -123,6 +123,9 @@
     <ClInclude Include="LuaQuestState.h">
       <Filter>Source Files</Filter>
     </ClInclude>
+    <ClInclude Include="LuaEntityHost.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -234,6 +237,12 @@
       <Filter>Source Files\Lua</Filter>
     </ClCompile>
     <ClCompile Include="LuaQuestState.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LuaQuestHost.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LuaEntityHost.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

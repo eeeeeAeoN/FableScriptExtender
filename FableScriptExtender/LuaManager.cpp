@@ -1,10 +1,16 @@
 #include "LuaManager.h"
 #include "LuaQuestState.h" 
+#include "FableAPI.h" // [ENTITY_SYSTEM] Include for CScriptThing
 
 void LuaManager::Initialize() {
     LogToFile("--- Initializing LuaManager ---");
 
     m_lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
+
+    // [ENTITY_SYSTEM] Bind the CScriptThing type so Lua can use it
+    auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing");
+    // We will add methods like :SetHealth() here later. For now, just binding the type is enough.
+
 
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest",
         sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>()
@@ -45,7 +51,7 @@ void LuaManager::Initialize() {
     questState_type["SetStateValue"] = &LuaQuestState::SetStateValue;
 
 
-    LogToFile("    'Quest' usertype created and bound in Lua.");
+    LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
 }
 
 LuaManager& LuaManager::GetInstance() {
@@ -57,12 +63,10 @@ sol::state& LuaManager::GetLuaState() {
     return m_lua;
 }
 
-// [CONTEXT_FIX] Implementation for parent registration
 void LuaManager::RegisterEntityParent(const std::string& childScriptName, LuaQuestState* parentState) {
     m_entityScriptParentMap[childScriptName] = parentState;
 }
 
-// [CONTEXT_FIX] Implementation for parent lookup
 LuaQuestState* LuaManager::GetEntityParent(const std::string& childScriptName) {
     if (m_entityScriptParentMap.count(childScriptName)) {
         return m_entityScriptParentMap[childScriptName];

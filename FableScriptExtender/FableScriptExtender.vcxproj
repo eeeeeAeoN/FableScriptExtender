@@ -83,6 +83,7 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="FableAPI.h" />
     <ClInclude Include="GameInterface.h" />
+    <ClInclude Include="LuaEntityHost.h" />
     <ClInclude Include="LuaManager.h" />
     <ClInclude Include="LuaQuestHost.h" />
     <ClInclude Include="LuaQuestState.h" />
@@ -126,9 +127,11 @@
     </ClCompile>
     <ClCompile Include="FableAPI.cpp" />
     <ClCompile Include="GameInterface.cpp" />
+    <ClCompile Include="LuaEntityHost.cpp" />
     <ClCompile Include="LuaManager.cpp">
       <CompileAs Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Default</CompileAs>
     </ClCompile>
+    <ClCompile Include="LuaQuestHost.cpp" />
     <ClCompile Include="LuaQuestState.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

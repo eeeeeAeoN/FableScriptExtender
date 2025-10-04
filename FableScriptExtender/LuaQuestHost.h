@@ -5,8 +5,12 @@
 #include <memory>
 #include <map>
 
-// Forward declarations to break circular dependencies
+// Forward declarations
 class LuaQuestState;
+struct CScriptDataBase;
+
+// This is the VTable for the C++ script host that wraps our Lua quest scripts.
+extern void* g_LuaQuestHostVTable[];
 
 class LuaQuestHost {
 public:
@@ -26,6 +30,7 @@ public:
 
     // --- Public Accessors ---
     const std::string& GetScriptName() const;
+    LuaQuestState* GetQuestState() { return m_pQuestState.get(); }
 
     // --- Threading ---
     void CreateThread(const std::string& luaFunctionName);
@@ -33,13 +38,11 @@ public:
 
 private:
     std::string m_scriptName;
-    // [CONTEXT_FIX] Use a raw pointer, as we might be borrowing it from a parent
-    LuaQuestState* m_pQuestState;
-    // [CONTEXT_FIX] Flag to track if we need to delete the pointer in the destructor
-    bool m_bOwnsQuestState;
+    std::unique_ptr<LuaQuestState> m_pQuestState;
     sol::environment m_env;
 
     // --- Threading Members ---
     int m_threadCount;
     std::map<int, std::string> m_threadFunctions;
 };
+

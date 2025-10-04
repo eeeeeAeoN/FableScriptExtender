@@ -21,7 +21,14 @@ tScriptAllocFunc                 pSunnyvaleDataAlloc_func = nullptr;
 CGameScriptInterfaceBase** g_pDSTGame = nullptr;
 tRunCutsceneMacro                RunCutsceneMacro_Func = nullptr;
 
-// --- NEW: Pointers for Actor Map and Object Manipulation ---
+// [BINDING]
+tAddEntityScriptBinding                  AddEntityScriptBinding_API = nullptr;
+tPostAddScriptedEntities_CScriptBase     PostAddScriptedEntities_CScriptBase_API = nullptr;
+void** g_pEntityScriptBindingVTable = nullptr;
+void** g_pCScriptThingVTable = nullptr;
+
+
+// --- Pointers for Actor Map and Object Manipulation ---
 tStdMap_Constructor StdMap_Construct_API = nullptr;
 tStdMap_OperatorBracket StdMap_OperatorBracket_API = nullptr;
 tStdMap_Destructor StdMap_Destroy_API = nullptr;
@@ -32,12 +39,6 @@ tGetThingAsScriptObject GetThingAsScriptObject_API = nullptr;
 void** g_pMovieObjectVTable = nullptr; // VTable for the movie object
 tCleanupPImp CleanupMoviePImp_API = nullptr;
 tCleanupPImp CleanupScriptObjectMap_API = nullptr;
-
-// [BINDING] Definitions for entity binding pointers
-tAddEntityScriptBinding              AddEntityScriptBinding_API = nullptr;
-tPostAddScriptedEntities_CScriptBase PostAddScriptedEntities_CScriptBase_API = nullptr;
-void** g_pEntityScriptBindingVTable = nullptr;
-
 
 // --- 3. API Initialization Function ---
 void InitializeFableAPI() {
@@ -68,25 +69,30 @@ void InitializeFableAPI() {
     pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDD550);
     g_pDSTGame = ASLR<CGameScriptInterfaceBase**>(0x143E8F8);
 
+    // [BINDING]
+    AddEntityScriptBinding_API = ASLR<tAddEntityScriptBinding>(0xCB8230);
+    PostAddScriptedEntities_CScriptBase_API = ASLR<tPostAddScriptedEntities_CScriptBase>(0xCB8930);
+    g_pEntityScriptBindingVTable = ASLR<void**>(0x12EA57C);
+
+
     // --- Cutscene Function ---
     RunCutsceneMacro_Func = ASLR<tRunCutsceneMacro>(0xCBFB7D);
 
-    // --- NEW: Initialize Actor Map and Object Manipulation Pointers ---
+    // --- Actor Map and Object Manipulation Pointers ---
     StdMap_Construct_API = ASLR<tStdMap_Constructor>(0xCDBF70);
     StdMap_Destroy_API = ASLR<tStdMap_Destructor>(0xCDBFB0);
     StdMap_OperatorBracket_API = ASLR<tStdMap_OperatorBracket>(0xCD3D2E);
     CBaseObject_Construct_API = ASLR<tCBaseObject_Constructor>(0x99A380);
     CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x99A3B0);
     CBaseObject_Destroy_API = ASLR<tCBaseObject_Destructor>(0x99A430);
+
     g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
     CleanupMoviePImp_API = ASLR<tCleanupPImp>(0x6E7AB0);
     CleanupScriptObjectMap_API = ASLR<tCleanupPImp>(0xCD2770);
 
-    // [BINDING] Initialize Entity Binding pointers
-    AddEntityScriptBinding_API = ASLR<tAddEntityScriptBinding>(0xCB8230);
-    PostAddScriptedEntities_CScriptBase_API = ASLR<tPostAddScriptedEntities_CScriptBase>(0xCB8930);
-    g_pEntityScriptBindingVTable = ASLR<void**>(0x12EA57C);
-
+    // [FIX] Initialize the canonical CScriptThing VTable pointer
+    g_pCScriptThingVTable = ASLR<void**>(0x1238C8C); // Address of CScriptThing::`vftable'
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }
+
