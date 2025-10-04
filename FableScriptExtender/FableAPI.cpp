@@ -6,6 +6,7 @@ DWORD g_fableBase = 0;
 
 // --- 2. Global Function Pointer Definitions ---
 t_malloc                         Game_malloc = nullptr;
+t_free Game_free = nullptr;
 tCCharString_Constructor_Literal CCharString_Construct_Literal = nullptr;
 tCCharString_Constructor_Copy    CCharString_Construct_Copy = nullptr;
 tCCharString_Destructor          CCharString_Destroy = nullptr;
@@ -17,10 +18,21 @@ tCSpawnedFunc_Constructor        CSpawnedFunc_Construct = nullptr;
 tAddSpawnedFunction              AddSpawnedFunction_func = nullptr;
 void* pEmptyDataAlloc = nullptr;
 tScriptAllocFunc                 pSunnyvaleDataAlloc_func = nullptr;
-
-// --- NEW: Definition for the global script interface pointer ---
 CGameScriptInterfaceBase** g_pDSTGame = nullptr;
+tRunCutsceneMacro                RunCutsceneMacro_Func = nullptr;
 
+// --- NEW: Pointers for Actor Map and Object Manipulation ---
+tStdMap_Constructor StdMap_Construct_API = nullptr;
+tStdMap_OperatorBracket StdMap_OperatorBracket_API = nullptr;
+tStdMap_Destructor StdMap_Destroy_API = nullptr;
+tCBaseObject_Constructor CBaseObject_Construct_API = nullptr;
+tCBaseObject_AssignmentOperator CBaseObject_Assign_API = nullptr;
+// --- FIX: Added definition for the CBaseObject destructor pointer ---
+tCBaseObject_Destructor CBaseObject_Destroy_API = nullptr;
+tGetThingAsScriptObject GetThingAsScriptObject_API = nullptr;
+void** g_pMovieObjectVTable = nullptr; // VTable for the movie object
+tCleanupPImp CleanupMoviePImp_API = nullptr;
+tCleanupPImp CleanupScriptObjectMap_API = nullptr;
 
 // --- 3. API Initialization Function ---
 void InitializeFableAPI() {
@@ -37,6 +49,7 @@ void InitializeFableAPI() {
 
     // Initialize all our pointers using the ASLR helper.
     Game_malloc = ASLR<t_malloc>(0xBFEA0E);
+    Game_free = ASLR<t_free>(0xBFEA14);
     CCharString_Construct_Literal = ASLR<tCCharString_Constructor_Literal>(0x99EBF0);
     CCharString_Construct_Copy = ASLR<tCCharString_Constructor_Copy>(0x99EC30);
     CCharString_Destroy = ASLR<tCCharString_Destructor>(0x99EAE0);
@@ -48,9 +61,24 @@ void InitializeFableAPI() {
     AddSpawnedFunction_func = ASLR<tAddSpawnedFunction>(0xCB7E50);
     pEmptyDataAlloc = ASLR<void*>(0xCD4AC0);
     pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDD550);
-
-    // --- NEW: Get the address of the global pDSTGame pointer ---
     g_pDSTGame = ASLR<CGameScriptInterfaceBase**>(0x143E8F8);
+
+    // --- Cutscene Function ---
+    RunCutsceneMacro_Func = ASLR<tRunCutsceneMacro>(0xCBFB7D);
+
+    // --- NEW: Initialize Actor Map and Object Manipulation Pointers ---
+    StdMap_Construct_API = ASLR<tStdMap_Constructor>(0xCDBF70);
+    StdMap_Destroy_API = ASLR<tStdMap_Destructor>(0xCDBFB0);
+    StdMap_OperatorBracket_API = ASLR<tStdMap_OperatorBracket>(0xCD3D2E);
+    CBaseObject_Construct_API = ASLR<tCBaseObject_Constructor>(0x99A380);
+    CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x99A3B0);
+    // --- FIX: Initialize the CBaseObject destructor pointer ---
+    CBaseObject_Destroy_API = ASLR<tCBaseObject_Destructor>(0x99A430);
+
+    // CORRECTED: This is the final address for the movie object's vtable.
+    g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
+    CleanupMoviePImp_API = ASLR<tCleanupPImp>(0x6E7AB0);
+    CleanupScriptObjectMap_API = ASLR<tCleanupPImp>(0xCD2770);
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

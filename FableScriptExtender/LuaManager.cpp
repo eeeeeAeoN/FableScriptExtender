@@ -10,7 +10,7 @@ void LuaManager::Initialize() {
         sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>()
     );
 
-    // Bind methods to the Quest toolbox
+    // Bind core methods
     questState_type["Log"] = &LuaQuestState::Log;
     questState_type["CreateThread"] = &LuaQuestState::CreateThread;
     questState_type["Wait"] = &LuaQuestState::Wait;
@@ -18,7 +18,7 @@ void LuaManager::Initialize() {
     questState_type["CreateEffectOnThing"] = &LuaQuestState::CreateEffectOnThing;
     questState_type["ShowMessage"] = &LuaQuestState::ShowMessage;
 
-    // --- BIND QUEST FUNCTIONS ---
+    // BIND QUEST FUNCTIONS
     questState_type["AddQuestRegion"] = &LuaQuestState::AddQuestRegion;
     questState_type["IsRegionLoaded"] = &LuaQuestState::IsRegionLoaded;
     questState_type["ActivateQuest"] = &LuaQuestState::ActivateQuest;
@@ -30,7 +30,14 @@ void LuaManager::Initialize() {
     questState_type["KickOffQuestStartScreen"] = &LuaQuestState::KickOffQuestStartScreen;
     questState_type["GetActiveQuestName"] = &LuaQuestState::GetActiveQuestName;
 
-    // Bind state management functions
+    // BIND CUTSCENE FUNCTIONS
+    questState_type["Pause"] = &LuaQuestState::Pause;
+    // Reverted to single PlayCutscene function
+    questState_type["PlayCutscene"] = &LuaQuestState::PlayCutscene;
+    questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
+    questState_type["PauseAllNonScriptedEntities"] = &LuaQuestState::PauseAllNonScriptedEntities;
+
+    // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
     questState_type["SetStateValue"] = &LuaQuestState::SetStateValue;
 

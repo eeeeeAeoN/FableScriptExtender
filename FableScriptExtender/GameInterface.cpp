@@ -108,7 +108,12 @@ tGetActiveQuestName      GetActiveQuestName_API = nullptr;
 tSetQuestCardGoldReward     SetQuestCardGoldReward_API = nullptr;
 tSetQuestCardRenownReward   SetQuestCardRenownReward_API = nullptr;
 tGiveHeroQuestCardDirectly  GiveHeroQuestCardDirectly_API = nullptr;
-tSetQuestCardObjective      SetQuestCardObjective_API = nullptr; // <-- ADDED
+tSetQuestCardObjective      SetQuestCardObjective_API = nullptr;
+
+tPause Pause_API = nullptr;
+tStartMovieSequence StartMovieSequence_API = nullptr;
+tFixMovieSequenceCamera FixMovieSequenceCamera_API = nullptr;
+tPauseAllNonScriptedEntities PauseAllNonScriptedEntities_API = nullptr;
 
 // --- API Initialization Function Definition ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
@@ -217,15 +222,26 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     ShowOnScreenMessage_WithTexture_API = (tShowOnScreenMessage2)pVTable[110]; // 0x1B8
     ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
 
+    // --- VTable offset 0x118 for getting a Thing as a Script Object ---
+    // CORRECTED: This uses the new, correct function signature.
+    GetThingAsScriptObject_API = (tGetThingAsScriptObject)pVTable[70];
+
     AddQuestRegion_API = (tAddQuestRegion)pVTable[271]; // 0x43C
     ActivateQuest_API = (tActivateQuest)pVTable[276];   // 0x450
     AddQuestCard_API = (tAddQuestCard)pVTable[292];     // 0x490
     GiveHeroQuestCardDirectly_API = (tGiveHeroQuestCardDirectly)pVTable[295]; // 0x49C
-    SetQuestCardObjective_API = (tSetQuestCardObjective)pVTable[296];   // 0x4A0 <-- ADDED
+    SetQuestCardObjective_API = (tSetQuestCardObjective)pVTable[296];   // 0x4A0
     SetQuestCardGoldReward_API = (tSetQuestCardGoldReward)pVTable[297]; // 0x4A4
     SetQuestCardRenownReward_API = (tSetQuestCardRenownReward)pVTable[298]; // 0x4A8
     KickOffQuestStartScreen_API = (tKickOffQuestStartScreen)pVTable[309]; // 0x4D4
+
+    StartMovieSequence_API = (tStartMovieSequence)pVTable[370];         // 0x5C8
+    FixMovieSequenceCamera_API = (tFixMovieSequenceCamera)pVTable[371]; // 0x5CC
+    Pause_API = (tPause)pVTable[376];                                   // 0x5E0
+    PauseAllNonScriptedEntities_API = (tPauseAllNonScriptedEntities)pVTable[379]; // 0x5EC
+
     GetActiveQuestName_API = (tGetActiveQuestName)pVTable[655];   // 0xA3C
 
     LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
 }
+

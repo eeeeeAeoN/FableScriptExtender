@@ -29,9 +29,16 @@ public:
     void GiveQuestCardDirectly(const std::string& textDBEntry, const std::string& questName, bool flag);
     void SetQuestGoldReward(const std::string& questName, int amount);
     void SetQuestRenownReward(const std::string& questName, int amount);
-    void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     void SetQuestCardObjective(const std::string& questName, const std::string& objectiveText, const std::string& region1, const std::string& region2);
+    void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     std::string GetActiveQuestName();
+
+    // --- CUTSCENE WRAPPERS ---
+    void Pause(float duration);
+    // Reverted to a single, synchronous function
+    void PlayCutscene(const std::string& cutsceneName, sol::table actors);
+    void FixMovieSequenceCamera(bool isFixed);
+    void PauseAllNonScriptedEntities(bool isPaused);
 
 
     // --- State Management ---

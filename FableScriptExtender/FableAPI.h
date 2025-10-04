@@ -10,6 +10,7 @@
 #include <sstream>
 #include <ostream>
 #include <vector>
+#include <map> // Required for cutscene actor map
 
 // Windows header last
 #include <windows.h>
@@ -42,6 +43,15 @@ struct CScriptBase_Retail;
 class CScriptDataBase;
 struct CScriptThing;
 
+// --- NEW: Placeholder structs for cutscene functionality ---
+struct CScriptGameResourceObjectMovieBase {};
+struct CScriptGameResourceObjectScriptedThingBase {
+    void** pVTable;
+    void* PImp_Data;
+    void* PImp_Info;
+};
+
+
 class CGameScriptInterfaceBase {
 public:
     void** pVTable;
@@ -52,21 +62,17 @@ struct CScriptBase_Retail {
     char unknown_padding[60];
 };
 
-// --- MODIFIED: pOwnerScript is now the more generic CScriptBase_Retail* ---
-// This allows ANY script class (MyCustomQuestScript, CLuaQuestHost, etc.) to be the owner.
 struct CSpawnedFunc {
     void** pVTable;
     char unknown_padding1[48];
     void* pThunkToMain;
-    CScriptBase_Retail* pOwnerScript; // Formerly MyCustomQuestScript*
+    CScriptBase_Retail* pOwnerScript;
 };
 
 struct CCharString {
     void* pStringData;
 };
 
-// --- NEW: Typedef for script allocator functions ---
-// This defines the standard signature for functions that create script objects.
 typedef CScriptBase_Retail* (__fastcall* tScriptAllocFunc)(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface);
 
 struct CScriptInfo {
@@ -85,6 +91,7 @@ enum EScriptActiveStatus {
 
 // --- 2. Typedefs for Game Functions ---
 typedef void* (*t_malloc)(size_t size);
+typedef void(*t_free)(void* ptr);
 typedef void(__thiscall* tCCharString_Constructor_Literal)(CCharString* This, const char* string, int no_chars);
 typedef void(__thiscall* tCCharString_Constructor_Copy)(CCharString* This, const CCharString* other);
 typedef void(__thiscall* tCCharString_Destructor)(CCharString* This);
@@ -96,6 +103,28 @@ typedef void(__thiscall* tCSpawnedFunc_Constructor)(CSpawnedFunc* This, const CC
 typedef void(__thiscall* tAddSpawnedFunction)(CScriptBase_Retail* This, CSpawnedFunc* pFunc, const CCharString* sectionName);
 typedef void(__thiscall* tShowMessageAndSuspend)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
 
+// --- NEW: Typedef for the global RunCutsceneMacro function ---
+// Note: This is assumed to be __cdecl based on the number of arguments.
+typedef void(__fastcall* tRunCutsceneMacro)(
+    const CCharString* macro_name,  // ECX
+    void* entitymap,                 // EDX - this is a reference (pointer to the map object)
+    void* flagmap,                   // Stack
+    void* input_args,                // Stack
+    bool setupcond,                  // Stack
+    bool skippable                   // Stack
+    );
+
+
+// --- NEW: Typedefs for Actor Map and Object Manipulation ---
+typedef void(__thiscall* tStdMap_Constructor)(void* This);
+typedef CScriptGameResourceObjectScriptedThingBase* (__thiscall* tStdMap_OperatorBracket)(void* This, const CCharString* pKey);
+typedef void(__thiscall* tStdMap_Destructor)(void* This);
+typedef void* (__thiscall* tCBaseObject_Constructor)(void* This);
+typedef void* (__thiscall* tCBaseObject_AssignmentOperator)(void* This, const void* pOther);
+// --- FIX: Added typedef for the CBaseObject destructor ---
+typedef void(__thiscall* tCBaseObject_Destructor)(void* This);
+typedef CScriptThing* (__thiscall* tGetThingAsScriptObject)(CGameScriptInterfaceBase* This, CScriptGameResourceObjectScriptedThingBase* pResult, CScriptThing* pThingToGet, int unknown);
+typedef void(__thiscall* tCleanupPImp)(void* This);
 
 // --- 3. Global Function Pointer Declarations (Extern) ---
 extern t_malloc                         Game_malloc;
@@ -111,46 +140,51 @@ extern tAddSpawnedFunction              AddSpawnedFunction_func;
 extern void* pEmptyDataAlloc;
 extern tScriptAllocFunc                 pSunnyvaleDataAlloc_func;
 extern CGameScriptInterfaceBase** g_pDSTGame;
+extern tRunCutsceneMacro                RunCutsceneMacro_Func;
+extern t_free                           Game_free;
 
+// --- NEW: Global Pointers for Actor Map and Object Manipulation ---
+extern tStdMap_Constructor StdMap_Construct_API;
+extern tStdMap_OperatorBracket StdMap_OperatorBracket_API;
+extern tStdMap_Destructor StdMap_Destroy_API;
+extern tCBaseObject_Constructor CBaseObject_Construct_API;
+extern tCBaseObject_AssignmentOperator CBaseObject_Assign_API;
+// --- FIX: Added extern for the CBaseObject destructor ---
+extern tCBaseObject_Destructor CBaseObject_Destroy_API;
+extern tGetThingAsScriptObject GetThingAsScriptObject_API;
+extern void** g_pMovieObjectVTable; // VTable for the movie object
+extern tCleanupPImp CleanupMoviePImp_API;
+extern tCleanupPImp CleanupScriptObjectMap_API;
 
 // --- NEW: FableString RAII Wrapper ---
-// This class automatically manages the lifecycle of a CCharString
-// to prevent memory leaks and simplify script registration code.
 class FableString {
 public:
     CCharString m_charString;
 
-    // Constructor: Creates a CCharString from a C-style string literal.
     FableString(const char* literal) {
-        m_charString = { 0 }; // Important to zero-initialize
+        m_charString = { 0 };
         if (CCharString_Construct_Literal)
             CCharString_Construct_Literal(&m_charString, literal, -1);
     }
 
-    // Destructor: Automatically destroys the CCharString when the object goes out of scope.
     ~FableString() {
         if (m_charString.pStringData && CCharString_Destroy) {
             CCharString_Destroy(&m_charString);
         }
     }
 
-    // Allow the class to be passed directly to functions expecting a CCharString
     operator CCharString() const {
         return m_charString;
     }
 
-    // Allow the class to be passed where a pointer is needed
     operator const CCharString* () const {
         return &m_charString;
     }
 
-    // For clarity when a non-const pointer is needed
     CCharString* get() {
         return &m_charString;
     }
 
-    // Delete copy and assignment to prevent unintended ownership transfers.
-    // If a copy is needed, it should be done explicitly using CCharString_Construct_Copy.
     FableString(const FableString&) = delete;
     FableString& operator=(const FableString&) = delete;
 };

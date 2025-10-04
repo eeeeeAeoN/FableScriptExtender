@@ -12,6 +12,7 @@ enum EHeroAbility;
 struct C3DVector;
 struct C2DVector;
 struct CRGBColour;
+struct CScriptGameResourceObjectMovieBase;
 
 
 // --- CGameScriptInterface VTable Function Typedefs ---
@@ -136,6 +137,10 @@ typedef void(__thiscall* tSetQuestCardRenownReward)(CGameScriptInterfaceBase* Th
 typedef void(__thiscall* tGiveHeroQuestCardDirectly)(CGameScriptInterfaceBase* This, const CCharString* pTextDBEntry, const CCharString* pQuestName, bool bFlag);
 typedef void(__thiscall* tSetQuestCardObjective)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, const CCharString* pObjectiveText, const CCharString* pRegion1, const CCharString* pRegion2);
 
+typedef void(__thiscall* tPause)(CGameScriptInterfaceBase* This, float duration);
+typedef void(__thiscall* tStartMovieSequence)(CGameScriptInterfaceBase* This, const CCharString* sequenceName, CScriptGameResourceObjectMovieBase* movieObject);
+typedef void(__thiscall* tFixMovieSequenceCamera)(CGameScriptInterfaceBase* This, bool isFixed);
+typedef void(__thiscall* tPauseAllNonScriptedEntities)(CGameScriptInterfaceBase* This, bool isPaused);
 
 // --- Global Function Pointer Declarations (Extern) ---
 
@@ -247,6 +252,10 @@ extern tSetQuestCardRenownReward SetQuestCardRenownReward_API;
 extern tGiveHeroQuestCardDirectly GiveHeroQuestCardDirectly_API;
 extern tSetQuestCardObjective SetQuestCardObjective_API;
 
+extern tPause                         Pause_API;
+extern tStartMovieSequence            StartMovieSequence_API;
+extern tFixMovieSequenceCamera        FixMovieSequenceCamera_API;
+extern tPauseAllNonScriptedEntities   PauseAllNonScriptedEntities_API;
 
 // --- API Initialization Function ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);
