@@ -63,7 +63,10 @@ typedef void(__thiscall* tGetWanderingPopulationScriptDefNameInCurrentRegion)(CG
 typedef void(__thiscall* tGetWanderingPopulationScriptDefNameInRegion)(CGameScriptInterfaceBase* This, const CCharString* pRegionName, CCharString* pOutDefName);
 typedef bool(__thiscall* tIsHeroAllowedHenchmenInCurrentRegion)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tIsHeroAllowedHenchmenInRegion)(CGameScriptInterfaceBase* This, const CCharString* pRegionName);
-typedef void(__thiscall* tPostAddScriptedEntities)(CGameScriptInterfaceBase* This);
+
+// [BINDING] Typedef for entity binding finalization on CGameScriptInterface
+typedef void(__thiscall* tPostAddScriptedEntities_CGameInterface)(CGameScriptInterfaceBase* This);
+
 typedef bool(__thiscall* tIsPlayerHoldingUnsheatheRangedWeaponButton)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tIsPlayerHoldingLockTargetButton)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tIsPlayerHoldingFireRangedWeaponButton)(CGameScriptInterfaceBase* This);
@@ -190,7 +193,10 @@ extern tGetWanderingPopulationScriptDefNameInCurrentRegion GetWanderingPopulatio
 extern tGetWanderingPopulationScriptDefNameInRegion GetWanderingPopulationScriptDefNameInRegion_API;
 extern tIsHeroAllowedHenchmenInCurrentRegion     IsHeroAllowedHenchmenInCurrentRegion_API;
 extern tIsHeroAllowedHenchmenInRegion            IsHeroAllowedHenchmenInRegion_API;
-extern tPostAddScriptedEntities                  PostAddScriptedEntities_API;
+
+// [BINDING] Extern for entity binding finalization
+extern tPostAddScriptedEntities_CGameInterface PostAddScriptedEntities_CGameInterface_API;
+
 extern tIsPlayerHoldingUnsheatheRangedWeaponButton IsPlayerHoldingUnsheatheRangedWeaponButton_API;
 extern tIsPlayerHoldingLockTargetButton          IsPlayerHoldingLockTargetButton_API;
 extern tIsPlayerHoldingFireRangedWeaponButton    IsPlayerHoldingFireRangedWeaponButton_API;

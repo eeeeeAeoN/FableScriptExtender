@@ -3,6 +3,7 @@
 #include "sol/sol.hpp"
 #include <string>
 #include <map>
+#include <vector>
 
 // Forward declarations
 class LuaQuestHost;
@@ -10,6 +11,7 @@ class LuaQuestHost;
 class LuaQuestState {
 public:
     LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface);
+    ~LuaQuestState();
 
     // --- Core Methods for Lua ---
     void Log(const std::string& message);
@@ -20,6 +22,9 @@ public:
     void* GetHero();
     void CreateEffectOnThing(const std::string& effectName, void* pTarget, const std::string& boneName);
     void ShowMessage(const std::string& message, float duration);
+
+    // [CONTEXT_FIX] Public getter for the game interface pointer
+    CGameScriptInterfaceBase* GetGameInterface() { return m_pGameInterface; }
 
     // --- QUEST API WRAPPERS ---
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
@@ -35,10 +40,13 @@ public:
 
     // --- CUTSCENE WRAPPERS ---
     void Pause(float duration);
-    // Reverted to a single, synchronous function
     void PlayCutscene(const std::string& cutsceneName, sol::table actors);
     void FixMovieSequenceCamera(bool isFixed);
     void PauseAllNonScriptedEntities(bool isPaused);
+
+    // [BINDING] New functions for entity script binding
+    void AddEntityBinding(const std::string& entityDefName, const std::string& scriptName);
+    void FinalizeEntityBindings();
 
 
     // --- State Management ---
@@ -49,5 +57,7 @@ private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
     std::map<std::string, sol::object> m_state;
+
+    std::vector<void*> m_entityBindings;
 };
 

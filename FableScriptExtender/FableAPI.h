@@ -51,6 +51,9 @@ struct CScriptGameResourceObjectScriptedThingBase {
     void* PImp_Info;
 };
 
+// [BINDING] Placeholder for the binding object.
+struct CEntityScriptBindingBase {};
+
 
 class CGameScriptInterfaceBase {
 public:
@@ -121,10 +124,13 @@ typedef CScriptGameResourceObjectScriptedThingBase* (__thiscall* tStdMap_Operato
 typedef void(__thiscall* tStdMap_Destructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_Constructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_AssignmentOperator)(void* This, const void* pOther);
-// --- FIX: Added typedef for the CBaseObject destructor ---
 typedef void(__thiscall* tCBaseObject_Destructor)(void* This);
 typedef CScriptThing* (__thiscall* tGetThingAsScriptObject)(CGameScriptInterfaceBase* This, CScriptGameResourceObjectScriptedThingBase* pResult, CScriptThing* pThingToGet, int unknown);
 typedef void(__thiscall* tCleanupPImp)(void* This);
+
+// [BINDING] Typedefs for the new entity binding functions
+typedef void(__thiscall* tAddEntityScriptBinding)(CScriptBase_Retail* This, CEntityScriptBindingBase* pBinding);
+typedef void(__thiscall* tPostAddScriptedEntities_CScriptBase)(CScriptBase_Retail* This);
 
 // --- 3. Global Function Pointer Declarations (Extern) ---
 extern t_malloc                         Game_malloc;
@@ -149,12 +155,16 @@ extern tStdMap_OperatorBracket StdMap_OperatorBracket_API;
 extern tStdMap_Destructor StdMap_Destroy_API;
 extern tCBaseObject_Constructor CBaseObject_Construct_API;
 extern tCBaseObject_AssignmentOperator CBaseObject_Assign_API;
-// --- FIX: Added extern for the CBaseObject destructor ---
 extern tCBaseObject_Destructor CBaseObject_Destroy_API;
 extern tGetThingAsScriptObject GetThingAsScriptObject_API;
 extern void** g_pMovieObjectVTable; // VTable for the movie object
 extern tCleanupPImp CleanupMoviePImp_API;
 extern tCleanupPImp CleanupScriptObjectMap_API;
+
+// [BINDING] Global pointers for entity binding
+extern tAddEntityScriptBinding                  AddEntityScriptBinding_API;
+extern tPostAddScriptedEntities_CScriptBase     PostAddScriptedEntities_CScriptBase_API;
+extern void** g_pEntityScriptBindingVTable;
 
 // --- NEW: FableString RAII Wrapper ---
 class FableString {
@@ -191,3 +201,6 @@ public:
 
 // --- 4. API Initialization Function ---
 void InitializeFableAPI();
+
+// [BINDING] Forward declaration for our allocator lookup helper function
+tScriptAllocFunc GetAllocatorForScript(const std::string& scriptName);

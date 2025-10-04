@@ -5,10 +5,10 @@
 #include "LuaQuestState.h"
 #include <Windows.h>
 #include <vector>
-#include <list> // For the string registry
+#include <list> 
+#include <algorithm>
 
 // --- Global Flags ---
-// This flag now tracks the one-time initialization of the entire hook system.
 static bool g_bHookInitialized = false;
 
 // --- Forward Declarations ---
@@ -24,8 +24,6 @@ inline void* GetMemberFunctionAddress(T_Function func) {
 inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunction) {
     CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
     if (pSpawnedFunc) {
-        // This FableString is safe because it's local and the game functions
-        // that use it (Construct, AddSpawnedFunction) copy its data immediately.
         FableString mainStr("Main");
         CSpawnedFunc_Construct(pSpawnedFunc, mainStr, 0);
         pSpawnedFunc->pVTable = ASLR<void**>(0x12F5C24);
@@ -52,7 +50,7 @@ struct QuestDefinition { std::string name, file, section; int id; bool master; s
 std::vector<QuestDefinition> g_questDefinitions;
 std::vector<std::string> g_scriptFileNamesForAllocators;
 std::vector<CScriptInfo> g_scriptInfos;
-std::list<FableString> g_scriptStringRegistry; // SOLUTION: This list now owns the FableStrings, preventing their premature destruction.
+std::list<FableString> g_scriptStringRegistry;
 constexpr int MAX_TOTAL_SCRIPTS = 100;
 
 template<int N>
@@ -63,6 +61,17 @@ CScriptBase_Retail* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScrip
 }
 
 tScriptAllocFunc g_allocatorPool[MAX_TOTAL_SCRIPTS] = { &QuestAllocator<0>, &QuestAllocator<1>, &QuestAllocator<2>, &QuestAllocator<3>, &QuestAllocator<4>, &QuestAllocator<5>, &QuestAllocator<6>, &QuestAllocator<7>, &QuestAllocator<8>, &QuestAllocator<9> };
+
+tScriptAllocFunc GetAllocatorForScript(const std::string& scriptName) {
+    auto it = std::find(g_scriptFileNamesForAllocators.begin(), g_scriptFileNamesForAllocators.end(), scriptName);
+    if (it != g_scriptFileNamesForAllocators.end()) {
+        size_t index = std::distance(g_scriptFileNamesForAllocators.begin(), it);
+        if (index < MAX_TOTAL_SCRIPTS) {
+            return g_allocatorPool[index];
+        }
+    }
+    return nullptr;
+}
 
 void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::Destructor),
@@ -76,17 +85,37 @@ void* g_LuaQuestHostVTable[] = {
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
     : m_scriptName(scriptName),
     m_pQuestState(nullptr),
+    m_bOwnsQuestState(false), // [CONTEXT_FIX] Default to not owning the state
     m_env(LuaManager::GetInstance().GetLuaState(), sol::create, LuaManager::GetInstance().GetLuaState().globals())
 {
     CScriptBase_Construct(&this->base);
-    this->pInterface = interface;
     this->pData = data;
     this->base.pVTable = g_LuaQuestHostVTable;
     this->m_threadCount = 0;
-    this->m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
+
+    // [CONTEXT_FIX] Check if this is an entity script that needs to borrow its parent's state
+    m_pQuestState = LuaManager::GetInstance().GetEntityParent(scriptName);
+    if (m_pQuestState) {
+        // This is a child entity script. Borrow the parent's state and valid interface pointer.
+        m_bOwnsQuestState = false;
+        this->pInterface = m_pQuestState->GetGameInterface();
+        LogToFile("    (Child) LuaQuestHost for '" + scriptName + "' created, borrowing parent state.");
+    }
+    else {
+        // This is a main quest script. Create and own its state.
+        m_bOwnsQuestState = true;
+        this->pInterface = interface;
+        m_pQuestState = new LuaQuestState(this, interface);
+        LogToFile("    (Parent) LuaQuestHost for '" + scriptName + "' created, owning its state.");
+    }
 }
 
-LuaQuestHost::~LuaQuestHost() {}
+LuaQuestHost::~LuaQuestHost() {
+    // [CONTEXT_FIX] Only delete the quest state if we own it
+    if (m_bOwnsQuestState) {
+        delete m_pQuestState;
+    }
+}
 
 const std::string& LuaQuestHost::GetScriptName() const {
     return m_scriptName;
@@ -100,7 +129,7 @@ void LuaQuestHost::Init() {
 
         sol::protected_function luaInit = m_env["Init"];
         if (luaInit.valid()) {
-            sol::protected_function_result result = luaInit(this->m_pQuestState.get());
+            sol::protected_function_result result = luaInit(this->m_pQuestState); // [CONTEXT_FIX] Pass raw pointer
             if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + m_scriptName + "': " + std::string(err.what())); }
         }
         else {
@@ -117,7 +146,7 @@ void LuaQuestHost::Main() {
     try {
         sol::protected_function luaMain = m_env["Main"];
         if (luaMain.valid()) {
-            sol::protected_function_result result = luaMain(this->m_pQuestState.get());
+            sol::protected_function_result result = luaMain(this->m_pQuestState); // [CONTEXT_FIX] Pass raw pointer
             if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + m_scriptName + "': " + std::string(err.what())); }
         }
     }
@@ -149,7 +178,7 @@ template<int N> void LuaQuestHost::ThreadRunner() {
             const std::string& funcName = m_threadFunctions.at(N);
             sol::protected_function luaFunc = m_env[funcName];
             if (luaFunc.valid()) {
-                sol::protected_function_result result = luaFunc(this->m_pQuestState.get());
+                sol::protected_function_result result = luaFunc(this->m_pQuestState); // [CONTEXT_FIX] Pass raw pointer
                 if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in thread '" + funcName + "': " + std::string(err.what())); }
             }
         }
@@ -161,29 +190,18 @@ void LuaQuestHost::Destructor(bool bDelete) {}
 void LuaQuestHost::OnPersist_Stub(void* pCtx) {}
 void LuaQuestHost::RegisterMain() { AutoRegisterMain(&this->base, GetMemberFunctionAddress(&LuaQuestHost::Main)); }
 
-// --- THE FIX ---
 void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, tScriptAllocFunc allocFunc) {
-    // Create the FableString objects directly inside our persistent list.
-    // emplace_back constructs the object in-place and returns a reference to it.
     FableString& sectionStr = g_scriptStringRegistry.emplace_back(sectionName);
     FableString& scriptNameStr = g_scriptStringRegistry.emplace_back(scriptName);
-
     CheckSection(pScriptInfoManager, sectionStr);
-
     g_scriptInfos.emplace_back();
     CScriptInfo& newScriptInfo = g_scriptInfos.back();
     newScriptInfo.pAllocFunc = allocFunc;
     newScriptInfo.pAllocDataFunc = isMaster ? pSunnyvaleDataAlloc_func : (tScriptAllocFunc)pEmptyDataAlloc;
     newScriptInfo.ID = scriptId;
     newScriptInfo.MasterScript = isMaster;
-
-    // This copy is correct. The script info gets its own copy of the name.
     CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
-
-    // This now passes a reference to a FableString that lives in our global list,
-    // so its memory will not be freed when this function returns.
     AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
-
     SetScriptActiveStatus_Func(&newScriptInfo.Name, ESAS_UNSTARTED);
 }
 
@@ -191,7 +209,6 @@ void InjectCustomScripts() {
     void* pMan;
     __asm { mov pMan, esi }
 
-    // This block now runs only once, the first time the hook is called.
     if (!g_bHookInitialized) {
         LogToFile("--- Hook triggered for the first time. Initializing systems... ---");
         InitializeFableAPI();
@@ -217,8 +234,6 @@ void InjectCustomScripts() {
             return;
         }
 
-        // --- THE FIX ---
-        // Clear all old data, including our string registry, before registering new scripts.
         g_scriptStringRegistry.clear();
         g_questDefinitions.clear();
         g_scriptFileNamesForAllocators.clear();
@@ -281,7 +296,6 @@ void __declspec(naked) MyHook() {
 }
 
 void InstallHook() {
-    // We must call this first to get the base address for ASLR calculations.
     InitializeFableAPI();
     DWORD hA = ASLR<DWORD>(0xCDB355);
     DWORD hFA = (DWORD)&MyHook;
@@ -300,8 +314,8 @@ BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
         std::ofstream("C:/Temp/FableQuestHook.log", std::ios::trunc);
         LogToFile("--- Fable Custom Quest DLL Attached ---");
         DisableThreadLibraryCalls(h);
-        // All initialization is deferred until the hook is called.
         InstallHook();
     }
     return TRUE;
 }
+

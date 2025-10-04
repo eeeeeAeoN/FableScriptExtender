@@ -33,7 +33,10 @@ public:
 
 private:
     std::string m_scriptName;
-    std::unique_ptr<LuaQuestState> m_pQuestState;
+    // [CONTEXT_FIX] Use a raw pointer, as we might be borrowing it from a parent
+    LuaQuestState* m_pQuestState;
+    // [CONTEXT_FIX] Flag to track if we need to delete the pointer in the destructor
+    bool m_bOwnsQuestState;
     sol::environment m_env;
 
     // --- Threading Members ---

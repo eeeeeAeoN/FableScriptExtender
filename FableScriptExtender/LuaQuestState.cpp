@@ -1,12 +1,27 @@
 #include "LuaQuestState.h"
 #include "LuaQuestHost.h"
 #include "GameInterface.h"
+#include "LuaManager.h" // [CONTEXT_FIX] Include for access to the singleton
 #include "sol/sol.hpp" 
 
 LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface)
     : m_pParentHost(parent), m_pGameInterface(gameInterface) {
     LogToFile("    LuaQuestState object created.");
 }
+
+LuaQuestState::~LuaQuestState() {
+    if (Game_free) {
+        for (void* binding : m_entityBindings) {
+            // [CONTEXT_FIX] Need to destruct the CCharString inside the binding object before freeing
+            char* pBindingBytes = static_cast<char*>(binding);
+            CCharString_Destroy((CCharString*)(pBindingBytes + 4));
+            Game_free(binding);
+        }
+    }
+    m_entityBindings.clear();
+    LogToFile("    LuaQuestState object destroyed, entity bindings cleaned up.");
+}
+
 
 void LuaQuestState::Log(const std::string& message) {
     if (m_pParentHost) {
@@ -21,7 +36,6 @@ void LuaQuestState::CreateThread(const std::string& luaFunctionName) {
     }
 }
 
-// Reverted to its original, correct implementation
 void LuaQuestState::Wait(float seconds) {
     if (m_pGameInterface && NewScriptFrame_API) {
         NewScriptFrame_API(m_pGameInterface);
@@ -85,72 +99,42 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
     }
 
     Log("--- Playing Cutscene: " + cutsceneName + " ---");
-
-    // 1. Allocate the map on the heap
     void* pMapBuffer = Game_malloc(0x24);
-    if (!pMapBuffer) {
-        Log("!!! ERROR: Failed to allocate map buffer!");
-        return;
-    }
+    if (!pMapBuffer) { Log("!!! ERROR: Failed to allocate map buffer!"); return; }
     StdMap_Construct_API(pMapBuffer);
-
-    // 2. Populate the actor map
     for (auto kvp : actors) {
         std::string actorName = kvp.first.as<std::string>();
         CScriptThing* actorThing = kvp.second.as<CScriptThing*>();
-
         char tempObjectBuffer[sizeof(CScriptGameResourceObjectScriptedThingBase)];
         auto* pTempObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(tempObjectBuffer);
-
         CBaseObject_Construct_API(pTempObject);
         GetThingAsScriptObject_API(m_pGameInterface, pTempObject, actorThing, 4);
-
         FableString fsActorName(actorName.c_str());
         CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName);
         CBaseObject_Assign_API(pMapEntry, pTempObject);
     }
-
-    // 3. Create the movie object on the stack
     char movieObjectBuffer[16];
     memset(movieObjectBuffer, 0, 16);
     auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(movieObjectBuffer);
     CBaseObject_Construct_API(pMovieObject);
     pMovieObject->pVTable = g_pMovieObjectVTable;
-
-    // 4. Start the sequence and run the cutscene (this is a blocking call)
     FableString classString("Class");
     StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject));
     PauseAllNonScriptedEntities_API(m_pGameInterface, true);
     FableString cutsceneNameStr(cutsceneName.c_str());
     RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, nullptr, nullptr, false, true);
-
-    // ======================== START OF FIX ========================
-
-    // 5. Cleanup starts immediately after the cutscene finishes
     PauseAllNonScriptedEntities_API(m_pGameInterface, false);
-
-    // 6. --- CORRECTED CLEANUP ---
-    // 6a. Call the specific destructor for the movie object via its VTable.
-    // The destructor handles all internal cleanup AND tells the game to exit cinematic mode.
-    // The virtual destructor is at index 0 of the VTable.
     typedef void(__thiscall* tMovieObject_Destructor)(void* This);
     tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0];
     pfnMovieDtor(pMovieObject);
     Log("    [DEBUG] Movie object destructed. Cinematic mode should now end.");
-
-    // 6b. Destruct and free the actor map.
     Log("    [DEBUG] Destructing map object...");
     StdMap_Destroy_API(pMapBuffer);
     Log("    [DEBUG] Map object destructed.");
-
-    // 6c. Free the raw memory for the map.
     Log("    [DEBUG] Freeing map heap allocation...");
     Game_free(pMapBuffer);
     Log("    [DEBUG] Map freed.");
-
     Log("--- Cutscene Finished ---");
-
-    // ========================= END OF FIX =========================
 }
 
 
@@ -163,6 +147,59 @@ void LuaQuestState::FixMovieSequenceCamera(bool isFixed) {
 void LuaQuestState::PauseAllNonScriptedEntities(bool isPaused) {
     if (m_pGameInterface && PauseAllNonScriptedEntities_API) {
         PauseAllNonScriptedEntities_API(m_pGameInterface, isPaused);
+    }
+}
+
+// [BINDING] Implementation of AddEntityBinding
+void LuaQuestState::AddEntityBinding(const std::string& entityDefName, const std::string& scriptName) {
+    Log("Binding entity '" + entityDefName + "' to script '" + scriptName + "'...");
+
+    if (!m_pParentHost || !Game_malloc || !g_pEntityScriptBindingVTable || !CCharString_Construct_Copy || !AddEntityScriptBinding_API) {
+        Log("!!! ERROR: AddEntityBinding failed - required APIs not available.");
+        return;
+    }
+
+    tScriptAllocFunc pAllocFunc = GetAllocatorForScript(scriptName);
+    if (!pAllocFunc) {
+        Log("!!! ERROR: Could not find an allocator for script '" + scriptName + "'. Is it defined in quests.lua?");
+        return;
+    }
+
+    void* pBinding = Game_malloc(0x1C);
+    if (!pBinding) {
+        Log("!!! ERROR: Failed to allocate memory for CEntityScriptBinding object.");
+        return;
+    }
+    memset(pBinding, 0, 0x1C);
+
+    char* pBindingBytes = static_cast<char*>(pBinding);
+    *(void***)pBindingBytes = g_pEntityScriptBindingVTable;
+    FableString fsEntityName(entityDefName.c_str());
+    CCharString_Construct_Copy((CCharString*)(pBindingBytes + 4), fsEntityName.get());
+    *(CScriptBase_Retail**)(pBindingBytes + 8) = &m_pParentHost->base;
+    *(tScriptAllocFunc*)(pBindingBytes + 16) = pAllocFunc;
+    *(bool*)(pBindingBytes + 20) = true;
+    *(int*)(pBindingBytes + 24) = 0;
+
+    AddEntityScriptBinding_API(&m_pParentHost->base, (CEntityScriptBindingBase*)pBinding);
+    m_entityBindings.push_back(pBinding);
+
+    // [CONTEXT_FIX] Register this relationship so the child script can find its parent's state
+    LuaManager::GetInstance().RegisterEntityParent(scriptName, this);
+
+    Log("    Binding successful.");
+}
+
+// [BINDING] Implementation of FinalizeEntityBindings
+void LuaQuestState::FinalizeEntityBindings() {
+    Log("Finalizing all entity bindings...");
+    if (m_pParentHost && m_pGameInterface && PostAddScriptedEntities_CScriptBase_API && PostAddScriptedEntities_CGameInterface_API) {
+        PostAddScriptedEntities_CScriptBase_API(&m_pParentHost->base);
+        PostAddScriptedEntities_CGameInterface_API(m_pGameInterface);
+        Log("    Finalization complete.");
+    }
+    else {
+        Log("!!! ERROR: FinalizeEntityBindings failed - required APIs not available.");
     }
 }
 

@@ -32,10 +32,13 @@ void LuaManager::Initialize() {
 
     // BIND CUTSCENE FUNCTIONS
     questState_type["Pause"] = &LuaQuestState::Pause;
-    // Reverted to single PlayCutscene function
     questState_type["PlayCutscene"] = &LuaQuestState::PlayCutscene;
     questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
     questState_type["PauseAllNonScriptedEntities"] = &LuaQuestState::PauseAllNonScriptedEntities;
+
+    // [BINDING] Bind the new entity script functions
+    questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
+    questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;
 
     // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
@@ -52,5 +55,18 @@ LuaManager& LuaManager::GetInstance() {
 
 sol::state& LuaManager::GetLuaState() {
     return m_lua;
+}
+
+// [CONTEXT_FIX] Implementation for parent registration
+void LuaManager::RegisterEntityParent(const std::string& childScriptName, LuaQuestState* parentState) {
+    m_entityScriptParentMap[childScriptName] = parentState;
+}
+
+// [CONTEXT_FIX] Implementation for parent lookup
+LuaQuestState* LuaManager::GetEntityParent(const std::string& childScriptName) {
+    if (m_entityScriptParentMap.count(childScriptName)) {
+        return m_entityScriptParentMap[childScriptName];
+    }
+    return nullptr;
 }
 

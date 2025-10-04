@@ -27,12 +27,17 @@ tStdMap_OperatorBracket StdMap_OperatorBracket_API = nullptr;
 tStdMap_Destructor StdMap_Destroy_API = nullptr;
 tCBaseObject_Constructor CBaseObject_Construct_API = nullptr;
 tCBaseObject_AssignmentOperator CBaseObject_Assign_API = nullptr;
-// --- FIX: Added definition for the CBaseObject destructor pointer ---
 tCBaseObject_Destructor CBaseObject_Destroy_API = nullptr;
 tGetThingAsScriptObject GetThingAsScriptObject_API = nullptr;
 void** g_pMovieObjectVTable = nullptr; // VTable for the movie object
 tCleanupPImp CleanupMoviePImp_API = nullptr;
 tCleanupPImp CleanupScriptObjectMap_API = nullptr;
+
+// [BINDING] Definitions for entity binding pointers
+tAddEntityScriptBinding              AddEntityScriptBinding_API = nullptr;
+tPostAddScriptedEntities_CScriptBase PostAddScriptedEntities_CScriptBase_API = nullptr;
+void** g_pEntityScriptBindingVTable = nullptr;
+
 
 // --- 3. API Initialization Function ---
 void InitializeFableAPI() {
@@ -72,13 +77,16 @@ void InitializeFableAPI() {
     StdMap_OperatorBracket_API = ASLR<tStdMap_OperatorBracket>(0xCD3D2E);
     CBaseObject_Construct_API = ASLR<tCBaseObject_Constructor>(0x99A380);
     CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x99A3B0);
-    // --- FIX: Initialize the CBaseObject destructor pointer ---
     CBaseObject_Destroy_API = ASLR<tCBaseObject_Destructor>(0x99A430);
-
-    // CORRECTED: This is the final address for the movie object's vtable.
     g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
     CleanupMoviePImp_API = ASLR<tCleanupPImp>(0x6E7AB0);
     CleanupScriptObjectMap_API = ASLR<tCleanupPImp>(0xCD2770);
+
+    // [BINDING] Initialize Entity Binding pointers
+    AddEntityScriptBinding_API = ASLR<tAddEntityScriptBinding>(0xCB8230);
+    PostAddScriptedEntities_CScriptBase_API = ASLR<tPostAddScriptedEntities_CScriptBase>(0xCB8930);
+    g_pEntityScriptBindingVTable = ASLR<void**>(0x12EA57C);
+
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }
