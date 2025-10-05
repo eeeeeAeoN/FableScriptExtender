@@ -31,7 +31,7 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <IncludePath>C:\Users\Emi\source\repos\FableScriptExtender\Vendor\lua;C:\Users\Emi\source\repos\FableScriptExtender\Vendor;$(IncludePath)</IncludePath>
+    <IncludePath>$(SolutionDir)Vendor\sol;$(SolutionDir)Vendor\lua;$(SolutionDir)Vendor;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
@@ -88,6 +88,7 @@
     <ClInclude Include="LuaQuestHost.h" />
     <ClInclude Include="LuaQuestState.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Vendor\lua\lapi.c" />
@@ -133,6 +134,9 @@
     </ClCompile>
     <ClCompile Include="LuaQuestHost.cpp" />
     <ClCompile Include="LuaQuestState.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="FableScriptExtender.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
