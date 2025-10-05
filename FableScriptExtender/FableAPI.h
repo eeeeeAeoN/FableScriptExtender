@@ -73,9 +73,10 @@ struct CScriptGameResourceObjectMovieBase {};
 // and resolve compiler warnings.
 class CScriptGameResourceObjectScriptedThingBase {
 public:
-    void** pVTable;
-    void* PImp_Data;
-    void* PImp_Info;
+    void** pVTable;     // 0x00
+    void* BaseUnknown;  // 0x04 - padding/unknown base class member
+    void* PImp_Data;    // 0x08
+    void* PImp_Info;    // 0x0C
 };
 
 extern void** g_pCScriptThingVTable;
