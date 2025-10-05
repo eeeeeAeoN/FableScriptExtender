@@ -27,9 +27,10 @@ tPostAddScriptedEntities_CScriptBase     PostAddScriptedEntities_CScriptBase_API
 void** g_pEntityScriptBindingVTable = nullptr;
 void** g_pCScriptThingVTable = nullptr;
 
+tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API = nullptr;
 // ** THE FIX **
 // Defined the new function pointer.
-tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API = nullptr;
+tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API = nullptr;
 
 
 // --- Pointers for Actor Map and Object Manipulation ---
@@ -78,9 +79,10 @@ void InitializeFableAPI() {
     PostAddScriptedEntities_CScriptBase_API = ASLR<tPostAddScriptedEntities_CScriptBase>(0xCB8930);
     g_pEntityScriptBindingVTable = ASLR<void**>(0x12EA57C);
 
-    // ** THE FIX **
-    // Initialize the new function pointer with the address you found.
     IsActiveThreadTerminating_Entity_API = ASLR<tIsActiveThreadTerminating_Entity>(0xF35B30);
+    // ** THE FIX **
+    // Initialize the new function pointer with the address you found for the CScriptBase version.
+    IsActiveThreadTerminating_Quest_API = ASLR<tIsActiveThreadTerminating_Quest>(0xCB7940);
 
 
     // --- Cutscene Function ---
@@ -98,8 +100,8 @@ void InitializeFableAPI() {
     CleanupMoviePImp_API = ASLR<tCleanupPImp>(0x6E7AB0);
     CleanupScriptObjectMap_API = ASLR<tCleanupPImp>(0xCD2770);
 
-    // [FIX] Initialize the canonical CScriptThing VTable pointer
     g_pCScriptThingVTable = ASLR<void**>(0x1238C8C); // Address of CScriptThing::`vftable'
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }
+

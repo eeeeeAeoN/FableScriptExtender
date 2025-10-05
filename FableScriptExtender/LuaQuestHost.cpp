@@ -2,8 +2,7 @@
 #include "LuaQuestState.h"
 #include "LuaManager.h"
 
-// [COMPILER_FIX] Moved threading definitions here from the header.
-// This is the correct place for them as they are implementation details of this class.
+// Static definition of the thread runner pool
 constexpr int MAX_QUEST_THREADS = 20;
 typedef void(LuaQuestHost::* tThreadRunner)();
 tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
@@ -25,7 +24,6 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
     this->base.pVTable = g_LuaQuestHostVTable;
     this->m_threadCount = 0;
 
-    // This is a parent/master quest script, so it creates and owns its own LuaQuestState.
     m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
     LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state.");
 }
@@ -85,6 +83,14 @@ void LuaQuestHost::CreateThread(const std::string& luaFunctionName) {
 }
 
 template<int N> void LuaQuestHost::ThreadRunner() {
+    // ** THE FIX **
+    // The game's scheduler calls this function every frame for the thread.
+    // We add the check here to ensure that if the game is quitting, we stop
+    // executing the Lua code, allowing the thread to terminate gracefully.
+    if (IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&this->base)) {
+        return;
+    }
+
     try {
         if (m_threadFunctions.count(N)) {
             const std::string& funcName = m_threadFunctions.at(N);
@@ -98,7 +104,16 @@ template<int N> void LuaQuestHost::ThreadRunner() {
     catch (const std::exception& e) { LogToFile("!!!!!!!!!! C++ EXCEPTION in ThreadRunner !!!!!!!!!!"); }
 }
 
+// Explicitly instantiate the template functions so the linker can find them.
+template void LuaQuestHost::ThreadRunner<0>(); template void LuaQuestHost::ThreadRunner<1>(); template void LuaQuestHost::ThreadRunner<2>();
+template void LuaQuestHost::ThreadRunner<3>(); template void LuaQuestHost::ThreadRunner<4>(); template void LuaQuestHost::ThreadRunner<5>();
+template void LuaQuestHost::ThreadRunner<6>(); template void LuaQuestHost::ThreadRunner<7>(); template void LuaQuestHost::ThreadRunner<8>();
+template void LuaQuestHost::ThreadRunner<9>(); template void LuaQuestHost::ThreadRunner<10>(); template void LuaQuestHost::ThreadRunner<11>();
+template void LuaQuestHost::ThreadRunner<12>(); template void LuaQuestHost::ThreadRunner<13>(); template void LuaQuestHost::ThreadRunner<14>();
+template void LuaQuestHost::ThreadRunner<15>(); template void LuaQuestHost::ThreadRunner<16>(); template void LuaQuestHost::ThreadRunner<17>();
+template void LuaQuestHost::ThreadRunner<18>(); template void LuaQuestHost::ThreadRunner<19>();
+
+
 void LuaQuestHost::Destructor(bool bDelete) {}
 void LuaQuestHost::OnPersist_Stub(void* pCtx) {}
 void LuaQuestHost::RegisterMain() { AutoRegisterMain(&this->base, GetMemberFunctionAddress(&LuaQuestHost::Main)); }
-
