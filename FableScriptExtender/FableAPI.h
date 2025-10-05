@@ -167,6 +167,10 @@ typedef void(__thiscall* tAddEntityScriptBinding)(CScriptBase_Retail* This, CEnt
 // [COMPILER_FIX] Added the missing typedef for the CScriptBase version of PostAddScriptedEntities.
 typedef void(__thiscall* tPostAddScriptedEntities_CScriptBase)(CScriptBase_Retail* This);
 
+// ** THE FIX **
+// Added a typedef for the newly discovered function.
+typedef bool(__thiscall* tIsActiveThreadTerminating_Entity)(void* This);
+
 
 // --- 3. Global Function Pointer Declarations (Extern) ---
 extern t_malloc                         Game_malloc;
@@ -200,6 +204,10 @@ extern tGetThingAsScriptObject GetThingAsScriptObject_API;
 extern void** g_pMovieObjectVTable; // VTable for the movie object
 extern tCleanupPImp CleanupMoviePImp_API;
 extern tCleanupPImp CleanupScriptObjectMap_API;
+
+// ** THE FIX **
+// Added a global function pointer for the new function.
+extern tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API;
 
 // --- FableString RAII Wrapper ---
 class FableString {
@@ -250,4 +258,3 @@ inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunctio
 
 // --- 4. API Initialization Function ---
 void InitializeFableAPI();
-

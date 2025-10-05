@@ -27,6 +27,10 @@ tPostAddScriptedEntities_CScriptBase     PostAddScriptedEntities_CScriptBase_API
 void** g_pEntityScriptBindingVTable = nullptr;
 void** g_pCScriptThingVTable = nullptr;
 
+// ** THE FIX **
+// Defined the new function pointer.
+tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API = nullptr;
+
 
 // --- Pointers for Actor Map and Object Manipulation ---
 tStdMap_Constructor StdMap_Construct_API = nullptr;
@@ -74,6 +78,10 @@ void InitializeFableAPI() {
     PostAddScriptedEntities_CScriptBase_API = ASLR<tPostAddScriptedEntities_CScriptBase>(0xCB8930);
     g_pEntityScriptBindingVTable = ASLR<void**>(0x12EA57C);
 
+    // ** THE FIX **
+    // Initialize the new function pointer with the address you found.
+    IsActiveThreadTerminating_Entity_API = ASLR<tIsActiveThreadTerminating_Entity>(0xF35B30);
+
 
     // --- Cutscene Function ---
     RunCutsceneMacro_Func = ASLR<tRunCutsceneMacro>(0xCBFB7D);
@@ -95,4 +103,3 @@ void InitializeFableAPI() {
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }
-

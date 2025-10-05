@@ -8,6 +8,7 @@
 #include <vector>
 #include <list>
 #include <algorithm>
+#include <sstream> // Required for hex logging
 
 // --- Global Flags ---
 static bool g_bHookInitialized = false;
@@ -29,47 +30,72 @@ constexpr int MAX_TOTAL_SCRIPTS = 100;
 constexpr int MAX_QUEST_SCRIPTS = 50;
 constexpr int MAX_ENTITY_SCRIPTS = 50;
 
-// [COMPILER_FIX] Changed return type from CScriptBase_Retail* to void* to match the tScriptAllocFunc typedef.
 template<int N>
 void* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
     if (N >= g_questScriptFileNames.size()) return nullptr;
     const std::string& scriptName = g_questScriptFileNames[N];
-    // We can safely cast to void* as the game engine will handle the underlying type correctly.
     return static_cast<void*>(&(new LuaQuestHost(pData, pInterface, scriptName))->base);
 }
 
 template<int N>
 void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDataBase* pdata, const CScriptThing* thing) {
-    if (N >= g_entityScriptFileNames.size()) return nullptr;
+    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] === ENTRY ===");
+
+    if (N >= g_entityScriptFileNames.size()) {
+        LogToFile("[EntityAllocator<" + std::to_string(N) + ">] ERROR: Index out of range");
+        return nullptr;
+    }
+
     const std::string& scriptName = g_entityScriptFileNames[N];
+    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Script: " + scriptName);
+
     LuaQuestHost* pParentHost = reinterpret_cast<LuaQuestHost*>(parent);
 
-    // [FIX] Create the LuaEntityHost directly. Its pointer is now the correct 'base' pointer that the game needs.
+    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Creating LuaEntityHost...");
     LuaEntityHost* pNewEntityHost = new LuaEntityHost(pdata, pParentHost, thing, scriptName);
+
+    std::stringstream ss;
+    ss << "[EntityAllocator<" + std::to_string(N) + ">] LuaEntityHost created: this = 0x" << std::hex << (DWORD)pNewEntityHost;
+    LogToFile(ss.str());
 
     int* pResult = static_cast<int*>(a1);
     *pResult = (int)pNewEntityHost;
+
     if (pNewEntityHost) {
+        LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Allocating RefCount block...");
         DWORD* pMgmtBlock = (DWORD*)Game_malloc(0x0C);
+
         if (pMgmtBlock) {
             pResult[1] = (int)pMgmtBlock;
-            *pMgmtBlock = 1;
-            pMgmtBlock[1] = ASLR<DWORD>(0x992B20);
+
+            // ** THE FIX **
+            // Based on the analysis of CEntityScriptBinding::CreateActiveEntityScript,
+            // the CCountedPointer we return is immediately destructed, decrementing the ref count.
+            // By setting the initial count to 2, we ensure our object survives this
+            // initial handoff with a final ref count of 1, correctly owned by the engine.
+            *pMgmtBlock = 2;
+
+            pMgmtBlock[1] = ASLR<DWORD>(0x992B20); // Deleter function pointer
             pMgmtBlock[2] = (DWORD)pNewEntityHost;
+            LogToFile("[EntityAllocator<" + std::to_string(N) + ">] RefCount block created successfully.");
         }
         else {
+            LogToFile("[EntityAllocator<" + std::to_string(N) + ">] ERROR: RefCount malloc failed!");
             pResult[1] = 0;
         }
     }
     else {
+        LogToFile("[EntityAllocator<" + std::to_string(N) + ">] ERROR: LuaEntityHost construction failed!");
         pResult[1] = 0;
     }
+
+    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] === EXIT ===");
     return a1;
 }
 
 
-tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>, &QuestAllocator<1> /* ... add more as needed */ };
-tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { &EntityAllocator<0>, &EntityAllocator<1> /* ... add more as needed */ };
+tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>, &QuestAllocator<1>, &QuestAllocator<2>, &QuestAllocator<3> /* ... */ };
+tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3> /* ... */ };
 
 
 tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName) {
@@ -92,14 +118,14 @@ void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::OnPersist_Stub)
 };
 
-// [FIX] Reordered the VTable to match the game's native entity scripts.
-// This ensures the engine calls Init() before Main().
 void* g_LuaEntityHostVTable[] = {
-    GetMemberFunctionAddress(&LuaEntityHost::Destructor),           // Index 0
-    GetMemberFunctionAddress(&LuaEntityHost::Main),                 // Index 1
-    GetMemberFunctionAddress(&LuaEntityHost::Init),                 // Index 2
-    GetMemberFunctionAddress(&LuaEntityHost::GetParentScript_Stub), // Index 3
-    GetMemberFunctionAddress(&LuaEntityHost::OnPersist_Stub)        // Index 4
+    GetMemberFunctionAddress(&LuaEntityHost::Destructor),        // Index 0
+    GetMemberFunctionAddress(&LuaEntityHost::Main),              // Index 1
+    GetMemberFunctionAddress(&LuaEntityHost::Init),              // Index 2
+    GetMemberFunctionAddress(&LuaEntityHost::GetParentScript_Stub),// Index 3
+    GetMemberFunctionAddress(&LuaEntityHost::OnPersist_Stub),    // Index 4
+    GetMemberFunctionAddress(&LuaEntityHost::OnPredicateFail_Stub),// Index 5
+    GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub) // Index 6
 };
 
 
@@ -166,18 +192,13 @@ void InjectCustomScripts() {
             }
         }
 
-        g_scriptInfos.reserve(g_questScriptFileNames.size() + g_entityScriptFileNames.size());
+        g_scriptInfos.reserve(g_questScriptFileNames.size());
 
         size_t questIdx = 0;
-        size_t entityIdx = 0;
         for (auto& q : g_questDefinitions) {
             if (questIdx >= MAX_QUEST_SCRIPTS) break;
-            RegisterNewScript(pMan, q.section.c_str(), q.name.c_str(), q.id, q.master, g_questAllocatorPool[questIdx++]);
 
-            for (auto& es : q.entityScripts) {
-                if (entityIdx >= MAX_ENTITY_SCRIPTS) break;
-                RegisterNewScript(pMan, q.section.c_str(), es.name.c_str(), es.id, false, g_entityAllocatorPool[entityIdx++]);
-            }
+            RegisterNewScript(pMan, q.section.c_str(), q.name.c_str(), q.id, q.master, g_questAllocatorPool[questIdx++]);
         }
         LogToFile("--- Custom scripts registered with the game. ---");
     }
@@ -223,8 +244,20 @@ BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
     if (r == DLL_PROCESS_ATTACH) {
         std::ofstream("C:/Temp/FableQuestHook.log", std::ios::trunc);
         LogToFile("--- Fable Custom Quest DLL Attached ---");
+
+        std::stringstream ss;
+        ss << "g_LuaEntityHostVTable = 0x" << std::hex << (DWORD)g_LuaEntityHostVTable;
+        LogToFile(ss.str());
+
+        for (int i = 0; i < 7; i++) {
+            std::stringstream ss_entry;
+            ss_entry << "    [" << i << "] = 0x" << std::hex << (DWORD)g_LuaEntityHostVTable[i];
+            LogToFile(ss_entry.str());
+        }
+
         DisableThreadLibraryCalls(h);
         InstallHook();
     }
     return TRUE;
 }
+

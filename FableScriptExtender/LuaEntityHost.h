@@ -2,8 +2,6 @@
 #include "FableAPI.h"
 #include "sol/sol.hpp"
 #include <string>
-#include <memory>
-#include <map>
 
 // Forward declarations
 class LuaQuestHost;
@@ -12,33 +10,29 @@ class LuaQuestState;
 // This is the VTable for the C++ script host that wraps our Lua entity scripts.
 extern void* g_LuaEntityHostVTable[];
 
+// This class now has the EXACT same memory layout as the game's native entity scripts.
+// It is a clean, 28-byte object that the game can safely interact with.
+// All complex C++/Lua data has been moved to the LuaManager.
 class LuaEntityHost {
 public:
-    // [FIX] The class layout now matches the game's 28-byte CEntityScriptBase structure.
-    // This is the object the game engine will interact with directly.
-    // --- Game's Expected Layout (First 28 bytes) ---
-    void** pVTable;
-    CGameScriptInterfaceBase* pInterface;
-    CScriptThing m_Me;
-    LuaQuestHost* m_pParentHost; // This is the pParentScript
-    CScriptDataBase* pData;
+    // --- Members that match the game's structure (Total size: 0x1C / 28 bytes) ---
+    void** pVTable;        // 0x00
+    CGameScriptInterfaceBase* pInterface;     // 0x04
+    CScriptThing            m_Me;           // 0x08
+    LuaQuestHost* m_pParentHost;  // 0x14
+    CScriptDataBase* pData;          // 0x18
 
-    // --- Custom Data (Immediately follows the game's struct) ---
-    std::string m_scriptName;
-    sol::environment m_env;
-    LuaQuestState* m_pQuestState; // A borrowed pointer
-
-    // --- Game's Virtual Interface ---
+    // --- Game's Virtual Interface (as non-static member functions) ---
+    // The calling convention now matches the game's __thiscall perfectly.
     void Destructor(bool bDelete);
     void Main();
     void Init();
+    CScriptBase_Retail* GetParentScript_Stub();
     void OnPersist_Stub(void* pCtx);
-    CScriptBase_Retail* GetParentScript_Stub(); // [FIX] Added for VTable compatibility.
+    void OnPredicateFail_Stub();
+    void OnInterrupted_Stub();
 
     // --- Constructor & Destructor ---
     LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const CScriptThing* thing, const std::string& scriptName);
     ~LuaEntityHost();
-
-    // --- Public Accessors ---
-    const std::string& GetScriptName() const;
 };
