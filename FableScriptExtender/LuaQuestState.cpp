@@ -55,6 +55,14 @@ void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     }
 }
 
+// ** THE FIX **
+// Implemented the wrapper for the quest completion function.
+void LuaQuestState::CompleteQuest(bool bSuccess) {
+    if (m_pGameInterface && CompleteQuest_API) {
+        CompleteQuest_API(m_pGameInterface, bSuccess);
+    }
+}
+
 // --- QUEST API WRAPPERS ---
 void LuaQuestState::AddQuestRegion(const std::string& questName, const std::string& regionName) { if (m_pGameInterface && AddQuestRegion_API) { FableString fq(questName.c_str()), fr(regionName.c_str()); AddQuestRegion_API(m_pGameInterface, fq, fr); } }
 bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameInterface && IsRegionLoaded_API) { FableString fr(regionName.c_str()); return IsRegionLoaded_API(m_pGameInterface, fr); } return false; }
@@ -200,6 +208,25 @@ void LuaQuestState::FinalizeEntityBindings()
     Log("    Finalization complete.");
 
     m_pendingBindings.clear();
+}
+
+void LuaQuestState::EntityAttachToActiveQuest(void* pThing) {
+    if (!m_pGameInterface || !EntityAttachToScript_API || !GetActiveQuestName_API) {
+        Log("!!! ERROR: EntityAttachToActiveQuest - required API functions not initialized!");
+        return;
+    }
+
+    CScriptThing* pRealThing = static_cast<CScriptThing*>(pThing);
+    CCharString questName = { 0 };
+    GetActiveQuestName_API(m_pGameInterface, &questName);
+
+    EntityAttachToScript_API(m_pGameInterface, pRealThing, &questName);
+
+    if (questName.pStringData) {
+        CCharString_Destroy(&questName);
+    }
+
+    Log("Entity attached to active quest");
 }
 
 

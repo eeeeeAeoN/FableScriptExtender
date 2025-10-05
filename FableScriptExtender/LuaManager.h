@@ -2,6 +2,7 @@
 #include <sol/sol.hpp> 
 #include <string>
 #include <map>
+#include "LuaEntityAPI.h" 
 
 // Forward declarations to avoid circular includes.
 class LuaQuestState;
@@ -37,6 +38,7 @@ private:
     LuaManager& operator=(const LuaManager&) = delete;
 
     sol::state m_lua;
+    LuaEntityAPI m_entityAPI;
 
     // This map is the core of the new system, associating a lightweight C++ host
     // with its complex Lua data.

@@ -36,6 +36,10 @@ public:
     void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     std::string GetActiveQuestName();
 
+    // ** THE FIX **
+    // Add the new function to complete a quest and show the UI.
+    void CompleteQuest(bool bSuccess);
+
     // --- CUTSCENE WRAPPERS ---
     void Pause(float duration);
     void PlayCutscene(const std::string& cutsceneName, sol::table actors);
@@ -45,7 +49,7 @@ public:
     // [BINDING] New functions for entity script management
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
     void FinalizeEntityBindings();
-
+    void EntityAttachToActiveQuest(void* pThing);
 
     // --- State Management ---
     sol::object GetStateValue(const std::string& key, sol::this_state s);
@@ -56,7 +60,6 @@ private:
     CGameScriptInterfaceBase* m_pGameInterface;
     std::map<std::string, sol::object> m_state;
 
-    // [COMPILER_FIX] Added the missing member variable declaration for pending bindings.
     struct BindingInfo {
         std::string entityName;
         std::string scriptFile;

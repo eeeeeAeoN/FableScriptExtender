@@ -126,6 +126,12 @@
     <ClInclude Include="LuaEntityHost.h">
       <Filter>Source Files</Filter>
     </ClInclude>
+    <ClInclude Include="CScriptThingVTable.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LuaEntityAPI.h">
+      <Filter>Source Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -243,6 +249,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="LuaEntityHost.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LuaEntityAPI.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

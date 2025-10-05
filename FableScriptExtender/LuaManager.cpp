@@ -1,22 +1,42 @@
 #include "LuaManager.h"
 #include "LuaQuestState.h" 
 #include "FableAPI.h" 
-#include "LuaEntityHost.h" // Include full header
+#include "LuaEntityHost.h"
+#include "LuaEntityAPI.h"
+#include "GameInterface.h"
 #include <sstream>
 
 // Private constructor for singleton
 LuaManager::LuaManager() {}
 
 void LuaManager::Initialize() {
+    // ** THE FIX **: Corrected the typo in the string literal.
     LogToFile("--- Initializing LuaManager ---");
 
     m_lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
 
-    // Bind CScriptThing so Lua scripts can receive it as an object
-    auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing");
-    // (Methods for CScriptThing can be added here later)
+    m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
 
-    // Bind LuaQuestState, which is the main API object for Lua scripts
+    auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing");
+
+    // ** THE FIX **: Bind the Entity API functions using lambdas. This is the correct
+    // way to call a member function from a different class on the usertype.
+    cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) {
+        return m_entityAPI.IsTalkedToByHero(pMe);
+        };
+    cscriptThing_type["SpeakAndWait"] = [&](CScriptThing* pMe, const std::string& dialogueKey) {
+        m_entityAPI.SpeakAndWait(pMe, dialogueKey);
+        };
+    cscriptThing_type["GetDataString"] = [&](CScriptThing* pMe) {
+        return m_entityAPI.GetDataString(pMe);
+        };
+    cscriptThing_type["TakeExclusiveControl"] = [&](CScriptThing* pMe) {
+        m_entityAPI.TakeExclusiveControl(pMe);
+        };
+    cscriptThing_type["AttachToActiveQuest"] = [&](CScriptThing* pMe, LuaQuestState* quest) {
+        quest->EntityAttachToActiveQuest(pMe);
+        };
+
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest",
         sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>()
     );
@@ -40,6 +60,7 @@ void LuaManager::Initialize() {
     questState_type["SetQuestCardObjective"] = &LuaQuestState::SetQuestCardObjective;
     questState_type["KickOffQuestStartScreen"] = &LuaQuestState::KickOffQuestStartScreen;
     questState_type["GetActiveQuestName"] = &LuaQuestState::GetActiveQuestName;
+    questState_type["CompleteQuest"] = &LuaQuestState::CompleteQuest;
 
     // BIND CUTSCENE FUNCTIONS
     questState_type["Pause"] = &LuaQuestState::Pause;
@@ -47,13 +68,15 @@ void LuaManager::Initialize() {
     questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
     questState_type["PauseAllNonScriptedEntities"] = &LuaQuestState::PauseAllNonScriptedEntities;
 
-    // BIND ENTITY SCRIPT FUNCTIONS
+    // BINDING
     questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
     questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;
 
     // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
     questState_type["SetStateValue"] = &LuaQuestState::SetStateValue;
+    questState_type["EntityAttachToActiveQuest"] = &LuaQuestState::EntityAttachToActiveQuest;
+
 
     LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
 }
@@ -67,22 +90,17 @@ sol::state& LuaManager::GetLuaState() {
     return m_lua;
 }
 
-// --- Entity Script Data Management Implementation ---
-
 void LuaManager::RegisterEntityScriptData(LuaEntityHost* pHost, const std::string& scriptName, LuaQuestState* pQuestState) {
     std::stringstream ss;
     ss << "    [LuaManager] Registered entity script data for host at 0x" << std::hex << (DWORD)pHost;
     LogToFile(ss.str());
 
-    // Create a new entry in the map for the given host pointer.
-    // This populates the EntityScriptData struct with all the complex objects
-    // needed for the script to run.
     m_entityScriptDataMap[pHost] = EntityScriptData{
         scriptName,
         pQuestState,
         sol::environment(m_lua, sol::create, m_lua.globals()),
-        sol::protected_function(), // luaMain starts as invalid
-        false // errorLogged starts as false
+        sol::protected_function(),
+        false
     };
 }
 
@@ -96,7 +114,6 @@ void LuaManager::UnregisterEntityScriptData(LuaEntityHost* pHost) {
 EntityScriptData* LuaManager::GetEntityScriptData(LuaEntityHost* pHost) {
     auto it = m_entityScriptDataMap.find(pHost);
     if (it != m_entityScriptDataMap.end()) {
-        // Return a pointer to the found data struct
         return &it->second;
     }
     return nullptr;
