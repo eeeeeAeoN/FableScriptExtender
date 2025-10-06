@@ -15,7 +15,7 @@ public:
     // --- Core Methods for Lua ---
     void Log(const std::string& message);
     void CreateThread(const std::string& luaFunctionName);
-    void Wait(float seconds);
+    bool Wait(float seconds);
 
     // --- Game API Wrappers ---
     void* GetHero();
@@ -50,6 +50,7 @@ public:
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
     void FinalizeEntityBindings();
     void EntityAttachToActiveQuest(void* pThing);
+
 
     // --- State Management ---
     sol::object GetStateValue(const std::string& key, sol::this_state s);

@@ -36,109 +36,84 @@ bool LuaEntityAPI::IsTalkedToByHero(CScriptThing* pMe) {
     return pVTable->MsgIsTalkedToBy(pMe, heroName);
 }
 
+// The complete, corrected function
 void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey) {
-    LogToFile("[SpeakAndWait] === ENTRY ===");
-    LogToFile("[SpeakAndWait] Dialogue key: " + dialogueKey);
-
-    if (!m_pGameInterface) {
-        LogToFile("[SpeakAndWait] ERROR: m_pGameInterface is NULL");
+    if (!m_pGameInterface || !pMe || !pMe->pVTable || !CBaseObject_Construct_API || !GetHero_API || !NewScriptFrame_API) {
+        LogToFile("[SpeakAndWait] ERROR: Required API not initialized");
         return;
     }
-    LogToFile("[SpeakAndWait] m_pGameInterface OK");
 
-    if (!pMe) {
-        LogToFile("[SpeakAndWait] ERROR: pMe is NULL");
-        return;
-    }
-    LogToFile("[SpeakAndWait] pMe OK");
+    LogToFile("[SpeakAndWait] Starting for key: " + dialogueKey);
 
-    if (!StartScriptingEntity_API) {
-        LogToFile("[SpeakAndWait] ERROR: StartScriptingEntity_API is NULL");
-        return;
-    }
-    LogToFile("[SpeakAndWait] StartScriptingEntity_API OK");
-
-    if (!GetHero_API) {
-        LogToFile("[SpeakAndWait] ERROR: GetHero_API is NULL");
-        return;
-    }
-    LogToFile("[SpeakAndWait] GetHero_API OK");
-
-    if (!NewScriptFrame_API) {
-        LogToFile("[SpeakAndWait] ERROR: NewScriptFrame_API is NULL");
-        return;
-    }
-    LogToFile("[SpeakAndWait] NewScriptFrame_API OK");
-
-    LogToFile("[SpeakAndWait] Creating script object...");
+    // 1. Create the temporary wrapper object on the stack
     CScriptGameResourceObjectScriptedThingBase scriptObject;
+    memset(&scriptObject, 0, sizeof(scriptObject));
     CBaseObject_Construct_API(&scriptObject);
-    LogToFile("[SpeakAndWait] Script object created");
 
-    LogToFile("[SpeakAndWait] Attempting to start scripting entity...");
-    while (!StartScriptingEntity_API(m_pGameInterface, pMe, &scriptObject, SCRIPT_AI_PRIORITY_HIGHEST)) {
-        if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe)) {
-            LogToFile("[SpeakAndWait] Thread terminating during wait for entity control");
-            CBaseObject_Destroy_API(&scriptObject);
-            return;
-        }
-        NewScriptFrame_API(m_pGameInterface);
-    }
-    LogToFile("[SpeakAndWait] Successfully acquired entity control");
+    // 2. Get the actual CThing* from the CScriptThing handle
+    LogToFile("[SpeakAndWait] Getting underlying CThing pointer from CScriptThing handle...");
+    void* pGameObject = ((CScriptThingVTable*)pMe->pVTable)->GetPThing(pMe);
 
-    LogToFile("[SpeakAndWait] Accessing PImp...");
-    CScriptGameResourceObjectScriptedThingImp* pImp = (CScriptGameResourceObjectScriptedThingImp*)scriptObject.PImp_Data;
-
-    if (!pImp) {
-        LogToFile("[SpeakAndWait] ERROR: pImp is NULL");
+    if (!pGameObject) {
+        LogToFile("[SpeakAndWait] CRITICAL: GetPThing() returned null!");
         CBaseObject_Destroy_API(&scriptObject);
         return;
     }
-    LogToFile("[SpeakAndWait] pImp OK");
 
-    if (!pImp->pVTable) {
-        LogToFile("[SpeakAndWait] ERROR: pImp->pVTable is NULL");
-        CBaseObject_Destroy_API(&scriptObject);
-        return;
-    }
-    LogToFile("[SpeakAndWait] pImp->pVTable OK");
+    // 3. Call the correct initializer function from the game object's vtable (offset 0x20)
+    LogToFile("[SpeakAndWait] Initializing scriptObject via pGameObject vtable call...");
+    void** pGameObjectVTable = *(void***)pGameObject;
+    typedef bool(__thiscall* tInitActionObject)(void* This, void* pScriptParams, CScriptGameResourceObjectScriptedThingBase* pObjectToInit, int unknown_flag);
+    tInitActionObject pfnInitActionObject = (tInitActionObject)pGameObjectVTable[8];
 
-    LogToFile("[SpeakAndWait] Getting hero...");
-    CScriptThing* pHero = GetHero_API(m_pGameInterface);
-
-    if (!pHero) {
-        LogToFile("[SpeakAndWait] ERROR: GetHero returned NULL");
-        CBaseObject_Destroy_API(&scriptObject);
-        return;
-    }
-    LogToFile("[SpeakAndWait] Hero OK");
-
+    // --- NEW LOGGING BLOCK ---
     std::stringstream ss;
-    ss << "[SpeakAndWait] About to call Speak():" << std::endl;
-    ss << "    pImp = 0x" << std::hex << (DWORD)pImp << std::endl;
-    ss << "    pImp->pVTable = 0x" << std::hex << (DWORD)pImp->pVTable << std::endl;
-    ss << "    Speak function = 0x" << std::hex << (DWORD)pImp->pVTable->Speak << std::endl;
-    ss << "    pHero = 0x" << std::hex << (DWORD)pHero << std::endl;
-    ss << "    dialogueKey = " << dialogueKey;
+    ss << "[SpeakAndWait] PRE-CALL CHECK:" << std::endl;
+    ss << "    pGameObject address = 0x" << std::hex << (DWORD)pGameObject << std::endl;
+    ss << "    &scriptObject address = 0x" << std::hex << (DWORD)&scriptObject << std::endl;
+    ss << "    pfnInitActionObject address = 0x" << std::hex << (DWORD)pfnInitActionObject << std::endl;
     LogToFile(ss.str());
+    // --- END OF LOGGING BLOCK ---
 
-    LogToFile("[SpeakAndWait] Calling Speak()...");
-    pImp->pVTable->Speak(pImp, pHero, dialogueKey.c_str(), 4, 0, 1, 0);
-    LogToFile("[SpeakAndWait] Speak() returned successfully");
+    pfnInitActionObject(pGameObject, nullptr, &scriptObject, 4);
 
-    LogToFile("[SpeakAndWait] Waiting for speech to complete...");
-    while (pImp->pVTable->IsPerformingScriptTask(pImp)) {
-        if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe)) {
-            LogToFile("[SpeakAndWait] Thread terminating during speech");
-            break;
+    LogToFile("[SpeakAndWait] Calling Speak on scriptObject");
+
+    // Create and start movie sequence (this is your existing logic)
+    char movieBuffer[16];
+    memset(movieBuffer, 0, 16);
+    CBaseObject_Construct_API((void*)movieBuffer);
+    void** ppVTable = (void**)movieBuffer;
+    *ppVTable = g_pMovieObjectVTable;
+
+    FableString classStr("Class");
+    StartMovieSequence_API(m_pGameInterface, classStr, (CScriptGameResourceObjectMovieBase*)movieBuffer);
+    PauseAllNonScriptedEntities_API(m_pGameInterface, true);
+
+    CScriptThing* pHero = GetHero_API(m_pGameInterface);
+    if (pHero) {
+        LogToFile("[SpeakAndWait] Calling Speak on scriptObject");
+
+        typedef void(__thiscall* tSpeak)(void*, const CScriptThing*, const char*, int, bool, bool, bool);
+        tSpeak pSpeakFunc = (tSpeak)(scriptObject.pVTable[13]); // Using corrected index 13
+        pSpeakFunc(&scriptObject, pMe, dialogueKey.c_str(), 2, 0, 1, 0); // Changed target to pMe to match assembly
+
+        typedef bool(__thiscall* tIsPerforming)(void*);
+        tIsPerforming pIsPerforming = (tIsPerforming)(scriptObject.pVTable[26]);
+
+        while (pIsPerforming(&scriptObject)) {
+            if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe)) break;
+            NewScriptFrame_API(m_pGameInterface);
         }
-        NewScriptFrame_API(m_pGameInterface);
-    }
-    LogToFile("[SpeakAndWait] Speech completed");
 
-    LogToFile("[SpeakAndWait] Destroying script object...");
-    CBaseObject_Destroy_API(&scriptObject);
-    LogToFile("[SpeakAndWait] === EXIT ===");
+        LogToFile("[SpeakAndWait] Speech completed");
+    }
+
+    // Cleanup
+    PauseAllNonScriptedEntities_API(m_pGameInterface, false);
+    CBaseObject_Destroy_API((void*)movieBuffer);
+    CBaseObject_Destroy_API(&scriptObject); // Destroy the main scriptObject
+    LogToFile("[SpeakAndWait] Complete");
 }
 
 

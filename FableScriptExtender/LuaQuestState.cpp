@@ -22,10 +22,17 @@ void LuaQuestState::CreateThread(const std::string& luaFunctionName) {
     }
 }
 
-void LuaQuestState::Wait(float seconds) {
+bool LuaQuestState::Wait(float seconds) {
     if (m_pGameInterface && NewScriptFrame_API) {
         NewScriptFrame_API(m_pGameInterface);
     }
+
+    // Return false if game is terminating, true otherwise
+    if (IsActiveThreadTerminating_Quest_API) {
+        return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
+    }
+
+    return true;
 }
 
 void* LuaQuestState::GetHero() {
