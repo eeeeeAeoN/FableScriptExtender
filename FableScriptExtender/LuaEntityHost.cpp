@@ -1,14 +1,14 @@
 #include "LuaEntityHost.h"
 #include "LuaQuestHost.h"
 #include "LuaQuestState.h"
-#include "LuaManager.h"
+// ** THE FIX **: Ensure we include the header, NOT the .cpp file.
+#include "LuaManager.h" 
 #include "GameInterface.h"
 #include <sstream> // Required for hex logging
 
 // --- Game's Virtual Destructor (VTable[0]) ---
 void LuaEntityHost::Destructor(bool bDelete) {
     if (bDelete) {
-        // Before deleting this object, we must unregister its data from the LuaManager.
         LuaManager::GetInstance().UnregisterEntityScriptData(this);
         delete this;
     }
@@ -16,10 +16,6 @@ void LuaEntityHost::Destructor(bool bDelete) {
 
 // --- Game's Main Loop (VTable[1]) ---
 void LuaEntityHost::Main() {
-    // ** THE FIX **
-    // The very first thing we do is check if the game engine has signaled
-    // this script to shut down. If it has, we do nothing and return immediately.
-    // This allows the game to exit gracefully and prevents the freeze.
     if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(this)) {
         return;
     }
@@ -38,7 +34,8 @@ void LuaEntityHost::Main() {
             return;
         }
 
-        sol::protected_function_result result = pData->luaMain(pData->pQuestState);
+        // Pass the QuestState and this entity's CScriptThing object to Lua
+        sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
         if (!result.valid()) {
             if (!pData->errorLogged) {
                 sol::error err = result;
@@ -48,7 +45,6 @@ void LuaEntityHost::Main() {
         }
     }
     catch (const std::exception& e) {
-        // To prevent log spam, we could add similar error-once logic here if needed.
         LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Main: " + std::string(e.what()));
     }
 }
@@ -73,7 +69,8 @@ void LuaEntityHost::Init() {
         pData->luaMain = pData->env["Main"]; // Cache the Main function
 
         if (luaInit.valid()) {
-            sol::protected_function_result result = luaInit(pData->pQuestState);
+            // Pass the QuestState and this entity's CScriptThing object to Lua
+            sol::protected_function_result result = luaInit(pData->pQuestState, &this->m_Me);
             if (!result.valid()) {
                 sol::error err = result;
                 LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + pData->scriptName + "': " + std::string(err.what()));
@@ -94,14 +91,12 @@ void LuaEntityHost::OnPersist_Stub(void* pCtx) {}
 LuaEntityHost::LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const CScriptThing* thing, const std::string& scriptName)
     : pInterface(parent->pInterface), m_pParentHost(parent), pData(data)
 {
-    // The constructor remains simple, only setting up the binary-correct members.
     this->pVTable = g_LuaEntityHostVTable;
     memcpy(&this->m_Me, thing, sizeof(CScriptThing));
     if (this->m_Me.pImp.Info) {
         this->m_Me.pImp.Info->RefCount++;
     }
 
-    // Now, we tell the LuaManager to create and store the complex data for us.
     LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, parent->GetQuestState());
 
     std::stringstream ss;

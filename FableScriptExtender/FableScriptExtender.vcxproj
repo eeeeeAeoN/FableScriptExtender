@@ -80,9 +80,11 @@
     <ClInclude Include="..\Vendor\lua\lundump.h" />
     <ClInclude Include="..\Vendor\lua\lvm.h" />
     <ClInclude Include="..\Vendor\lua\lzio.h" />
+    <ClInclude Include="CScriptThingVTable.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="FableAPI.h" />
     <ClInclude Include="GameInterface.h" />
+    <ClInclude Include="LuaEntityAPI.h" />
     <ClInclude Include="LuaEntityHost.h" />
     <ClInclude Include="LuaManager.h" />
     <ClInclude Include="LuaQuestHost.h" />
@@ -128,6 +130,7 @@
     </ClCompile>
     <ClCompile Include="FableAPI.cpp" />
     <ClCompile Include="GameInterface.cpp" />
+    <ClCompile Include="LuaEntityAPI.cpp" />
     <ClCompile Include="LuaEntityHost.cpp" />
     <ClCompile Include="LuaManager.cpp">
       <CompileAs Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Default</CompileAs>

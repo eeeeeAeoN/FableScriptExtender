@@ -22,10 +22,17 @@ void LuaQuestState::CreateThread(const std::string& luaFunctionName) {
     }
 }
 
-void LuaQuestState::Wait(float seconds) {
+bool LuaQuestState::Wait(float seconds) {
     if (m_pGameInterface && NewScriptFrame_API) {
         NewScriptFrame_API(m_pGameInterface);
     }
+
+    // Return false if game is terminating, true otherwise
+    if (IsActiveThreadTerminating_Quest_API) {
+        return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
+    }
+
+    return true;
 }
 
 void* LuaQuestState::GetHero() {
@@ -52,6 +59,14 @@ void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     if (m_pGameInterface && ShowMessageAndSuspend_API) {
         FableString fsMessage(message.c_str());
         ShowMessageAndSuspend_API(m_pGameInterface, fsMessage, duration);
+    }
+}
+
+// ** THE FIX **
+// Implemented the wrapper for the quest completion function.
+void LuaQuestState::CompleteQuest(bool bSuccess) {
+    if (m_pGameInterface && CompleteQuest_API) {
+        CompleteQuest_API(m_pGameInterface, bSuccess);
     }
 }
 
@@ -200,6 +215,25 @@ void LuaQuestState::FinalizeEntityBindings()
     Log("    Finalization complete.");
 
     m_pendingBindings.clear();
+}
+
+void LuaQuestState::EntityAttachToActiveQuest(void* pThing) {
+    if (!m_pGameInterface || !EntityAttachToScript_API || !GetActiveQuestName_API) {
+        Log("!!! ERROR: EntityAttachToActiveQuest - required API functions not initialized!");
+        return;
+    }
+
+    CScriptThing* pRealThing = static_cast<CScriptThing*>(pThing);
+    CCharString questName = { 0 };
+    GetActiveQuestName_API(m_pGameInterface, &questName);
+
+    EntityAttachToScript_API(m_pGameInterface, pRealThing, &questName);
+
+    if (questName.pStringData) {
+        CCharString_Destroy(&questName);
+    }
+
+    Log("Entity attached to active quest");
 }
 
 

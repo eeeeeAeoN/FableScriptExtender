@@ -68,10 +68,15 @@ struct CScriptThing {
 
 
 struct CScriptGameResourceObjectMovieBase {};
-struct CScriptGameResourceObjectScriptedThingBase {
-    void** pVTable;
-    void* PImp_Data;
-    void* PImp_Info;
+
+// ** THE FIX **: Changed from 'struct' to 'class' to match other declarations
+// and resolve compiler warnings.
+class CScriptGameResourceObjectScriptedThingBase {
+public:
+    void** pVTable;     // 0x00
+    void* BaseUnknown;  // 0x04 - padding/unknown base class member
+    void* PImp_Data;    // 0x08
+    void* PImp_Info;    // 0x0C
 };
 
 extern void** g_pCScriptThingVTable;
@@ -111,6 +116,16 @@ struct CScriptInfo {
     int ID;
     bool MasterScript;
     char padding[3];
+};
+
+enum EScriptAIPriority
+{
+    SCRIPT_AI_PRIORITY_VERY_LOW = 0x0,
+    SCRIPT_AI_PRIORITY_LOW = 0x1,
+    SCRIPT_AI_PRIORITY_NORMAL = 0x2,
+    SCRIPT_AI_PRIORITY_HIGH = 0x3,
+    SCRIPT_AI_PRIORITY_VERY_HIGH = 0x4,
+    SCRIPT_AI_PRIORITY_HIGHEST = 0x5,
 };
 
 enum EScriptActiveStatus {
@@ -158,7 +173,7 @@ typedef CScriptGameResourceObjectScriptedThingBase* (__thiscall* tStdMap_Operato
 typedef void(__thiscall* tStdMap_Destructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_Constructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_AssignmentOperator)(void* This, const void* pOther);
-typedef void(__thiscall* tCBaseObject_Destructor)(void* This);
+typedef void* (__thiscall* tCBaseObject_Destructor)(void* This);
 typedef CScriptThing* (__thiscall* tGetThingAsScriptObject)(CGameScriptInterfaceBase* This, CScriptGameResourceObjectScriptedThingBase* pResult, CScriptThing* pThingToGet, int unknown);
 typedef void(__thiscall* tCleanupPImp)(void* This);
 
@@ -166,9 +181,16 @@ typedef void(__thiscall* tAddEntityScriptBinding)(CScriptBase_Retail* This, CEnt
 typedef void(__thiscall* tPostAddScriptedEntities_CScriptBase)(CScriptBase_Retail* This);
 
 typedef bool(__thiscall* tIsActiveThreadTerminating_Entity)(void* This);
-// ** THE FIX **
-// Added a typedef for the quest script's termination function.
 typedef bool(__thiscall* tIsActiveThreadTerminating_Quest)(void* This);
+
+typedef void(__thiscall* tCompleteQuest)(CGameScriptInterfaceBase* This, bool bSuccess);
+
+typedef CCharString* (__thiscall* tCCharString_AssignmentOperator)(CCharString* This, const CCharString* pOther);
+typedef const char* (__thiscall* tCCharString_ToConstChar)(const CCharString* This);
+typedef CCharString* (__fastcall* tCCharString_OperatorPlus)(CCharString* pResult, const char* pLeft, const CCharString* pRight);
+typedef int(__thiscall* tGFCharStringToInt)(const CCharString* This);
+typedef CCharString* (__fastcall* tGFIntToCharString)(CCharString* pResult, int value);
+
 
 
 // --- 3. Global Function Pointer Declarations (Extern) ---
@@ -205,9 +227,16 @@ extern tCleanupPImp CleanupMoviePImp_API;
 extern tCleanupPImp CleanupScriptObjectMap_API;
 
 extern tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API;
-// ** THE FIX **
-// Added an extern declaration for the new function pointer.
 extern tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API;
+
+extern tCompleteQuest CompleteQuest_API;
+
+extern tCCharString_AssignmentOperator CCharString_Assign_API;
+extern tCCharString_ToConstChar        CCharString_ToConstChar_API;
+extern tCCharString_OperatorPlus       CCharString_OperatorPlus_API;
+extern tGFCharStringToInt              GFCharStringToInt_API;
+extern tGFIntToCharString              GFIntToCharString_API;
+
 
 // --- FableString RAII Wrapper ---
 class FableString {

@@ -28,9 +28,9 @@ void** g_pEntityScriptBindingVTable = nullptr;
 void** g_pCScriptThingVTable = nullptr;
 
 tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API = nullptr;
-// ** THE FIX **
-// Defined the new function pointer.
 tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API = nullptr;
+
+tCompleteQuest                   CompleteQuest_API = nullptr;
 
 
 // --- Pointers for Actor Map and Object Manipulation ---
@@ -44,6 +44,16 @@ tGetThingAsScriptObject GetThingAsScriptObject_API = nullptr;
 void** g_pMovieObjectVTable = nullptr; // VTable for the movie object
 tCleanupPImp CleanupMoviePImp_API = nullptr;
 tCleanupPImp CleanupScriptObjectMap_API = nullptr;
+
+// ** THE FIX **
+// Define the global pointers for the new dialogue-related functions.
+// This is where the linker was failing.
+tCCharString_AssignmentOperator CCharString_Assign_API = nullptr;
+tCCharString_ToConstChar        CCharString_ToConstChar_API = nullptr;
+tCCharString_OperatorPlus       CCharString_OperatorPlus_API = nullptr;
+tGFCharStringToInt              GFCharStringToInt_API = nullptr;
+tGFIntToCharString              GFIntToCharString_API = nullptr;
+
 
 // --- 3. API Initialization Function ---
 void InitializeFableAPI() {
@@ -80,8 +90,6 @@ void InitializeFableAPI() {
     g_pEntityScriptBindingVTable = ASLR<void**>(0x12EA57C);
 
     IsActiveThreadTerminating_Entity_API = ASLR<tIsActiveThreadTerminating_Entity>(0xF35B30);
-    // ** THE FIX **
-    // Initialize the new function pointer with the address you found for the CScriptBase version.
     IsActiveThreadTerminating_Quest_API = ASLR<tIsActiveThreadTerminating_Quest>(0xCB7940);
 
 
@@ -101,6 +109,15 @@ void InitializeFableAPI() {
     CleanupScriptObjectMap_API = ASLR<tCleanupPImp>(0xCD2770);
 
     g_pCScriptThingVTable = ASLR<void**>(0x1238C8C); // Address of CScriptThing::`vftable'
+
+    // ** THE FIX **
+    // Initialize the new function pointers with their addresses.
+    CCharString_Assign_API = ASLR<tCCharString_AssignmentOperator>(0x99EFB0);
+    CCharString_ToConstChar_API = ASLR<tCCharString_ToConstChar>(0x99E4C0);
+    GFCharStringToInt_API = ASLR<tGFCharStringToInt>(0x99E7F0);
+    GFIntToCharString_API = ASLR<tGFIntToCharString>(0x99F830);
+    CCharString_OperatorPlus_API = ASLR<tCCharString_OperatorPlus>(0x99F690);
+
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

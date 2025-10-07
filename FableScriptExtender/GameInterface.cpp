@@ -119,6 +119,12 @@ tStartMovieSequence StartMovieSequence_API = nullptr;
 tFixMovieSequenceCamera FixMovieSequenceCamera_API = nullptr;
 tPauseAllNonScriptedEntities PauseAllNonScriptedEntities_API = nullptr;
 
+// --- NEW AI CONTROL API DEFINITIONS ---
+tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API = nullptr;
+tEntitySetAllStategroupsEnabled    EntitySetAllStategroupsEnabled_API = nullptr;
+tEntitySetOpinionReactionsEnabled  EntitySetOpinionReactionsEnabled_API = nullptr;
+tEntitySetDeedReactionsEnabled     EntitySetDeedReactionsEnabled_API = nullptr;
+
 // --- API Initialization Function Definition ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     LogToFile("--- Initializing Game Interface API from VTable ---");
@@ -241,10 +247,22 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     SetQuestCardRenownReward_API = (tSetQuestCardRenownReward)pVTable[298]; // 0x4A8
     KickOffQuestStartScreen_API = (tKickOffQuestStartScreen)pVTable[309]; // 0x4D4
 
+    // ** THE FIX **
+    // The function at vtable index 321 (offset 0x504) is the one we need.
+    // Based on the assembly, its name is likely 'CompleteQuest' or similar. We've
+    // named it 'CompleteQuest_API' for clarity.
+    CompleteQuest_API = (tCompleteQuest)pVTable[321]; // 0x504
+
     StartMovieSequence_API = (tStartMovieSequence)pVTable[370];         // 0x5C8
     FixMovieSequenceCamera_API = (tFixMovieSequenceCamera)pVTable[371]; // 0x5CC
     Pause_API = (tPause)pVTable[376];                                   // 0x5E0
     PauseAllNonScriptedEntities_API = (tPauseAllNonScriptedEntities)pVTable[379]; // 0x5EC
+
+    // Offsets are calculated from the start of the VTable (Address / 4)
+    EntitySetStategroupEnabled_API = (tEntitySetStategroupEnabled)pVTable[590];          // Offset 0x938
+    EntitySetAllStategroupsEnabled_API = (tEntitySetAllStategroupsEnabled)pVTable[591];    // Offset 0x93C
+    EntitySetOpinionReactionsEnabled_API = (tEntitySetOpinionReactionsEnabled)pVTable[594];// Offset 0x948
+    EntitySetDeedReactionsEnabled_API = (tEntitySetDeedReactionsEnabled)pVTable[595];      // Offset 0x94C
 
     GetActiveQuestName_API = (tGetActiveQuestName)pVTable[655];   // 0xA3C
 
