@@ -126,16 +126,14 @@
     <ClInclude Include="LuaEntityHost.h">
       <Filter>Source Files</Filter>
     </ClInclude>
-<<<<<<< HEAD
     <ClInclude Include="resource.h">
       <Filter>Header Files</Filter>
-=======
+    </ClInclude>
     <ClInclude Include="CScriptThingVTable.h">
       <Filter>Source Files</Filter>
     </ClInclude>
     <ClInclude Include="LuaEntityAPI.h">
       <Filter>Source Files</Filter>
->>>>>>> master
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
