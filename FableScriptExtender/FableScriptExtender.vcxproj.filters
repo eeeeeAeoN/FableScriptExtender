@@ -126,6 +126,9 @@
     <ClInclude Include="LuaEntityHost.h">
       <Filter>Source Files</Filter>
     </ClInclude>
+    <ClInclude Include="resource.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="CScriptThingVTable.h">
       <Filter>Source Files</Filter>
     </ClInclude>
@@ -254,5 +257,10 @@
     <ClCompile Include="LuaEntityAPI.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="FableScriptExtender.rc">
+      <Filter>Resource Files</Filter>
+    </ResourceCompile>
   </ItemGroup>
 </Project>
