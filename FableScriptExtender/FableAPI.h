@@ -69,8 +69,6 @@ struct CScriptThing {
 
 struct CScriptGameResourceObjectMovieBase {};
 
-// ** THE FIX **: Changed from 'struct' to 'class' to match other declarations
-// and resolve compiler warnings.
 class CScriptGameResourceObjectScriptedThingBase {
 public:
     void** pVTable;     // 0x00
@@ -177,6 +175,10 @@ typedef void* (__thiscall* tCBaseObject_Destructor)(void* This);
 typedef CScriptThing* (__thiscall* tGetThingAsScriptObject)(CGameScriptInterfaceBase* This, CScriptGameResourceObjectScriptedThingBase* pResult, CScriptThing* pThingToGet, int unknown);
 typedef void(__thiscall* tCleanupPImp)(void* This);
 
+// THE FIX: Renamed and added the two helper functions
+typedef bool(__thiscall* tInitScriptObjectHelper1)(CScriptGameResourceObjectScriptedThingBase* This);
+typedef void(__thiscall* tInitScriptObjectHelper2)(CScriptGameResourceObjectScriptedThingBase* This);
+
 typedef void(__thiscall* tAddEntityScriptBinding)(CScriptBase_Retail* This, CEntityScriptBindingBase* pBinding);
 typedef void(__thiscall* tPostAddScriptedEntities_CScriptBase)(CScriptBase_Retail* This);
 
@@ -224,7 +226,11 @@ extern tCBaseObject_Destructor CBaseObject_Destroy_API;
 extern tGetThingAsScriptObject GetThingAsScriptObject_API;
 extern void** g_pMovieObjectVTable; // VTable for the movie object
 extern tCleanupPImp CleanupMoviePImp_API;
-extern tCleanupPImp CleanupScriptObjectMap_API;
+
+// THE FIX: Renamed and added the two helper functions
+extern tInitScriptObjectHelper1 InitScriptObjectHelper1_API;
+extern tInitScriptObjectHelper2 InitScriptObjectHelper2_API;
+
 
 extern tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API;
 extern tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API;

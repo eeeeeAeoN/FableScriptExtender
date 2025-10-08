@@ -43,11 +43,12 @@ tCBaseObject_Destructor CBaseObject_Destroy_API = nullptr;
 tGetThingAsScriptObject GetThingAsScriptObject_API = nullptr;
 void** g_pMovieObjectVTable = nullptr; // VTable for the movie object
 tCleanupPImp CleanupMoviePImp_API = nullptr;
-tCleanupPImp CleanupScriptObjectMap_API = nullptr;
 
-// ** THE FIX **
-// Define the global pointers for the new dialogue-related functions.
-// This is where the linker was failing.
+// THE FIX: Renamed and added the two helper functions
+tInitScriptObjectHelper1 InitScriptObjectHelper1_API = nullptr;
+tInitScriptObjectHelper2 InitScriptObjectHelper2_API = nullptr;
+
+
 tCCharString_AssignmentOperator CCharString_Assign_API = nullptr;
 tCCharString_ToConstChar        CCharString_ToConstChar_API = nullptr;
 tCCharString_OperatorPlus       CCharString_OperatorPlus_API = nullptr;
@@ -106,12 +107,13 @@ void InitializeFableAPI() {
 
     g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
     CleanupMoviePImp_API = ASLR<tCleanupPImp>(0x6E7AB0);
-    CleanupScriptObjectMap_API = ASLR<tCleanupPImp>(0xCD2770);
+
+    // THE FIX: Initialize the two script object helper functions from the assembly
+    InitScriptObjectHelper1_API = ASLR<tInitScriptObjectHelper1>(0xCD23B9);
+    InitScriptObjectHelper2_API = ASLR<tInitScriptObjectHelper2>(0xCD2770);
+
 
     g_pCScriptThingVTable = ASLR<void**>(0x1238C8C); // Address of CScriptThing::`vftable'
-
-    // ** THE FIX **
-    // Initialize the new function pointers with their addresses.
     CCharString_Assign_API = ASLR<tCCharString_AssignmentOperator>(0x99EFB0);
     CCharString_ToConstChar_API = ASLR<tCCharString_ToConstChar>(0x99E4C0);
     GFCharStringToInt_API = ASLR<tGFCharStringToInt>(0x99E7F0);

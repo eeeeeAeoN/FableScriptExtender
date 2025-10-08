@@ -35,9 +35,6 @@ public:
     void SetQuestCardObjective(const std::string& questName, const std::string& objectiveText, const std::string& region1, const std::string& region2);
     void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     std::string GetActiveQuestName();
-
-    // ** THE FIX **
-    // Add the new function to complete a quest and show the UI.
     void CompleteQuest(bool bSuccess);
 
     // --- CUTSCENE WRAPPERS ---
@@ -49,7 +46,9 @@ public:
     // [BINDING] New functions for entity script management
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
     void FinalizeEntityBindings();
-    void EntityAttachToActiveQuest(void* pThing);
+
+    // REMOVED: This is now automated in the C++ backend.
+    // void EntityAttachToActiveQuest(void* pThing);
 
 
     // --- State Management ---
@@ -67,4 +66,3 @@ private:
     };
     std::vector<BindingInfo> m_pendingBindings;
 };
-

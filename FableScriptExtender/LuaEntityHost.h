@@ -11,19 +11,21 @@ class LuaQuestState;
 extern void* g_LuaEntityHostVTable[];
 
 // This class now has the EXACT same memory layout as the game's native entity scripts.
-// It is a clean, 28-byte object that the game can safely interact with.
 // All complex C++/Lua data has been moved to the LuaManager.
 class LuaEntityHost {
 public:
-    // --- Members that match the game's structure (Total size: 0x1C / 28 bytes) ---
+    // --- Members that match the game's structure (Total size: 0x20 / 32 bytes) ---
     void** pVTable;        // 0x00
     CGameScriptInterfaceBase* pInterface;     // 0x04
-    CScriptThing            m_Me;           // 0x08
+    CScriptThing     m_Me;           // 0x08
     LuaQuestHost* m_pParentHost;  // 0x14
     CScriptDataBase* pData;          // 0x18
+    DWORD            unknown_1C;     // 0x1C
+
+    // --- C++ Implementation Members (Not part of the game's memory layout) ---
+    bool m_bAttachedToQuest; // NEW: Flag to ensure one-time setup in Main()
 
     // --- Game's Virtual Interface (as non-static member functions) ---
-    // The calling convention now matches the game's __thiscall perfectly.
     void Destructor(bool bDelete);
     void Main();
     void Init();

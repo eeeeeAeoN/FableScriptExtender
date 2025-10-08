@@ -10,17 +10,16 @@
 LuaManager::LuaManager() {}
 
 void LuaManager::Initialize() {
-    // ** THE FIX **: Corrected the typo in the string literal.
     LogToFile("--- Initializing LuaManager ---");
 
     m_lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
+
+    m_lua.new_usertype<LuaEntityHost>("LuaEntityHost");
 
     m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
 
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing");
 
-    // ** THE FIX **: Bind the Entity API functions using lambdas. This is the correct
-    // way to call a member function from a different class on the usertype.
     cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) {
         return m_entityAPI.IsTalkedToByHero(pMe);
         };
@@ -33,9 +32,9 @@ void LuaManager::Initialize() {
     cscriptThing_type["TakeExclusiveControl"] = [&](CScriptThing* pMe) {
         m_entityAPI.TakeExclusiveControl(pMe);
         };
-    cscriptThing_type["AttachToActiveQuest"] = [&](CScriptThing* pMe, LuaQuestState* quest) {
-        quest->EntityAttachToActiveQuest(pMe);
-        };
+
+    // REMOVED: The binding for AttachToActiveQuest is no longer needed.
+    // cscriptThing_type["AttachToActiveQuest"] = ...
 
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest",
         sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>()
@@ -75,7 +74,9 @@ void LuaManager::Initialize() {
     // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
     questState_type["SetStateValue"] = &LuaQuestState::SetStateValue;
-    questState_type["EntityAttachToActiveQuest"] = &LuaQuestState::EntityAttachToActiveQuest;
+
+    // REMOVED: The binding for EntityAttachToActiveQuest is no longer needed from the Quest state either.
+    // questState_type["EntityAttachToActiveQuest"] = &LuaQuestState::EntityAttachToActiveQuest;
 
 
     LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
@@ -118,4 +119,3 @@ EntityScriptData* LuaManager::GetEntityScriptData(LuaEntityHost* pHost) {
     }
     return nullptr;
 }
-

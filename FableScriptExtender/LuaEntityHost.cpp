@@ -1,7 +1,6 @@
 #include "LuaEntityHost.h"
 #include "LuaQuestHost.h"
 #include "LuaQuestState.h"
-// ** THE FIX **: Ensure we include the header, NOT the .cpp file.
 #include "LuaManager.h" 
 #include "GameInterface.h"
 #include <sstream> // Required for hex logging
@@ -16,10 +15,39 @@ void LuaEntityHost::Destructor(bool bDelete) {
 
 // --- Game's Main Loop (VTable[1]) ---
 void LuaEntityHost::Main() {
+    // This is the universal, top-level check. If the game is quitting, do nothing.
     if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(this)) {
         return;
     }
 
+    // --- NEW: One-Time Setup Block ---
+    // This block replicates the initial setup seen in the native FishingCompetitor::Main.
+    // It runs only once when the script's Main is first called.
+    if (!m_bAttachedToQuest)
+    {
+        // These checks ensure all required game systems are ready.
+        if (pInterface && GetActiveQuestName_API && EntityAttachToScript_API)
+        {
+            // Create a temporary CCharString to hold the active quest name.
+            CCharString questName = { 0 };
+            GetActiveQuestName_API(pInterface, &questName);
+
+            // This is the crucial call that links the entity script to its parent quest.
+            EntityAttachToScript_API(pInterface, &m_Me, &questName);
+
+            // Clean up the temporary string resource.
+            if (questName.pStringData) {
+                CCharString_Destroy(&questName);
+            }
+
+            // Set the flag to true so this setup block never runs again for this entity.
+            m_bAttachedToQuest = true;
+        }
+    }
+
+    // --- Original Lua Execution Logic ---
+    // This part remains the same. After the C++ backend handles the essential setup,
+    // it calls the Lua script's Main function to execute the custom behavior.
     try {
         EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
         if (!pData) {
@@ -34,7 +62,6 @@ void LuaEntityHost::Main() {
             return;
         }
 
-        // Pass the QuestState and this entity's CScriptThing object to Lua
         sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
         if (!result.valid()) {
             if (!pData->errorLogged) {
@@ -83,13 +110,14 @@ void LuaEntityHost::Init() {
 }
 
 CScriptBase_Retail* LuaEntityHost::GetParentScript_Stub() {
+    // This is correct, it should point to the parent's base object.
     return &this->m_pParentHost->base;
 }
 
 void LuaEntityHost::OnPersist_Stub(void* pCtx) {}
 
 LuaEntityHost::LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const CScriptThing* thing, const std::string& scriptName)
-    : pInterface(parent->pInterface), m_pParentHost(parent), pData(data)
+    : pInterface(parent->pInterface), m_pParentHost(parent), pData(data), unknown_1C(0), m_bAttachedToQuest(false) // Initialize the new members
 {
     this->pVTable = g_LuaEntityHostVTable;
     memcpy(&this->m_Me, thing, sizeof(CScriptThing));
@@ -114,4 +142,3 @@ LuaEntityHost::~LuaEntityHost() {
 
 void LuaEntityHost::OnPredicateFail_Stub() {}
 void LuaEntityHost::OnInterrupted_Stub() {}
-

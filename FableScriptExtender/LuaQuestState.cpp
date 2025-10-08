@@ -62,8 +62,6 @@ void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     }
 }
 
-// ** THE FIX **
-// Implemented the wrapper for the quest completion function.
 void LuaQuestState::CompleteQuest(bool bSuccess) {
     if (m_pGameInterface && CompleteQuest_API) {
         CompleteQuest_API(m_pGameInterface, bSuccess);
@@ -210,34 +208,16 @@ void LuaQuestState::FinalizeEntityBindings()
     }
 
     PostAddScriptedEntities_CScriptBase_API(&m_pParentHost->base);
-    // [COMPILER_FIX] Corrected the function name typo.
     PostAddScriptedEntities_API(m_pGameInterface);
     Log("    Finalization complete.");
 
     m_pendingBindings.clear();
 }
 
-void LuaQuestState::EntityAttachToActiveQuest(void* pThing) {
-    if (!m_pGameInterface || !EntityAttachToScript_API || !GetActiveQuestName_API) {
-        Log("!!! ERROR: EntityAttachToActiveQuest - required API functions not initialized!");
-        return;
-    }
-
-    CScriptThing* pRealThing = static_cast<CScriptThing*>(pThing);
-    CCharString questName = { 0 };
-    GetActiveQuestName_API(m_pGameInterface, &questName);
-
-    EntityAttachToScript_API(m_pGameInterface, pRealThing, &questName);
-
-    if (questName.pStringData) {
-        CCharString_Destroy(&questName);
-    }
-
-    Log("Entity attached to active quest");
-}
+// REMOVED: This function is now automated in the C++ backend.
+// void LuaQuestState::EntityAttachToActiveQuest(void* pThing) { ... }
 
 
 // --- STATE MANAGEMENT ---
 sol::object LuaQuestState::GetStateValue(const std::string& key, sol::this_state s) { sol::state_view lua(s); if (m_state.count(key)) { return m_state[key]; } return sol::make_object(lua, sol::nil); }
 void LuaQuestState::SetStateValue(const std::string& key, sol::object value) { m_state[key] = value; }
-
