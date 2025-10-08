@@ -22,9 +22,6 @@ public:
     CScriptDataBase* pData;          // 0x18
     DWORD            unknown_1C;     // 0x1C
 
-    // --- C++ Implementation Members (Not part of the game's memory layout) ---
-    bool m_bAttachedToQuest; // NEW: Flag to ensure one-time setup in Main()
-
     // --- Game's Virtual Interface (as non-static member functions) ---
     void Destructor(bool bDelete);
     void Main();
@@ -38,3 +35,4 @@ public:
     LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const CScriptThing* thing, const std::string& scriptName);
     ~LuaEntityHost();
 };
+

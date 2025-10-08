@@ -14,31 +14,20 @@ void LuaManager::Initialize() {
 
     m_lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
 
-    m_lua.new_usertype<LuaEntityHost>("LuaEntityHost");
-
     m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
 
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing");
 
-    cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) {
-        return m_entityAPI.IsTalkedToByHero(pMe);
-        };
-    cscriptThing_type["SpeakAndWait"] = [&](CScriptThing* pMe, const std::string& dialogueKey) {
-        m_entityAPI.SpeakAndWait(pMe, dialogueKey);
-        };
-    cscriptThing_type["GetDataString"] = [&](CScriptThing* pMe) {
-        return m_entityAPI.GetDataString(pMe);
-        };
-    cscriptThing_type["TakeExclusiveControl"] = [&](CScriptThing* pMe) {
-        m_entityAPI.TakeExclusiveControl(pMe);
-        };
+    cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsTalkedToByHero(pMe); };
+    cscriptThing_type["SpeakAndWait"] = [&](CScriptThing* pMe, const std::string& dialogueKey) { m_entityAPI.SpeakAndWait(pMe, dialogueKey); };
+    cscriptThing_type["GetDataString"] = [&](CScriptThing* pMe) { return m_entityAPI.GetDataString(pMe); };
+    cscriptThing_type["TakeExclusiveControl"] = [&](CScriptThing* pMe) { m_entityAPI.TakeExclusiveControl(pMe); };
 
-    // REMOVED: The binding for AttachToActiveQuest is no longer needed.
-    // cscriptThing_type["AttachToActiveQuest"] = ...
+    // Bind the new function so Lua scripts can call Me:MakeBehavioral()
+    cscriptThing_type["MakeBehavioral"] = [&](CScriptThing* pMe) { m_entityAPI.MakeBehavioral(pMe); };
 
-    auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest",
-        sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>()
-    );
+
+    auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest", sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>());
 
     // Bind core methods
     questState_type["Log"] = &LuaQuestState::Log;
@@ -74,9 +63,6 @@ void LuaManager::Initialize() {
     // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
     questState_type["SetStateValue"] = &LuaQuestState::SetStateValue;
-
-    // REMOVED: The binding for EntityAttachToActiveQuest is no longer needed from the Quest state either.
-    // questState_type["EntityAttachToActiveQuest"] = &LuaQuestState::EntityAttachToActiveQuest;
 
 
     LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
@@ -119,3 +105,4 @@ EntityScriptData* LuaManager::GetEntityScriptData(LuaEntityHost* pHost) {
     }
     return nullptr;
 }
+
