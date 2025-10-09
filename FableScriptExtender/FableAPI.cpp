@@ -40,7 +40,6 @@ tStdMap_Destructor StdMap_Destroy_API = nullptr;
 tCBaseObject_Constructor CBaseObject_Construct_API = nullptr;
 tCBaseObject_AssignmentOperator CBaseObject_Assign_API = nullptr;
 tCBaseObject_Destructor CBaseObject_Destroy_API = nullptr;
-tGetThingAsScriptObject GetThingAsScriptObject_API = nullptr;
 void** g_pMovieObjectVTable = nullptr; // VTable for the movie object
 tCleanupPImp CleanupMoviePImp_API = nullptr;
 
@@ -123,4 +122,3 @@ void InitializeFableAPI() {
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }
-

@@ -91,8 +91,8 @@ void LuaQuestState::Pause(float duration) {
 
 void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors) {
     if (!m_pGameInterface || !RunCutsceneMacro_Func || !StdMap_Construct_API ||
-        !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API ||
-        !GetThingAsScriptObject_API || !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free) {
+        !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API
+         || !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free) {
         Log("!!! ERROR: PlayCutscene failed - one or more required API functions are not initialized!");
         return;
     }
@@ -114,7 +114,6 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
         auto* pTempObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(tempObjectBuffer);
 
         CBaseObject_Construct_API(pTempObject);
-        GetThingAsScriptObject_API(m_pGameInterface, pTempObject, actorThing, 4);
 
         FableString fsActorName(actorName.c_str());
         CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName);

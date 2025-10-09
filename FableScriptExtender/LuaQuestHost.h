@@ -45,4 +45,3 @@ private:
     int m_threadCount;
     std::map<int, std::string> m_threadFunctions;
 };
-

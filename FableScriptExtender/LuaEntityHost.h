@@ -35,4 +35,3 @@ public:
     LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const CScriptThing* thing, const std::string& scriptName);
     ~LuaEntityHost();
 };
-

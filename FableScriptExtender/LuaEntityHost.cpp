@@ -91,4 +91,3 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const 
 LuaEntityHost::~LuaEntityHost() {}
 void LuaEntityHost::OnPredicateFail_Stub() {}
 void LuaEntityHost::OnInterrupted_Stub() {}
-

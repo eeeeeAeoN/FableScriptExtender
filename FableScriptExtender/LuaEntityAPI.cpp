@@ -130,4 +130,3 @@ void LuaEntityAPI::TakeExclusiveControl(CScriptThing* pMe)
     EntitySetOpinionReactionsEnabled_API(m_pGameInterface, pMe, true);
     EntitySetDeedReactionsEnabled_API(m_pGameInterface, pMe, true);
 }
-

@@ -265,4 +265,3 @@ extern tEntitySetDeedReactionsEnabled     EntitySetDeedReactionsEnabled_API;
 
 // --- API Initialization Function ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);
-

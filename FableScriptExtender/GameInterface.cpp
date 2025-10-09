@@ -232,9 +232,6 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     ShowOnScreenMessage_WithTexture_API = (tShowOnScreenMessage2)pVTable[110]; // 0x1B8
     ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
 
-    // --- VTable offset 0x118 for getting a Thing as a Script Object ---
-    GetThingAsScriptObject_API = (tGetThingAsScriptObject)pVTable[70];
-
     // [THE FIX] The correct VTable index for EntityAttachToScript is 465 (offset 0x744).
     EntityAttachToScript_API = (tEntityAttachToScript)pVTable[465]; // 0x744
 
@@ -268,4 +265,3 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
 
     LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
 }
-

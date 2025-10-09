@@ -172,7 +172,6 @@ typedef void(__thiscall* tStdMap_Destructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_Constructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_AssignmentOperator)(void* This, const void* pOther);
 typedef void* (__thiscall* tCBaseObject_Destructor)(void* This);
-typedef CScriptThing* (__thiscall* tGetThingAsScriptObject)(CGameScriptInterfaceBase* This, CScriptGameResourceObjectScriptedThingBase* pResult, CScriptThing* pThingToGet, int unknown);
 typedef void(__thiscall* tCleanupPImp)(void* This);
 
 // THE FIX: Renamed and added the two helper functions
@@ -223,7 +222,6 @@ extern tStdMap_Destructor StdMap_Destroy_API;
 extern tCBaseObject_Constructor CBaseObject_Construct_API;
 extern tCBaseObject_AssignmentOperator CBaseObject_Assign_API;
 extern tCBaseObject_Destructor CBaseObject_Destroy_API;
-extern tGetThingAsScriptObject GetThingAsScriptObject_API;
 extern void** g_pMovieObjectVTable; // VTable for the movie object
 extern tCleanupPImp CleanupMoviePImp_API;
 
@@ -293,4 +291,3 @@ inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunctio
 
 // --- 4. API Initialization Function ---
 void InitializeFableAPI();
-

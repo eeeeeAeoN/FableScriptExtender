@@ -105,4 +105,3 @@ EntityScriptData* LuaManager::GetEntityScriptData(LuaEntityHost* pHost) {
     }
     return nullptr;
 }
-

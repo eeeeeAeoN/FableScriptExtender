@@ -44,4 +44,3 @@ private:
     // with its complex Lua data.
     std::map<LuaEntityHost*, EntityScriptData> m_entityScriptDataMap;
 };
-
