@@ -59,7 +59,7 @@ public:
 private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
-    std::map<std::string, sol::object> m_state;
+    std::map<std::string, sol::reference> m_state;
 
     struct BindingInfo {
         std::string entityName;

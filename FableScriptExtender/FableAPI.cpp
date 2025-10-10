@@ -27,6 +27,9 @@ tPostAddScriptedEntities_CScriptBase     PostAddScriptedEntities_CScriptBase_API
 void** g_pEntityScriptBindingVTable = nullptr;
 void** g_pCScriptThingVTable = nullptr;
 
+// ADD THIS LINE - This is the missing definition
+void** g_pCScriptGameResourceObjectScriptedThingBaseVTable = nullptr;
+
 tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API = nullptr;
 tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API = nullptr;
 
@@ -111,6 +114,7 @@ void InitializeFableAPI() {
     InitScriptObjectHelper1_API = ASLR<tInitScriptObjectHelper1>(0xCD23B9);
     InitScriptObjectHelper2_API = ASLR<tInitScriptObjectHelper2>(0xCD2770);
 
+    g_pCScriptGameResourceObjectScriptedThingBaseVTable = ASLR<void**>(0x127094C);
 
     g_pCScriptThingVTable = ASLR<void**>(0x1238C8C); // Address of CScriptThing::`vftable'
     CCharString_Assign_API = ASLR<tCCharString_AssignmentOperator>(0x99EFB0);

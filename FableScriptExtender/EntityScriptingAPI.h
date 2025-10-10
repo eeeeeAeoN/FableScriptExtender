@@ -4,8 +4,18 @@
 
 // --- Forward Declarations for Game Types ---
 struct CScriptThing;
+struct CGameScriptThing;
 struct CThing;
-struct C3DVector;
+
+
+struct C3DVector
+{
+    float x, y, z;
+};
+
+
+class CWorld;
+class CGameScriptInterface; // Forward declare CGameScriptInterface
 enum EAIStateGroupType;
 enum EScriptAIPriority;
 enum EHeroAbility;
@@ -229,4 +239,270 @@ struct CScriptGameResourceObjectScriptedThingBaseVTable {
     bool(__thiscall* IsFollowingThing)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                    // 0x6C (Index 27)
     void(__thiscall* WaitForEntityToFinishPerformingTasks)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptGameResourceObjectScriptedThingBase* pOther);    // 0x70 (Index 28)
     void(__thiscall* Wait)(CScriptGameResourceObjectScriptedThingBase* This, float seconds);                                                                                 // 0x74 (Index 29)
+};
+
+
+
+// --- The CGameScriptThing Structure ---
+// This is the real "expert" implementation object for a CScriptThing.
+// It inherits from CScriptThing, which is why the layout is as it is.
+struct CGameScriptThing : CScriptThing
+{
+    // CScriptThing base object takes up 0xC bytes (vtable + pImp)
+
+    CCountedPointer<CThing> PThing;         // 0x0C
+    int ScriptCounter;                      // 0x14
+    unsigned __int64 ThingUID;              // 0x18
+    CCharString Name;                       // 0x20
+    CCharString DataString;                 // 0x24
+    C3DVector Pos;                          // 0x28
+    C3DVector HomePos;                      // 0x34
+    float AngleXY;                          // 0x40
+    CWorld* World;                          // 0x44
+}; // Total size: 0x48 (72 bytes)
+
+// --- Typedefs for all CGameScriptThing Member Functions ---
+
+typedef void(__thiscall* tCGameScriptThing_Destructor)(CGameScriptThing* This);
+typedef const CCharString* (__thiscall* tCGameScriptThing_GetName)(CGameScriptThing* This);
+typedef CCharString* (__thiscall* tCGameScriptThing_GetDefName)(CGameScriptThing* This, CCharString* pResult);
+typedef CCharString* (__thiscall* tCGameScriptThing_GetDataString)(CGameScriptThing* This, CCharString* pResult);
+typedef void(__thiscall* tCGameScriptThing_SetDataString)(CGameScriptThing* This, const CCharString* pDataString);
+typedef C3DVector* (__thiscall* tCGameScriptThing_GetFocalPos)(CGameScriptThing* This, C3DVector* pResult);
+typedef const C3DVector* (__thiscall* tCGameScriptThing_GetPos)(CGameScriptThing* This);
+typedef C3DVector* (__thiscall* tCGameScriptThing_GetHomePos)(CGameScriptThing* This, C3DVector* pResult);
+typedef CCharString* (__thiscall* tCGameScriptThing_GetCurrentMapName)(CGameScriptThing* This, CCharString* pResult);
+typedef CCharString* (__thiscall* tCGameScriptThing_GetHomeMapName)(CGameScriptThing* This, CCharString* pResult);
+typedef float(__thiscall* tCGameScriptThing_GetAngleXY)(CGameScriptThing* This);
+typedef CThing* (__thiscall* tCGameScriptThing_GetPThing)(CGameScriptThing* This);
+typedef unsigned __int64(__thiscall* tCGameScriptThing_GetPThingUniqueID)(CGameScriptThing* This);
+typedef EAIStateGroupType(__thiscall* tCGameScriptThing_GetCurrentStateGroupType)(CGameScriptThing* This);
+typedef EScriptAIPriority(__thiscall* tCGameScriptThing_GetCurrentScriptPriority)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsSneaking)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsAwareOfHero)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsTriggeredBy)(CGameScriptThing* This, const CCharString* pTriggerName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsKilledBy)(CGameScriptThing* This, const CCharString* pKillerName);
+typedef CScriptThing* (__thiscall* tCGameScriptThing_MsgWhoKilledMe)(CGameScriptThing* This, CScriptThing* pResult);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsUsedBy)(CGameScriptThing* This, const CCharString* pUserName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitBy)(CGameScriptThing* This, const CCharString* pHitterName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitByWithFlourish)(CGameScriptThing* This, const CCharString* pHitterName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitByWithDecapitate)(CGameScriptThing* This, const CCharString* pHitterName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitByWithWeapon)(CGameScriptThing* This, const CCharString* pHitterName, const CCharString* pWeaponName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitByWithProjectileWeapon)(CGameScriptThing* This, const CCharString* pHitterName, float* pOutDamage);
+typedef CScriptThing* (__thiscall* tCGameScriptThing_MsgWhoHitMe)(CGameScriptThing* This, CScriptThing* pResult);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsTalkedToBy)(CGameScriptThing* This, const CCharString* pTalkerName);
+typedef CScriptThing* (__thiscall* tCGameScriptThing_MsgWhoTalkedToMe)(CGameScriptThing* This, CScriptThing* pResult);
+typedef bool(__thiscall* tCGameScriptThing_MsgExpressionPerformedTo)(CGameScriptThing* This, CCharString* pOutExpressionName);
+typedef CScriptThing* (__thiscall* tCGameScriptThing_MsgWhoExpressedToMe)(CGameScriptThing* This, CScriptThing* pResult);
+typedef int(__thiscall* tCGameScriptThing_MsgHowLongWasExpressionPerformed)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsKnockedOutBy)(CGameScriptThing* This, const CCharString* pName);
+typedef CScriptThing* (__thiscall* tCGameScriptThing_MsgWhoKnockedMeOut)(CGameScriptThing* This, CScriptThing* pResult);
+typedef bool(__thiscall* tCGameScriptThing_MsgReceivedMoney)(CGameScriptThing* This, int* pOutAmount);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsPresentedWithItem)(CGameScriptThing* This, CCharString* pOutItemName);
+typedef bool(__thiscall* tCGameScriptThing_MsgReceivedInventoryItem)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgPerformedSpecialAbility)(CGameScriptThing* This, EHeroAbility ability);
+typedef bool(__thiscall* tCGameScriptThing_MsgPerformedAnySpecialAbility)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgPerformedAnyAggressiveSpecialAbility)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgPerformedAnyNonAggressiveSpecialAbility)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitBySpecialAbilityFrom)(CGameScriptThing* This, EHeroAbility ability, const CCharString* pSourceName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitByAnySpecialAbilityFrom)(CGameScriptThing* This, const CCharString* pSourceName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitByAnyAggressiveSpecialAbilityFrom)(CGameScriptThing* This, const CCharString* pSourceName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsHitByAnyNonAggressiveSpecialAbilityFrom)(CGameScriptThing* This, const CCharString* pSourceName);
+typedef bool(__thiscall* tCGameScriptThing_MsgOpenedChest)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgHitEnemyWithMeleeWeapon)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgHitFriendWithMeleeWeapon)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgHitEnemyWithRangedWeapon)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgHitFriendWithRangedWeapon)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgHitEnemyWithBareHands)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgHitFriendWithBareHands)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgAttackedWithMeleeWeaponWithoutHittingAnything)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgAttackedWithBareHandsWithoutHittingAnything)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgTalkedToAnyone)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgGetThingsKilled)(CGameScriptThing* This, std::vector<unsigned long>* pOutUIDs);
+typedef bool(__thiscall* tCGameScriptThing_MsgPerformedFlourish)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgPerformedSuccessfulFlourish)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_MsgOnMoralityChanged)(CGameScriptThing* This, int* pOutNewMorality);
+typedef bool(__thiscall* tCGameScriptThing_MsgOnCutSceneAnimEvent)(CGameScriptThing* This, CCharString* pOutEventName);
+typedef bool(__thiscall* tCGameScriptThing_MsgIsKicked)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsUnconscious)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsUsable)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsBeingCarriedBy)(CGameScriptThing* This, const CCharString* pCarrierName);
+typedef bool(__thiscall* tCGameScriptThing_IsOpenDoor)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsSummonedCreature)(CGameScriptThing* This);
+typedef void(__thiscall* tCGameScriptThing_SetAsUsable)(CGameScriptThing* This, bool bIsUsable);
+typedef void(__thiscall* tCGameScriptThing_SetFriendsWithEverythingFlag)(CGameScriptThing* This, bool bIsFriends);
+typedef bool(__thiscall* tCGameScriptThing_GetActivationTriggerStatus)(CGameScriptThing* This);
+typedef void(__thiscall* tCGameScriptThing_SetActivationTriggerStatus)(CGameScriptThing* This, bool bIsActive);
+typedef void(__thiscall* tCGameScriptThing_SetToKillOnLevelUnload)(CGameScriptThing* This, bool bShouldKill);
+typedef void(__thiscall* tCGameScriptThing_UpdateThingAttachment)(CGameScriptThing* This);
+typedef void(__thiscall* tCGameScriptThing_IncrementScriptCounter)(CGameScriptThing* This);
+typedef void(__thiscall* tCGameScriptThing_DecrementScriptCounter)(CGameScriptThing* This);
+typedef int(__thiscall* tCGameScriptThing_GetScriptCounter)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsAlive)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsDead)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsNull)(CGameScriptThing* This);
+typedef bool(__thiscall* tCGameScriptThing_IsEqualTo)(CGameScriptThing* This, const CScriptThing* pOther);
+
+// --- The full CGameScriptThing VTable structure ---
+struct CGameScriptThingVTable
+{
+    tCGameScriptThing_Destructor                                    Destructor;                                             // 0x00
+    tCGameScriptThing_GetName                                       GetName;                                                // 0x04
+    tCGameScriptThing_GetDefName                                    GetDefName;                                             // 0x08
+    tCGameScriptThing_GetDataString                                 GetDataString;                                          // 0x0C
+    tCGameScriptThing_SetDataString                                 SetDataString;                                          // 0x10
+    tCGameScriptThing_GetFocalPos                                   GetFocalPos;                                            // 0x14
+    tCGameScriptThing_GetPos                                        GetPos;                                                 // 0x18
+    tCGameScriptThing_GetHomePos                                    GetHomePos;                                             // 0x1C
+    tCGameScriptThing_GetCurrentMapName                             GetCurrentMapName;                                      // 0x20
+    tCGameScriptThing_GetHomeMapName                                GetHomeMapName;                                         // 0x24
+    tCGameScriptThing_GetAngleXY                                    GetAngleXY;                                             // 0x28
+    tCGameScriptThing_GetPThing                                     GetPThing;                                              // 0x2C
+    tCGameScriptThing_GetPThingUniqueID                             GetPThingUniqueID;                                      // 0x30
+    tCGameScriptThing_GetCurrentStateGroupType                      GetCurrentStateGroupType;                               // 0x34
+    tCGameScriptThing_GetCurrentScriptPriority                      GetCurrentScriptPriority;                               // 0x38
+    tCGameScriptThing_IsSneaking                                    IsSneaking;                                             // 0x3C
+    tCGameScriptThing_IsAwareOfHero                                 IsAwareOfHero;                                          // 0x40
+    tCGameScriptThing_MsgIsTriggeredBy                              MsgIsTriggeredBy;                                       // 0x44
+    tCGameScriptThing_MsgIsKilledBy                                 MsgIsKilledBy;                                          // 0x48
+    tCGameScriptThing_MsgWhoKilledMe                                MsgWhoKilledMe;                                         // 0x4C
+    tCGameScriptThing_MsgIsUsedBy                                   MsgIsUsedBy;                                            // 0x50
+    tCGameScriptThing_MsgIsHitBy                                    MsgIsHitBy;                                             // 0x54
+    tCGameScriptThing_MsgIsHitByWithFlourish                        MsgIsHitByWithFlourish;                                 // 0x58
+    tCGameScriptThing_MsgIsHitByWithDecapitate                      MsgIsHitByWithDecapitate;                               // 0x5C
+    tCGameScriptThing_MsgIsHitByWithWeapon                          MsgIsHitByWithWeapon;                                   // 0x60
+    tCGameScriptThing_MsgIsHitByWithProjectileWeapon                MsgIsHitByWithProjectileWeapon;                         // 0x64
+    tCGameScriptThing_MsgWhoHitMe                                   MsgWhoHitMe;                                            // 0x68
+    tCGameScriptThing_MsgIsTalkedToBy                               MsgIsTalkedToBy;                                        // 0x6C
+    tCGameScriptThing_MsgWhoTalkedToMe                              MsgWhoTalkedToMe;                                       // 0x70
+    tCGameScriptThing_MsgExpressionPerformedTo                      MsgExpressionPerformedTo;                               // 0x74
+    tCGameScriptThing_MsgWhoExpressedToMe                           MsgWhoExpressedToMe;                                    // 0x78
+    tCGameScriptThing_MsgHowLongWasExpressionPerformed              MsgHowLongWasExpressionPerformed;                       // 0x7C
+    tCGameScriptThing_MsgIsKnockedOutBy                             MsgIsKnockedOutBy;                                      // 0x80
+    tCGameScriptThing_MsgWhoKnockedMeOut                            MsgWhoKnockedMeOut;                                     // 0x84
+    tCGameScriptThing_MsgReceivedMoney                              MsgReceivedMoney;                                       // 0x88
+    tCGameScriptThing_MsgIsPresentedWithItem                        MsgIsPresentedWithItem;                                 // 0x8C
+    tCGameScriptThing_MsgReceivedInventoryItem                      MsgReceivedInventoryItem;                               // 0x90
+    tCGameScriptThing_MsgPerformedSpecialAbility                    MsgPerformedSpecialAbility;                             // 0x94
+    tCGameScriptThing_MsgPerformedAnySpecialAbility                 MsgPerformedAnySpecialAbility;                          // 0x98
+    tCGameScriptThing_MsgPerformedAnyAggressiveSpecialAbility       MsgPerformedAnyAggressiveSpecialAbility;                // 0x9C
+    tCGameScriptThing_MsgPerformedAnyNonAggressiveSpecialAbility    MsgPerformedAnyNonAggressiveSpecialAbility;             // 0xA0
+    tCGameScriptThing_MsgIsHitBySpecialAbilityFrom                  MsgIsHitBySpecialAbilityFrom;                           // 0xA4
+    tCGameScriptThing_MsgIsHitByAnySpecialAbilityFrom               MsgIsHitByAnySpecialAbilityFrom;                        // 0xA8
+    tCGameScriptThing_MsgIsHitByAnyAggressiveSpecialAbilityFrom     MsgIsHitByAnyAggressiveSpecialAbilityFrom;              // 0xAC
+    tCGameScriptThing_MsgIsHitByAnyNonAggressiveSpecialAbilityFrom  MsgIsHitByAnyNonAggressiveSpecialAbilityFrom;           // 0xB0
+    tCGameScriptThing_MsgOpenedChest                                MsgOpenedChest;                                         // 0xB4
+    tCGameScriptThing_MsgHitEnemyWithMeleeWeapon                    MsgHitEnemyWithMeleeWeapon;                             // 0xB8
+    tCGameScriptThing_MsgHitFriendWithMeleeWeapon                   MsgHitFriendWithMeleeWeapon;                            // 0xBC
+    tCGameScriptThing_MsgHitEnemyWithRangedWeapon                   MsgHitEnemyWithRangedWeapon;                            // 0xC0
+    tCGameScriptThing_MsgHitFriendWithRangedWeapon                  MsgHitFriendWithRangedWeapon;                           // 0xC4
+    tCGameScriptThing_MsgHitEnemyWithBareHands                      MsgHitEnemyWithBareHands;                               // 0xC8
+    tCGameScriptThing_MsgHitFriendWithBareHands                     MsgHitFriendWithBareHands;                              // 0xCC
+    tCGameScriptThing_MsgAttackedWithMeleeWeaponWithoutHittingAnything MsgAttackedWithMeleeWeaponWithoutHittingAnything;    // 0xD0
+    tCGameScriptThing_MsgAttackedWithBareHandsWithoutHittingAnything MsgAttackedWithBareHandsWithoutHittingAnything;        // 0xD4
+    tCGameScriptThing_MsgTalkedToAnyone                             MsgTalkedToAnyone;                                      // 0xD8
+    tCGameScriptThing_MsgGetThingsKilled                            MsgGetThingsKilled;                                     // 0xDC
+    tCGameScriptThing_MsgPerformedFlourish                          MsgPerformedFlourish;                                   // 0xE0
+    tCGameScriptThing_MsgPerformedSuccessfulFlourish                MsgPerformedSuccessfulFlourish;                         // 0xE4
+    tCGameScriptThing_MsgOnMoralityChanged                          MsgOnMoralityChanged;                                   // 0xE8
+    tCGameScriptThing_MsgOnCutSceneAnimEvent                        MsgOnCutSceneAnimEvent;                                 // 0xEC
+    tCGameScriptThing_MsgIsKicked                                   MsgIsKicked;                                            // 0xF0
+    tCGameScriptThing_IsUnconscious                                 IsUnconscious;                                          // 0xF4
+    tCGameScriptThing_IsUsable                                      IsUsable;                                               // 0xF8
+    tCGameScriptThing_IsBeingCarriedBy                              IsBeingCarriedBy;                                       // 0xFC
+    tCGameScriptThing_IsOpenDoor                                    IsOpenDoor;                                             // 0x100
+    tCGameScriptThing_IsSummonedCreature                            IsSummonedCreature;                                     // 0x104
+    tCGameScriptThing_SetAsUsable                                   SetAsUsable;                                            // 0x108
+    tCGameScriptThing_SetFriendsWithEverythingFlag                  SetFriendsWithEverythingFlag;                           // 0x10C
+    tCGameScriptThing_GetActivationTriggerStatus                    GetActivationTriggerStatus;                             // 0x110
+    tCGameScriptThing_SetActivationTriggerStatus                    SetActivationTriggerStatus;                             // 0x114
+    tCGameScriptThing_SetToKillOnLevelUnload                        SetToKillOnLevelUnload;                                 // 0x118
+    tCGameScriptThing_UpdateThingAttachment                         UpdateThingAttachment;                                  // 0x11C
+    tCGameScriptThing_IncrementScriptCounter                        IncrementScriptCounter;                                 // 0x120
+    tCGameScriptThing_DecrementScriptCounter                        DecrementScriptCounter;                                 // 0x124
+    tCGameScriptThing_GetScriptCounter                              GetScriptCounter;                                       // 0x128
+    tCGameScriptThing_IsAlive                                       IsAlive;                                                // 0x12C
+    tCGameScriptThing_IsDead                                        IsDead;                                                 // 0x130
+    tCGameScriptThing_IsNull                                        IsNull;                                                 // 0x134
+    tCGameScriptThing_IsEqualTo                                     IsEqualTo;                                              // 0x138
+};
+
+struct CScriptGameResourceObjectScriptedThing : CScriptGameResourceObjectScriptedThingBase
+{
+    // CScriptGameResourceObjectScriptedThingBase is 0x10 bytes
+
+    CGameScriptInterface* ScriptInterface;  // 0x10
+    CCountedPointer<CThing> PThing;             // 0x14
+    int                     ScriptID;           // 0x1C
+    bool                    NullResource;       // 0x20
+    char                    padding[3];         // 0x21
+    int                     ActionPriority;     // 0x24
+}; // Total size: 0x28 (40 bytes)
+
+// --- Typedefs for CScriptGameResourceObjectScriptedThing Member Functions ---
+typedef void(__thiscall* tCSGrost_Destructor)(void* This);
+typedef void(__thiscall* tCSGrost_Validate)(void* This);
+typedef void(__thiscall* tCSGrost_SummonerLightningOrbAttackTarget)(void* This, const CScriptThing* pTarget);
+typedef void(__thiscall* tCSGrost_FireProjectileWeaponAtTarget)(void* This, const CScriptThing* pTarget);
+typedef void(__thiscall* tCSGrost_MoveToPosition)(void* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, bool b1, bool b2);
+typedef void(__thiscall* tCSGrost_MoveToThing)(void* This, const CScriptThing* pThing, float radius, EScriptEntityMoveType moveType, bool b1, bool b2, bool b3, bool b4);
+typedef void(__thiscall* tCSGrost_FollowPreCalculatedRoute)(void* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, bool b1, bool b2);
+typedef void(__thiscall* tCSGrost_FollowThing)(void* This, const CScriptThing* pThing, float distance, bool b1);
+typedef void(__thiscall* tCSGrost_StopFollowingThing)(void* This, const CScriptThing* pThing);
+typedef bool(__thiscall* tCSGrost_IsFollowActionRunning)(void* This, const CScriptThing* pThing);
+typedef void(__thiscall* tCSGrost_ClearCommands)(void* This);
+typedef void(__thiscall* tCSGrost_WaitWhilePerformingTasks)(void* This);
+typedef CScriptThing* (__thiscall* tCSGrost_GetScriptThing)(void* This, CScriptThing* pResult);
+typedef void(__thiscall* tCSGrost_Speak)(void* This, const CScriptThing* pTarget, const char* dialogueKey, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3);
+typedef void(__thiscall* tCSGrost_SpeakWithID)(void* This, const CScriptThing* pTarget, unsigned int dialogueID, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3);
+typedef void(__thiscall* tCSGrost_AskHeroQuestion)(void* This, const CScriptThing* pHero, const char* questionKey, const CCharString* pOption1, const CCharString* pOption2, const CCharString* pOption3, bool b1, bool b2);
+typedef void(__thiscall* tCSGrost_Converse)(void* This, const CScriptGameResourceObjectScriptedThingBase* pOther, const char* dialogueKey);
+typedef void(__thiscall* tCSGrost_PerformExpression)(void* This, const CScriptThing* pTarget, const CCharString* pExpressionName);
+typedef void(__thiscall* tCSGrost_PlayAnimation)(void* This, const CCharString* pAnimName, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6, bool b7);
+typedef void(__thiscall* tCSGrost_PlayCombatAnimation)(void* This, const CCharString* pAnimName, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6);
+typedef void(__thiscall* tCSGrost_PlayLoopingAnimation)(void* This, const CCharString* pAnimName, int loopCount, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6, bool b7);
+typedef void(__thiscall* tCSGrost_ClearAllActions)(void* This);
+typedef void(__thiscall* tCSGrost_ClearAllActionsIncludingLoopingAnimations)(void* This);
+typedef void(__thiscall* tCSGrost_MoveToAndPickUpGenericBox)(void* This, CScriptThing* pBox, EScriptEntityMoveType moveType, bool b1);
+typedef void(__thiscall* tCSGrost_DropGenericBox)(void* This);
+typedef void(__thiscall* tCSGrost_UnsheatheWeapons)(void* This);
+typedef bool(__thiscall* tCSGrost_IsPerformingScriptTask)(void* This);
+typedef bool(__thiscall* tCSGrost_IsFollowingThing)(void* This);
+typedef void(__thiscall* tCSGrost_WaitForEntityToFinishPerformingTasks)(void* This, const CScriptGameResourceObjectScriptedThingBase* pOther);
+typedef void(__thiscall* tCSGrost_Wait)(void* This, float seconds);
+typedef bool(__thiscall* tCSGrost_IsNull)(void* This);
+
+// --- The full VTable structure for CScriptGameResourceObjectScriptedThing ---
+struct CScriptGameResourceObjectScriptedThingVTable {
+    tCSGrost_Destructor                                   Destructor;                                       // 0x00
+    tCSGrost_Validate                                     Validate;                                         // 0x04
+    tCSGrost_SummonerLightningOrbAttackTarget             SummonerLightningOrbAttackTarget;                 // 0x08
+    tCSGrost_FireProjectileWeaponAtTarget                 FireProjectileWeaponAtTarget;                     // 0x0C
+    tCSGrost_MoveToPosition                               MoveToPosition;                                   // 0x10
+    tCSGrost_MoveToThing                                  MoveToThing;                                      // 0x14
+    tCSGrost_FollowPreCalculatedRoute                     FollowPreCalculatedRoute;                         // 0x18
+    tCSGrost_FollowThing                                  FollowThing;                                      // 0x1C
+    tCSGrost_StopFollowingThing                           StopFollowingThing;                               // 0x20
+    tCSGrost_IsFollowActionRunning                        IsFollowActionRunning;                            // 0x24
+    tCSGrost_ClearCommands                                ClearCommands;                                    // 0x28
+    tCSGrost_WaitWhilePerformingTasks                     WaitWhilePerformingTasks;                         // 0x2C
+    tCSGrost_GetScriptThing                               GetScriptThing;                                   // 0x30
+    tCSGrost_Speak                                        Speak;                                            // 0x34
+    tCSGrost_SpeakWithID                                  SpeakWithID;                                      // 0x38
+    tCSGrost_AskHeroQuestion                              AskHeroQuestion;                                  // 0x3C
+    tCSGrost_Converse                                     Converse;                                         // 0x40
+    tCSGrost_PerformExpression                            PerformExpression;                                // 0x44
+    tCSGrost_PlayAnimation                                PlayAnimation;                                    // 0x48
+    tCSGrost_PlayCombatAnimation                          PlayCombatAnimation;                              // 0x4C
+    tCSGrost_PlayLoopingAnimation                         PlayLoopingAnimation;                             // 0x50
+    tCSGrost_ClearAllActions                              ClearAllActions;                                  // 0x54
+    tCSGrost_ClearAllActionsIncludingLoopingAnimations    ClearAllActionsIncludingLoopingAnimations;        // 0x58
+    tCSGrost_MoveToAndPickUpGenericBox                    MoveToAndPickUpGenericBox;                        // 0x5C
+    tCSGrost_DropGenericBox                               DropGenericBox;                                   // 0x60
+    tCSGrost_UnsheatheWeapons                             UnsheatheWeapons;                                 // 0x64
+    tCSGrost_IsPerformingScriptTask                       IsPerformingScriptTask;                           // 0x68
+    tCSGrost_IsFollowingThing                             IsFollowingThing;                                 // 0x6C
+    tCSGrost_WaitForEntityToFinishPerformingTasks         WaitForEntityToFinishPerformingTasks;             // 0x70
+    tCSGrost_Wait                                         Wait;                                             // 0x74
+    tCSGrost_IsNull                                       IsNull;                                           // 0x78
 };

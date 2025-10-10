@@ -17,6 +17,8 @@ public:
     // New function for behavioral scripts to call.
     void MakeBehavioral(CScriptThing* pMe);
 
+    void SetReadableText(CScriptThing* pMe, const std::string& textTag);
+
 private:
     CGameScriptInterfaceBase* m_pGameInterface = nullptr;
 };

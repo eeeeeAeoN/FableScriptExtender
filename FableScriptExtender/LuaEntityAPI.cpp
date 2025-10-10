@@ -35,134 +35,122 @@ void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
 
 
 bool LuaEntityAPI::IsTalkedToByHero(CScriptThing* pMe) {
-    if (!pMe || !pMe->pVTable) return false;
-    CScriptThingVTable* pVTable = (CScriptThingVTable*)pMe->pVTable;
+    // 1. Basic safety check on the wrapper object
+    if (!pMe) return false;
+
+    // 2. Get the real implementation object from the pImp pointer
+    CGameScriptThing* pImp = (CGameScriptThing*)pMe->pImp.Data;
+
+    // 3. Safety check the real object and its vtable
+    if (!pImp || !pImp->pVTable) return false;
+
+    // 4. Get the vtable of the IMPLEMENTATION object
+    CGameScriptThingVTable* pVTable = (CGameScriptThingVTable*)pImp->pVTable;
+
+    // 5. Create the "SCRIPT_NAME_HERO" string
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsTalkedToBy(pMe, heroName);
+
+    // --- NEW DEBUGGING ---
+    LogToFile("        [DEBUG] IsTalkedToByHero: PRE-CALL to game function.");
+
+    // 6. Call the REAL MsgIsTalkedToBy function
+    bool result = pVTable->MsgIsTalkedToBy(pImp, heroName);
+
+    // --- NEW DEBUGGING ---
+    std::string resultStr = result ? "true" : "false";
+    LogToFile("        [DEBUG] IsTalkedToByHero: POST-CALL. Game function returned: " + resultStr);
+
+    return result;
 }
 
+// --- In LuaEntityAPI.cpp, replace the entire SpeakAndWait function ---
+
 void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey) {
-    // Stack-allocated objects (matching the game exactly)
+    if (!m_pGameInterface || !StartScriptingEntity_API || !StartMovieSequence_API || !PauseAllNonScriptedEntities_API || !GetHero_API || !InitScriptObjectHelper1_API || !InitScriptObjectHelper2_API || !CBaseObject_Construct_API || !CBaseObject_Destroy_API || !CleanupMoviePImp_API) {
+        LogToFile("!!! ERROR: SpeakAndWait - one or more required game API functions are null!");
+        return;
+    }
+
     CScriptGameResourceObjectScriptedThingBase seh_me;
     CScriptGameResourceObjectMovieBase speech_movie;
     bool controlAcquired = false;
     bool movieStarted = false;
     bool worldPaused = false;
 
-    // Match the game's do-while(false) pattern for cleanup
     do
     {
-        // Step 1: Initialize seh_me (script execution helper for Me)
-        // This matches lines 114-120 in the game code
+        // STEP 1: Full Initialization of seh_me (Competitor Pattern)
         CBaseObject_Construct_API(&seh_me);
-        seh_me.pVTable = ASLR<void**>(0x127094C);  // CScriptGameResourceObjectScriptedThingBase::`vftable'
-        seh_me.PImp.Data = nullptr;
-        seh_me.PImp.Info = nullptr;
+        seh_me.pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
+        seh_me.pImp.Data = nullptr;
+        seh_me.pImp.Info = nullptr;
+        if (InitScriptObjectHelper1_API(&seh_me)) {
+            InitScriptObjectHelper2_API(&seh_me);
+        }
 
-        // Step 2: Acquire scripting control over the entity
-        // This matches lines 121-135 in the game code
-        if (!StartScriptingEntity_API(m_pGameInterface, pMe, &seh_me, SCRIPT_AI_PRIORITY_HIGHEST))
-        {
-            // Loop until we get control (or game terminates)
-            while (true)
-            {
+        // STEP 2: Gain script control (Universal)
+        if (!StartScriptingEntity_API(m_pGameInterface, pMe, &seh_me, SCRIPT_AI_PRIORITY_HIGHEST)) {
+            while (true) {
                 NewScriptFrame_API(m_pGameInterface);
-                if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe)) {
-                    break;  // Game is shutting down
-                }
+                if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) break;
                 if (StartScriptingEntity_API(m_pGameInterface, pMe, &seh_me, SCRIPT_AI_PRIORITY_HIGHEST)) {
                     controlAcquired = true;
-                    break;  // Successfully acquired control
+                    break;
                 }
             }
         }
-        else
-        {
+        else {
             controlAcquired = true;
         }
-
-        if (!controlAcquired || !seh_me.PImp.Data) {
-            break;  // Couldn't get control, exit
-        }
-
-        // Step 3: Check for termination before proceeding
-        if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe)) {
+        if (!controlAcquired || !seh_me.pImp.Data) {
+            LogToFile("!!! ERROR: SpeakAndWait - Failed to acquire script control of entity.");
             break;
         }
 
-        // Step 4: Set up the movie sequence (cinematic/dialogue mode)
-        // This matches lines 140-151 in the game code
+        // STEP 3 & 4: Enter cinematic mode & Pause world (Universal)
         CBaseObject_Construct_API(&speech_movie);
-        speech_movie.pVTable = g_pMovieObjectVTable;  // CScriptGameResourceObjectMovieBase::`vftable'
-        speech_movie.PImp.Data = nullptr;
-        speech_movie.PImp.Info = nullptr;
+        speech_movie.pVTable = g_pMovieObjectVTable;
+        speech_movie.pImp.Data = nullptr;
+        speech_movie.pImp.Info = nullptr;
         movieStarted = true;
-
         FableString classStr("Class");
         StartMovieSequence_API(m_pGameInterface, classStr, &speech_movie);
-
-        // Step 5: Pause all non-scripted entities
         PauseAllNonScriptedEntities_API(m_pGameInterface, true);
         worldPaused = true;
 
-        // Step 6: Check entity health before speaking (game does this)
-        // We'll skip this check for simplicity, but it's at lines 152-154
+        // STEP 5 & 6: Speak and Wait (Competitor Pattern)
+        CScriptGameResourceObjectScriptedThing* pExpert = (CScriptGameResourceObjectScriptedThing*)seh_me.pImp.Data;
+        if (pExpert && pExpert->pVTable) {
+            CScriptGameResourceObjectScriptedThingVTable* pVTable = (CScriptGameResourceObjectScriptedThingVTable*)pExpert->pVTable;
+            CScriptThing* pHero = GetHero_API(m_pGameInterface);
 
-        // Step 7: THE ACTUAL SPEAKING (lines 155-162)
-        // Use the proper VTable structure for type safety
-        CScriptThing* pHero = GetHero_API(m_pGameInterface);
-        if (seh_me.PImp.Data)
-        {
-            CScriptGameResourceObjectScriptedThingBaseVTable* pVTable =
-                (CScriptGameResourceObjectScriptedThingBaseVTable*)seh_me.PImp.Data->pVTable;
+            // 'make_target_listen' is FALSE, matching the native scripts.
+            // The facing is handled automatically by the movie sequence.
+            pVTable->Speak(pExpert, pHero, dialogueKey.c_str(), GROUP_SELECT_RANDOM_NO_REPEAT, false, true, false);
 
-            // Call Speak with the exact parameters from the game:
-            // - target = Hero
-            // - dialogue = our key
-            // - method = GROUP_SELECT_RANDOM_NO_REPEAT
-            // - flags = 0, 1, 0
-            pVTable->Speak(seh_me.PImp.Data, pHero, dialogueKey.c_str(), GROUP_SELECT_RANDOM_NO_REPEAT, false, true, false);
-
-            // Step 8: Wait for speech to complete (lines 158-162)
-            while (seh_me.PImp.Data && pVTable->IsPerformingScriptTask(seh_me.PImp.Data))
-            {
+            while (pExpert && pVTable->IsPerformingScriptTask(pExpert)) {
                 NewScriptFrame_API(m_pGameInterface);
-                if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe)) {
-                    break;  // Game is terminating, exit speech loop
-                }
+                if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) break;
             }
-        }
-
-        // Check for termination one more time before cleanup
-        if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe)) {
-            break;
         }
 
     } while (false);
 
-    // Step 9: Cleanup (matches lines 163-170 and other cleanup points)
-    // The order matters: unpause world, then clean up and destruct objects.
-
+    // STEP 7: Cleanup (Following the "Competitor" retail assembly EXACTLY)
     if (worldPaused) {
         PauseAllNonScriptedEntities_API(m_pGameInterface, false);
     }
-
     if (movieStarted) {
-        // ======================= THE RETAIL FIX =======================
-        // The retail assembly shows an explicit call to a cleanup function
-        // for the movie object's internal data BEFORE its destructor is called.
-        // This prevents a resource leak and memory corruption.
         if (CleanupMoviePImp_API) {
-            CleanupMoviePImp_API(&speech_movie);
+            CleanupMoviePImp_API(&speech_movie.pImp);  // THE FIX
         }
-        // ==============================================================
-
+        // Use the generic destructor for the movie object.
         CBaseObject_Destroy_API(&speech_movie);
     }
-
-    // Always destroy seh_me (the game's destructor handles its PImp cleanup implicitly
-    // when script control is released, so no explicit cleanup call is needed for it).
-    CBaseObject_Destroy_API(&seh_me);
+    if (controlAcquired) {
+        // Use the generic destructor for the script control handle.
+        CBaseObject_Destroy_API(&seh_me);
+    }
 }
 
 std::string LuaEntityAPI::GetDataString(CScriptThing* pMe) {
@@ -179,6 +167,18 @@ std::string LuaEntityAPI::GetDataString(CScriptThing* pMe) {
         }
     }
     return "";
+}
+
+// ADD THIS NEW FUNCTION IMPLEMENTATION
+void LuaEntityAPI::SetReadableText(CScriptThing* pMe, const std::string& textTag)
+{
+    if (!m_pGameInterface || !pMe || !SetReadableObjectTextTag_API)
+    {
+        return;
+    }
+    // Use the FableString RAII wrapper to handle CCharString creation and destruction
+    FableString fsTextTag(textTag.c_str());
+    SetReadableObjectTextTag_API(m_pGameInterface, pMe, fsTextTag);
 }
 
 void LuaEntityAPI::TakeExclusiveControl(CScriptThing* pMe)

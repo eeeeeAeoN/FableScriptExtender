@@ -118,6 +118,7 @@ tPause Pause_API = nullptr;
 tStartMovieSequence StartMovieSequence_API = nullptr;
 tFixMovieSequenceCamera FixMovieSequenceCamera_API = nullptr;
 tPauseAllNonScriptedEntities PauseAllNonScriptedEntities_API = nullptr;
+tSetReadableObjectTextTag          SetReadableObjectTextTag_API = nullptr;
 
 // --- NEW AI CONTROL API DEFINITIONS ---
 tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API = nullptr;
@@ -262,6 +263,8 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     EntitySetDeedReactionsEnabled_API = (tEntitySetDeedReactionsEnabled)pVTable[595];      // Offset 0x94C
 
     GetActiveQuestName_API = (tGetActiveQuestName)pVTable[655];   // 0xA3C
+
+    SetReadableObjectTextTag_API = (tSetReadableObjectTextTag)pVTable[714]; // Offset 0xB28
 
     LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
 }

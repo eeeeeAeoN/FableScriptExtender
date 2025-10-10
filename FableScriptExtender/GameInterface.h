@@ -137,6 +137,7 @@ typedef void(__thiscall* tEntitySetStategroupEnabled)(CGameScriptInterfaceBase* 
 typedef void(__thiscall* tEntitySetAllStategroupsEnabled)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bEnabled);
 typedef void(__thiscall* tEntitySetOpinionReactionsEnabled)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bEnabled);
 typedef void(__thiscall* tEntitySetDeedReactionsEnabled)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bEnabled);
+typedef void(__thiscall* tSetReadableObjectTextTag)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pTextTag);
 
 
 // --- Global Function Pointer Declarations (Extern) ---
@@ -256,6 +257,7 @@ extern tPause                         Pause_API;
 extern tStartMovieSequence            StartMovieSequence_API;
 extern tFixMovieSequenceCamera        FixMovieSequenceCamera_API;
 extern tPauseAllNonScriptedEntities   PauseAllNonScriptedEntities_API;
+extern tSetReadableObjectTextTag          SetReadableObjectTextTag_API;
 
 // --- NEW EXTERN DECLARATIONS FOR AI CONTROL ---
 extern tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API;

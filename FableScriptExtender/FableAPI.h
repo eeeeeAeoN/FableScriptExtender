@@ -77,20 +77,21 @@ struct CScriptGameResourceObjectBase {
 };
 
 // Correct CScriptGameResourceObjectScriptedThingBase structure (sizeof=0x10)
+// Correct CScriptGameResourceObjectScriptedThingBase structure (sizeof=0x10)
 struct CScriptGameResourceObjectScriptedThingBase : CScriptGameResourceObjectBase {
     // Base class: 0x8 bytes (VTable + BaseData)
-    CCountedPointer<CScriptGameResourceObjectScriptedThingBase> PImp;  // 0x08-0x0F
 
-    // Helper accessors for backwards compatibility
-    void* GetPImpData() const { return PImp.Data; }
-    CCPPointerInfo* GetPImpInfo() const { return PImp.Info; }
+    // ADD THIS COUNTED POINTER
+    CCountedPointer<CScriptGameResourceObjectScriptedThingBase> pImp;  // 0x08-0x0F
 };
 
 // Correct CScriptGameResourceObjectMovieBase structure (sizeof=0x10)
 // It has the same layout as CScriptGameResourceObjectScriptedThingBase
 struct CScriptGameResourceObjectMovieBase : CScriptGameResourceObjectBase {
     // Base class: 0x8 bytes (VTable + BaseData)
-    CCountedPointer<CScriptGameResourceObjectMovieBase> PImp;  // 0x08-0x0F
+
+    // ADD THIS COUNTED POINTER
+    CCountedPointer<CScriptGameResourceObjectMovieBase> pImp;  // 0x08-0x0F
 };
 
 struct CScriptThing {
@@ -277,6 +278,8 @@ extern tCCharString_ToConstChar        CCharString_ToConstChar_API;
 extern tCCharString_OperatorPlus       CCharString_OperatorPlus_API;
 extern tGFCharStringToInt              GFCharStringToInt_API;
 extern tGFIntToCharString              GFIntToCharString_API;
+
+extern void** g_pCScriptGameResourceObjectScriptedThingBaseVTable;
 
 
 // --- FableString RAII Wrapper ---

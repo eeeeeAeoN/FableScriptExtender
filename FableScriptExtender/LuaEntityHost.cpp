@@ -16,7 +16,7 @@ void LuaEntityHost::Destructor(bool bDelete) {
 // --- Game's Main Loop (VTable[1]) ---
 // This backend Main is now universal and contains no logic specific to AI entities.
 void LuaEntityHost::Main() {
-    // Universal safety check: Always check if the game is shutting down first.
+    // Universal safety check
     if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(this)) {
         return;
     }
@@ -28,7 +28,15 @@ void LuaEntityHost::Main() {
             return;
         }
 
+        // --- NEW DEBUGGING ---
+        LogToFile("    [DEBUG] LuaEntityHost::Main: ENTERING call to Lua script '" + pData->scriptName + "'.");
+
         sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
+
+        // --- NEW DEBUGGING ---
+        LogToFile("    [DEBUG] LuaEntityHost::Main: EXITED call to Lua script '" + pData->scriptName + "'.");
+
+
         if (!result.valid()) {
             if (!pData->errorLogged) {
                 sol::error err = result;
