@@ -16,9 +16,18 @@ void LuaQuestState::Log(const std::string& message) {
     }
 }
 
+// This version now calls the new, more specific version with a default region.
 void LuaQuestState::CreateThread(const std::string& luaFunctionName) {
     if (m_pParentHost) {
-        m_pParentHost->CreateThread(luaFunctionName);
+        // Call the new function with the default "Class" region
+        m_pParentHost->CreateThread(luaFunctionName, "Class");
+    }
+}
+
+// This is the new implementation that takes the region name.
+void LuaQuestState::CreateThread(const std::string& luaFunctionName, const std::string& regionName) {
+    if (m_pParentHost) {
+        m_pParentHost->CreateThread(luaFunctionName, regionName);
     }
 }
 

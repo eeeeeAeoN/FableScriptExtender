@@ -15,6 +15,7 @@ public:
     // --- Core Methods for Lua ---
     void Log(const std::string& message);
     void CreateThread(const std::string& luaFunctionName);
+    void CreateThread(const std::string& luaFunctionName, const std::string& regionName); // Add this new version
     bool Wait(float seconds);
 
     // --- Game API Wrappers ---

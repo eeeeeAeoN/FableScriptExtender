@@ -31,7 +31,12 @@ void LuaManager::Initialize() {
 
     // Bind core methods
     questState_type["Log"] = &LuaQuestState::Log;
-    questState_type["CreateThread"] = &LuaQuestState::CreateThread;
+    questState_type["CreateThread"] = sol::overload(
+        // Case 1: User provides function name and region
+        [](LuaQuestState& self, const std::string& func, const std::string& region) { self.CreateThread(func, region); },
+        // Case 2: User only provides function name (defaults to "Class")
+        [](LuaQuestState& self, const std::string& func) { self.CreateThread(func); }
+    );
     questState_type["Wait"] = &LuaQuestState::Wait;
     questState_type["GetHero"] = &LuaQuestState::GetHero;
     questState_type["CreateEffectOnThing"] = &LuaQuestState::CreateEffectOnThing;

@@ -111,15 +111,33 @@ struct CScriptBase_Retail {
     char unknown_padding[60];
 };
 
-struct CSpawnedFunc {
-    void** pVTable;
-    char unknown_padding1[48];
-    void* pThunkToMain;
-    CScriptBase_Retail* pOwnerScript;
-};
-
 struct CCharString {
     void* pStringData;
+};
+
+struct CSpawnedFunc {
+    // --- Base Class Data ---
+    void** pVTable;                 // 0x00
+    char unknown_base_padding[16];  // 0x04 
+
+    // --- CSpawnedFuncBase Members ---
+    unsigned int ID;                // 0x14 - Set by constructor, likely unused
+    int LastScriptFrame;            // 0x18 - Set by constructor, likely unused
+    int CurrentScriptFrame;         // 0x1C - Set by constructor, likely unused
+    CCharString Name;               // 0x20 - Set by constructor
+
+    // --- The crucial, confirmed member ---
+    CCharString AssociatedRegionName; // 0x24 - Set by AddSpawnedFunction
+
+    bool FuncPaused;                // 0x28
+    bool Interrupted;               // 0x29
+    char unknown_padding[2];        // 0x2A
+    void* pPredicateData;           // 0x2C - CCountedPointer Data
+    void* pPredicateInfo;           // 0x30 - CCountedPointer Info
+
+    // --- Members set by your code ---
+    void* pThunkToMain;             // 0x34 
+    CScriptBase_Retail* pOwnerScript; // 0x38 
 };
 
 typedef void* (__fastcall* tScriptAllocFunc)(CScriptDataBase*, CGameScriptInterfaceBase*);

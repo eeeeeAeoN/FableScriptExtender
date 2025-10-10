@@ -33,7 +33,8 @@ public:
     LuaQuestState* GetQuestState() { return m_pQuestState.get(); }
 
     // --- Threading ---
-    void CreateThread(const std::string& luaFunctionName);
+    // NEW
+    void CreateThread(const std::string& luaFunctionName, const std::string& regionName = "Class");
     template<int N> void ThreadRunner();
 
 private:

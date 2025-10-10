@@ -71,7 +71,7 @@ void LuaQuestHost::Main() {
     }
 }
 
-void LuaQuestHost::CreateThread(const std::string& luaFunctionName) {
+void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName) {
     if (m_threadCount >= MAX_QUEST_THREADS) { LogToFile("!!! ERROR: Max threads reached for '" + m_scriptName + "'"); return; }
     int threadIndex = m_threadCount++;
     m_threadFunctions[threadIndex] = luaFunctionName;
@@ -82,9 +82,9 @@ void LuaQuestHost::CreateThread(const std::string& luaFunctionName) {
         pFunc->pVTable = ASLR<void**>(0x12F5C24);
         pFunc->pThunkToMain = GetMemberFunctionAddress(g_threadRunnerPool[threadIndex]);
         pFunc->pOwnerScript = &this->base;
-        FableString section("Class");
+        FableString section(regionName.c_str()); // <-- THE FIX
         AddSpawnedFunction_func(&this->base, pFunc, section);
-        LogToFile("    Thread '" + luaFunctionName + "' registered in slot #" + std::to_string(threadIndex));
+        LogToFile("    Thread '" + luaFunctionName + "' registered in slot #" + std::to_string(threadIndex) + " for region '" + regionName + "'");
     }
 }
 
