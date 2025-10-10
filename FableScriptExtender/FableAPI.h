@@ -52,29 +52,50 @@ struct CScriptDataBase;
 class LuaQuestHost;
 class LuaEntityHost;
 
+// Forward declaration for self-referential pointer
+struct CScriptGameResourceObjectScriptedThingBase;
+
+// Correct CCPPointerInfo structure (sizeof=0xC)
 struct CCPPointerInfo {
-    int RefCount;
-    void* DeleteFunc;
-    void* Data;
+    unsigned int RefCount;                          // 0x00
+    void(__fastcall* DeleteFunc)(void*);          // 0x04
+    void* Data;                                     // 0x08
 };
-struct CImp {
-    void* Data;
-    CCPPointerInfo* Info;
+
+// Correct CCountedPointer structure (sizeof=0x8)
+template<typename T>
+struct CCountedPointer {
+    T* Data;                                        // 0x00
+    CCPPointerInfo* Info;                          // 0x04
 };
+
+// Base class for script objects (sizeof=0x8)
+// This contains VTable and likely one other pointer/value
+struct CScriptGameResourceObjectBase {
+    void** pVTable;                                 // 0x00
+    void* BaseData;                                 // 0x04 (could be another pointer or padding)
+};
+
+// Correct CScriptGameResourceObjectScriptedThingBase structure (sizeof=0x10)
+struct CScriptGameResourceObjectScriptedThingBase : CScriptGameResourceObjectBase {
+    // Base class: 0x8 bytes (VTable + BaseData)
+    CCountedPointer<CScriptGameResourceObjectScriptedThingBase> PImp;  // 0x08-0x0F
+
+    // Helper accessors for backwards compatibility
+    void* GetPImpData() const { return PImp.Data; }
+    CCPPointerInfo* GetPImpInfo() const { return PImp.Info; }
+};
+
+// Correct CScriptGameResourceObjectMovieBase structure (sizeof=0x10)
+// It has the same layout as CScriptGameResourceObjectScriptedThingBase
+struct CScriptGameResourceObjectMovieBase : CScriptGameResourceObjectBase {
+    // Base class: 0x8 bytes (VTable + BaseData)
+    CCountedPointer<CScriptGameResourceObjectMovieBase> PImp;  // 0x08-0x0F
+};
+
 struct CScriptThing {
     void** pVTable;
-    CImp pImp;
-};
-
-
-struct CScriptGameResourceObjectMovieBase {};
-
-class CScriptGameResourceObjectScriptedThingBase {
-public:
-    void** pVTable;     // 0x00
-    void* BaseUnknown;  // 0x04 - padding/unknown base class member
-    void* PImp_Data;    // 0x08
-    void* PImp_Info;    // 0x0C
+    CCountedPointer<CScriptGameResourceObjectScriptedThingBase> pImp;
 };
 
 extern void** g_pCScriptThingVTable;
@@ -174,7 +195,6 @@ typedef void* (__thiscall* tCBaseObject_AssignmentOperator)(void* This, const vo
 typedef void* (__thiscall* tCBaseObject_Destructor)(void* This);
 typedef void(__thiscall* tCleanupPImp)(void* This);
 
-// THE FIX: Renamed and added the two helper functions
 typedef bool(__thiscall* tInitScriptObjectHelper1)(CScriptGameResourceObjectScriptedThingBase* This);
 typedef void(__thiscall* tInitScriptObjectHelper2)(CScriptGameResourceObjectScriptedThingBase* This);
 
@@ -222,10 +242,9 @@ extern tStdMap_Destructor StdMap_Destroy_API;
 extern tCBaseObject_Constructor CBaseObject_Construct_API;
 extern tCBaseObject_AssignmentOperator CBaseObject_Assign_API;
 extern tCBaseObject_Destructor CBaseObject_Destroy_API;
-extern void** g_pMovieObjectVTable; // VTable for the movie object
+extern void** g_pMovieObjectVTable;
 extern tCleanupPImp CleanupMoviePImp_API;
 
-// THE FIX: Renamed and added the two helper functions
 extern tInitScriptObjectHelper1 InitScriptObjectHelper1_API;
 extern tInitScriptObjectHelper2 InitScriptObjectHelper2_API;
 

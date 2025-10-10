@@ -80,7 +80,7 @@
     <ClInclude Include="..\Vendor\lua\lundump.h" />
     <ClInclude Include="..\Vendor\lua\lvm.h" />
     <ClInclude Include="..\Vendor\lua\lzio.h" />
-    <ClInclude Include="CScriptThingVTable.h" />
+    <ClInclude Include="EntityScriptingAPI.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="FableAPI.h" />
     <ClInclude Include="GameInterface.h" />

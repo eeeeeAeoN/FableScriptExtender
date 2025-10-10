@@ -129,7 +129,7 @@
     <ClInclude Include="resource.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="CScriptThingVTable.h">
+    <ClInclude Include="EntityScriptingAPI.h">
       <Filter>Source Files</Filter>
     </ClInclude>
     <ClInclude Include="LuaEntityAPI.h">

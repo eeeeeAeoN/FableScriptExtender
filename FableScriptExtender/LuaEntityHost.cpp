@@ -81,6 +81,7 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const 
 {
     this->pVTable = g_LuaEntityHostVTable;
     memcpy(&this->m_Me, thing, sizeof(CScriptThing));
+    // Fixed: Use correct member name 'pImp' instead of 'PImp'
     if (this->m_Me.pImp.Info) {
         this->m_Me.pImp.Info->RefCount++;
     }

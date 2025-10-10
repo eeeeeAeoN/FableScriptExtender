@@ -5,7 +5,7 @@
 
 // --- Forward Declarations for new game types ---
 struct CScriptThing;
-class CScriptGameResourceObjectScriptedThingBase;
+struct CScriptGameResourceObjectScriptedThingBase;  // Changed from 'class' to 'struct'
 enum EScriptAIPriority;
 enum EHeroAbility;
 struct C3DVector;

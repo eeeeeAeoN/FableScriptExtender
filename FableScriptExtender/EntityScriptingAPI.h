@@ -178,3 +178,55 @@ struct CScriptThingVTable
     tCScriptThing_IsNull                                        IsNull;                                                 // 0x134 (Index 77)
     tCScriptThing_IsInputTypeWithButton                         IsInputTypeWithButton;                                  // 0x138 (Index 78)
 };
+
+// Forward declarations
+struct CScriptThing;
+struct C3DVector;
+struct CScriptGameResourceObjectScriptedThingBase;
+
+enum ETextGroupSelectionMethod {
+    GROUP_SELECT_FIRST = 0,
+    GROUP_SELECT_RANDOM = 1,
+    GROUP_SELECT_RANDOM_NO_REPEAT = 2,
+    GROUP_SELECT_SEQUENTIAL = 3
+};
+
+enum EScriptEntityMoveType {
+    SCRIPT_ENTITY_MOVE_WALK = 0,
+    SCRIPT_ENTITY_MOVE_RUN = 1,
+    SCRIPT_ENTITY_MOVE_SPRINT = 2
+};
+
+// The complete VTable for CScriptGameResourceObjectScriptedThingBase (sizeof=0x78 / 30 functions)
+struct CScriptGameResourceObjectScriptedThingBaseVTable {
+    void(__thiscall* Destructor)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                           // 0x00 (Index 0)
+    void(__thiscall* Validate)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                             // 0x04 (Index 1)
+    void(__thiscall* SummonerLightningOrbAttackTarget)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget);                                       // 0x08 (Index 2)
+    void(__thiscall* FireProjectileWeaponAtTarget)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget);                                           // 0x0C (Index 3)
+    void(__thiscall* MoveToPosition)(CScriptGameResourceObjectScriptedThingBase* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, bool b1, bool b2); // 0x10 (Index 4)
+    void(__thiscall* MoveToThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing, float radius, EScriptEntityMoveType moveType, bool b1, bool b2, bool b3, bool b4); // 0x14 (Index 5)
+    void(__thiscall* FollowPreCalculatedRoute)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, bool b1, bool b2); // 0x18 (Index 6)
+    void(__thiscall* FollowThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing, float distance, bool b1);                                    // 0x1C (Index 7)
+    void(__thiscall* StopFollowingThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing);                                                      // 0x20 (Index 8)
+    bool(__thiscall* IsFollowActionRunning)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing);                                                   // 0x24 (Index 9)
+    void(__thiscall* ClearCommands)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                       // 0x28 (Index 10)
+    void(__thiscall* WaitWhilePerformingTasks)(CScriptGameResourceObjectScriptedThingBase* This);                                                                            // 0x2C (Index 11)
+    CScriptThing* (__thiscall* GetScriptThing)(CScriptGameResourceObjectScriptedThingBase* This, CScriptThing* pResult);                                                      // 0x30 (Index 12)
+    void(__thiscall* Speak)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, const char* dialogueKey, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3); // 0x34 (Index 13)
+    void(__thiscall* SpeakWithID)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, unsigned int dialogueID, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3); // 0x38 (Index 14)
+    void(__thiscall* AskHeroQuestion)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pHero, const char* questionKey, const CCharString* pOption1, const CCharString* pOption2, const CCharString* pOption3, bool b1, bool b2); // 0x3C (Index 15)
+    void(__thiscall* Converse)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptGameResourceObjectScriptedThingBase* pOther, const char* dialogueKey);        // 0x40 (Index 16)
+    void(__thiscall* PerformExpression)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, const CCharString* pExpressionName);                 // 0x44 (Index 17)
+    void(__thiscall* PlayAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnimName, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6, bool b7); // 0x48 (Index 18)
+    void(__thiscall* PlayCombatAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnimName, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6); // 0x4C (Index 19)
+    void(__thiscall* PlayLoopingAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnimName, int loopCount, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6, bool b7); // 0x50 (Index 20)
+    void(__thiscall* ClearAllActions)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                     // 0x54 (Index 21)
+    void(__thiscall* ClearAllActionsIncludingLoopingAnimations)(CScriptGameResourceObjectScriptedThingBase* This);                                                          // 0x58 (Index 22)
+    void(__thiscall* MoveToAndPickUpGenericBox)(CScriptGameResourceObjectScriptedThingBase* This, CScriptThing* pBox, EScriptEntityMoveType moveType, bool b1);            // 0x5C (Index 23)
+    void(__thiscall* DropGenericBox)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                      // 0x60 (Index 24)
+    void(__thiscall* UnsheatheWeapons)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                    // 0x64 (Index 25)
+    bool(__thiscall* IsPerformingScriptTask)(CScriptGameResourceObjectScriptedThingBase* This);                                                                             // 0x68 (Index 26)
+    bool(__thiscall* IsFollowingThing)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                    // 0x6C (Index 27)
+    void(__thiscall* WaitForEntityToFinishPerformingTasks)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptGameResourceObjectScriptedThingBase* pOther);    // 0x70 (Index 28)
+    void(__thiscall* Wait)(CScriptGameResourceObjectScriptedThingBase* This, float seconds);                                                                                 // 0x74 (Index 29)
+};

@@ -43,7 +43,10 @@ void LuaQuestHost::Init() {
         sol::protected_function luaInit = m_env["Init"];
         if (luaInit.valid()) {
             sol::protected_function_result result = luaInit(this->m_pQuestState.get());
-            if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + m_scriptName + "': " + std::string(err.what())); }
+            if (!result.valid()) {
+                sol::error err = result;
+                LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + m_scriptName + "': " + std::string(err.what()));
+            }
         }
     }
     catch (const std::exception& e) {
@@ -57,7 +60,10 @@ void LuaQuestHost::Main() {
         sol::protected_function luaMain = m_env["Main"];
         if (luaMain.valid()) {
             sol::protected_function_result result = luaMain(this->m_pQuestState.get());
-            if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + m_scriptName + "': " + std::string(err.what())); }
+            if (!result.valid()) {
+                sol::error err = result;
+                LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + m_scriptName + "': " + std::string(err.what()));
+            }
         }
     }
     catch (const std::exception& e) {
@@ -97,11 +103,16 @@ template<int N> void LuaQuestHost::ThreadRunner() {
             sol::protected_function luaFunc = m_env[funcName];
             if (luaFunc.valid()) {
                 sol::protected_function_result result = luaFunc(this->m_pQuestState.get());
-                if (!result.valid()) { sol::error err = result; LogToFile("!!! LUA RUNTIME ERROR in thread '" + funcName + "': " + std::string(err.what())); }
+                if (!result.valid()) {
+                    sol::error err = result;
+                    LogToFile("!!! LUA RUNTIME ERROR in thread '" + funcName + "': " + std::string(err.what()));
+                }
             }
         }
     }
-    catch (const std::exception& e) { LogToFile("!!!!!!!!!! C++ EXCEPTION in ThreadRunner !!!!!!!!!!"); }
+    catch (const std::exception&) {
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in ThreadRunner !!!!!!!!!!");
+    }
 }
 
 // Explicitly instantiate the template functions so the linker can find them.
