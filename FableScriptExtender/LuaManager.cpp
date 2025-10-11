@@ -37,6 +37,10 @@ void LuaManager::Initialize() {
     cscriptThing_type["TakeExclusiveControl"] = [&](CScriptThing* pMe) { m_entityAPI.TakeExclusiveControl(pMe); };
     cscriptThing_type["SetReadableText"] = [&](CScriptThing* pMe, const std::string& textTag) { m_entityAPI.SetReadableText(pMe, textTag); };
     cscriptThing_type["MakeBehavioral"] = [&](CScriptThing* pMe) { m_entityAPI.MakeBehavioral(pMe); };
+    cscriptThing_type["MsgIsPresentedWithItem"] = [&](CScriptThing* pMe, sol::this_state s) { return m_entityAPI.MsgIsPresentedWithItem(pMe, s); };
+    cscriptThing_type["MsgIsHitByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.MsgIsHitByHero(pMe); };
+    cscriptThing_type["MsgIsHitByAnySpecialAbilityFromHero"] = [&](CScriptThing* pMe) { return m_entityAPI.MsgIsHitByAnySpecialAbilityFromHero(pMe); };
+    cscriptThing_type["MsgIsHitByHealLifeFromHero"] = [&](CScriptThing* pMe) { return m_entityAPI.MsgIsHitByHealLifeFromHero(pMe); };
 
     // CORRECT THE BINDINGS FOR IsNull and GetPos to use the same lambda pattern
     cscriptThing_type["IsNull"] = [&](CScriptThing* pMe) { return m_entityAPI.IsNull(pMe); };
@@ -104,6 +108,20 @@ void LuaManager::Initialize() {
     questState_type["CreateCreatureNearby"] = &LuaQuestState::CreateCreatureNearby;
     questState_type["EntitySetAllStategroupsEnabled"] = &LuaQuestState::EntitySetAllStategroupsEnabled;
     questState_type["CreateEffectAtPos"] = &LuaQuestState::CreateEffectAtPos;
+
+    questState_type["EntitySetAsKillable"] = &LuaQuestState::EntitySetAsKillable;
+    questState_type["EntitySetOpinionReactionMask"] = &LuaQuestState::EntitySetOpinionReactionMask;
+    questState_type["SetThingHasInformation"] = &LuaQuestState::SetThingHasInformation;
+    questState_type["EntitySetFacingAngleTowardsThing"] = &LuaQuestState::EntitySetFacingAngleTowardsThing;
+    questState_type["GiveHeroYesNoQuestion"] = &LuaQuestState::GiveHeroYesNoQuestion;
+    questState_type["MsgIsQuestionAnsweredYesOrNo"] = &LuaQuestState::MsgIsQuestionAnsweredYesOrNo;
+    questState_type["TakeObjectFromHero"] = &LuaQuestState::TakeObjectFromHero;
+    questState_type["GiveHeroGold"] = &LuaQuestState::GiveHeroGold;
+    questState_type["GiveHeroMorality"] = &LuaQuestState::GiveHeroMorality;
+    questState_type["GiveHeroExperience"] = &LuaQuestState::GiveHeroExperience;
+    questState_type["ClearThingHasInformation"] = &LuaQuestState::ClearThingHasInformation;
+    questState_type["FadeScreenOut"] = &LuaQuestState::FadeScreenOut;
+    questState_type["FadeScreenIn"] = &LuaQuestState::FadeScreenIn;
 
     // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;

@@ -277,6 +277,59 @@ bool LuaEntityAPI::IsKilledByHero(CScriptThing* pMe) {
     return result;
 }
 
+// ADD THESE NEW IMPLEMENTATIONS
+bool LuaEntityAPI::MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s) {
+    if (!pMe) return false;
+    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pImp || !pImp->pVTable) return false;
+    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+
+    CCharString result = { 0 };
+    // MsgIsPresentedWithItem is at vtable index 35
+    bool wasPresented = pVTable->MsgIsPresentedWithItem(pImp, &result);
+    if (wasPresented) {
+        sol::state_view lua(s);
+        const char* text = CCharString_ToConstChar_API(&result);
+        if (text) {
+            // Store the item name in a shared location for Lua to retrieve
+            lua.set("g_PresentedItemName", std::string(text));
+        }
+        CCharString_Destroy(&result);
+    }
+    return wasPresented;
+}
+
+bool LuaEntityAPI::MsgIsHitByHero(CScriptThing* pMe) {
+    if (!pMe) return false;
+    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pImp || !pImp->pVTable) return false;
+    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    FableString heroName("SCRIPT_NAME_HERO");
+    // MsgIsHitBy is at vtable index 21
+    return pVTable->MsgIsHitBy(pImp, heroName);
+}
+
+// ADD THIS MISSING FUNCTION BODY
+bool LuaEntityAPI::MsgIsHitByAnySpecialAbilityFromHero(CScriptThing* pMe) {
+    if (!pMe) return false;
+    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pImp || !pImp->pVTable) return false;
+    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    FableString heroName("SCRIPT_NAME_HERO");
+    // MsgIsHitByAnySpecialAbilityFrom is at vtable index 42
+    return pVTable->MsgIsHitByAnySpecialAbilityFrom(pImp, heroName);
+}
+
+bool LuaEntityAPI::MsgIsHitByHealLifeFromHero(CScriptThing* pMe) {
+    if (!pMe) return false;
+    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pImp || !pImp->pVTable) return false;
+    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    FableString heroName("SCRIPT_NAME_HERO");
+    // MsgIsHitBySpecialAbilityFrom is at vtable index 41
+    // HERO_ABILITY_HEAL_LIFE_SPELL is an enum value, likely 30 based on game data
+    return pVTable->MsgIsHitBySpecialAbilityFrom(pImp, (EHeroAbility)30, heroName);
+}
 
 void LuaEntityAPI::TakeExclusiveControl(CScriptThing* pMe)
 {

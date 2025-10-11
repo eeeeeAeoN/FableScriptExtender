@@ -68,6 +68,20 @@ public:
     void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
     void CreateEffectAtPos(const std::string& effectName, sol::table position);
 
+    void EntitySetAsKillable(CScriptThing* pThing, bool isKillable);
+    void EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName);
+    void SetThingHasInformation(CScriptThing* pThing, bool hasInfo);
+    void EntitySetFacingAngleTowardsThing(CScriptThing* pThing, CScriptThing* pTarget);
+    void GiveHeroYesNoQuestion(const std::string& question, const std::string& yes, const std::string& no);
+    int  MsgIsQuestionAnsweredYesOrNo();
+    void TakeObjectFromHero(const std::string& objectDefName);
+    void GiveHeroGold(int amount);
+    void GiveHeroMorality(float amount);
+    void GiveHeroExperience(int amount);
+    void ClearThingHasInformation(CScriptThing* pThing);
+    void FadeScreenOut(float fadeTime, float holdTime);
+    void FadeScreenIn();
+
     // --- State Management ---
     sol::object GetStateValue(const std::string& key, sol::this_state s);
     void SetStateValue(const std::string& key, sol::object value);

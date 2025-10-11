@@ -126,6 +126,21 @@ tGetHealth                     GetHealth_API = nullptr;
 tEntitySetAsDrawable           EntitySetAsDrawable_API = nullptr;
 tGiveHeroObject                GiveHeroObject_API = nullptr;
 
+// ADD THESE NEW DEFINITIONS
+tEntitySetAsKillable           EntitySetAsKillable_API = nullptr;
+tEntitySetOpinionReactionMask  EntitySetOpinionReactionMask_API = nullptr;
+tSetThingHasInformation        SetThingHasInformation_API = nullptr;
+tEntitySetFacingAngleTowardsThing EntitySetFacingAngleTowardsThing_API = nullptr;
+tGiveHeroYesNoQuestion         GiveHeroYesNoQuestion_API = nullptr;
+tMsgIsQuestionAnsweredYesOrNo  MsgIsQuestionAnsweredYesOrNo_API = nullptr;
+tTakeObjectFromHero            TakeObjectFromHero_API = nullptr;
+tGiveHeroGold                  GiveHeroGold_API = nullptr;
+tGiveHeroMorality              GiveHeroMorality_API = nullptr;
+tGiveHeroExperience            GiveHeroExperience_API = nullptr;
+tClearThingHasInformation      ClearThingHasInformation_API = nullptr;
+tFadeScreenOut                 FadeScreenOut_API = nullptr;
+tFadeScreenIn                  FadeScreenIn_API = nullptr;
+
 // --- NEW AI CONTROL API DEFINITIONS ---
 tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API = nullptr;
 tEntitySetAllStategroupsEnabled    EntitySetAllStategroupsEnabled_API = nullptr;
@@ -283,6 +298,26 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     GetActiveQuestName_API = (tGetActiveQuestName)pVTable[655];   // 0xA3C
 
     SetReadableObjectTextTag_API = (tSetReadableObjectTextTag)pVTable[714]; // Offset 0xB28
+
+
+    MsgIsQuestionAnsweredYesOrNo_API = (tMsgIsQuestionAnsweredYesOrNo)pVTable[39]; // 0x9C
+    GiveHeroYesNoQuestion_API = (tGiveHeroYesNoQuestion)pVTable[114]; // 0x1C8
+    GiveHeroObject_API = (tGiveHeroObject)pVTable[121]; // 0x1E4
+    TakeObjectFromHero_API = (tTakeObjectFromHero)pVTable[125]; // 0x1F4
+    GiveHeroGold_API = (tGiveHeroGold)pVTable[126]; // 0x1F8
+    GiveHeroExperience_API = (tGiveHeroExperience)pVTable[128]; // 0x200
+    GiveHeroMorality_API = (tGiveHeroMorality)pVTable[156]; // 0x270
+    GetHealth_API = (tGetHealth)pVTable[264]; // 0x420
+    SetThingHasInformation_API = (tSetThingHasInformation)pVTable[360]; // 0x5A0
+    ClearThingHasInformation_API = (tClearThingHasInformation)pVTable[361]; // 0x5A4
+    FadeScreenOut_API = (tFadeScreenOut)pVTable[373]; // 0x5D4
+    FadeScreenIn_API = (tFadeScreenIn)pVTable[374]; // 0x5D8
+    EntitySetTargetable_API = (tEntitySetTargetable)pVTable[469]; // 0x754
+    EntityTeleportToThing_API = (tEntityTeleportToThing)pVTable[472]; // 0x760
+    EntitySetFacingAngleTowardsThing_API = (tEntitySetFacingAngleTowardsThing)pVTable[475]; // 0x76C
+    EntitySetAsKillable_API = (tEntitySetAsKillable)pVTable[517]; // 0x814
+    EntitySetAsDrawable_API = (tEntitySetAsDrawable)pVTable[511]; // 0x7FC
+    EntitySetOpinionReactionMask_API = (tEntitySetOpinionReactionMask)pVTable[611]; // 0x98C
 
     LogToFile("--- Game Interface API (All Batches) Initialized Successfully ---");
 }

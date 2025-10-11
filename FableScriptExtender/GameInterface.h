@@ -13,6 +13,10 @@ struct C2DVector;
 struct CRGBColour;
 struct CScriptGameResourceObjectMovieBase;
 
+struct CRGBColour {
+    unsigned char R, G, B, A;
+};
+
 
 // --- CGameScriptInterface VTable Function Typedefs ---
 
@@ -150,6 +154,21 @@ typedef void(__thiscall* tGiveHeroObject)(CGameScriptInterfaceBase* This, const 
 
 typedef void(__thiscall* tDeactivateQuest)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, unsigned int unknown);
 
+// ADD ALL OF THESE NEW TYPEDEFS
+typedef void(__thiscall* tEntitySetAsKillable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bKillable, bool bUnknown);
+typedef void(__thiscall* tEntitySetOpinionReactionMask)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pMaskName);
+typedef void(__thiscall* tSetThingHasInformation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bHasInfo, bool bUnknown1, bool bUnknown2);
+typedef void(__thiscall* tEntitySetFacingAngleTowardsThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CScriptThing* pTarget, bool bUnknown);
+typedef void(__thiscall* tGiveHeroYesNoQuestion)(CGameScriptInterfaceBase* This, const CCharString* pQuestionText, const CCharString* pYesText, const CCharString* pNoText, const CCharString* pUnknown, bool bUnknown);
+typedef int(__thiscall* tMsgIsQuestionAnsweredYesOrNo)(CGameScriptInterfaceBase* This);
+typedef void(__thiscall* tTakeObjectFromHero)(CGameScriptInterfaceBase* This, const CCharString* pObjectDefName);
+typedef void(__thiscall* tGiveHeroGold)(CGameScriptInterfaceBase* This, int amount);
+typedef void(__thiscall* tGiveHeroMorality)(CGameScriptInterfaceBase* This, float amount);
+typedef void(__thiscall* tGiveHeroExperience)(CGameScriptInterfaceBase* This, int amount);
+typedef void(__thiscall* tClearThingHasInformation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
+typedef bool(__thiscall* tFadeScreenOut)(CGameScriptInterfaceBase* This, float fFadeTime, float fHoldTime, CRGBColour color);
+typedef void(__thiscall* tFadeScreenIn)(CGameScriptInterfaceBase* This);
+
 // --- Global Function Pointer Declarations (Extern) ---
 
 // (Batches 1-4 are here)
@@ -270,6 +289,21 @@ extern tPauseAllNonScriptedEntities   PauseAllNonScriptedEntities_API;
 extern tSetCreatureGeneratorsEnabled  SetCreatureGeneratorsEnabled_API;
 extern tIsObjectInThingsPossession    IsObjectInThingsPossession_API;
 extern tSetReadableObjectTextTag          SetReadableObjectTextTag_API;
+
+// ADD ALL OF THESE NEW EXTERNS
+extern tEntitySetAsKillable           EntitySetAsKillable_API;
+extern tEntitySetOpinionReactionMask  EntitySetOpinionReactionMask_API;
+extern tSetThingHasInformation        SetThingHasInformation_API;
+extern tEntitySetFacingAngleTowardsThing EntitySetFacingAngleTowardsThing_API;
+extern tGiveHeroYesNoQuestion         GiveHeroYesNoQuestion_API;
+extern tMsgIsQuestionAnsweredYesOrNo  MsgIsQuestionAnsweredYesOrNo_API;
+extern tTakeObjectFromHero            TakeObjectFromHero_API;
+extern tGiveHeroGold                  GiveHeroGold_API;
+extern tGiveHeroMorality              GiveHeroMorality_API;
+extern tGiveHeroExperience            GiveHeroExperience_API;
+extern tClearThingHasInformation      ClearThingHasInformation_API;
+extern tFadeScreenOut                 FadeScreenOut_API;
+extern tFadeScreenIn                  FadeScreenIn_API;
 
 // --- NEW EXTERN DECLARATIONS FOR AI CONTROL ---
 extern tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API;

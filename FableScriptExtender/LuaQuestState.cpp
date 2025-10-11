@@ -269,6 +269,60 @@ void LuaQuestState::RemoveThing(CScriptThing* pThing) {
     }
 }
 
+// ADD ALL OF THESE NEW IMPLEMENTATIONS at the end of the file
+void LuaQuestState::EntitySetAsKillable(CScriptThing* pThing, bool isKillable) {
+    if (m_pGameInterface && EntitySetAsKillable_API && pThing) EntitySetAsKillable_API(m_pGameInterface, pThing, isKillable, true);
+}
+void LuaQuestState::EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName) {
+    if (m_pGameInterface && EntitySetOpinionReactionMask_API && pThing) {
+        FableString fsMask(maskName.c_str());
+        EntitySetOpinionReactionMask_API(m_pGameInterface, pThing, fsMask);
+    }
+}
+void LuaQuestState::SetThingHasInformation(CScriptThing* pThing, bool hasInfo) {
+    if (m_pGameInterface && SetThingHasInformation_API && pThing) SetThingHasInformation_API(m_pGameInterface, pThing, hasInfo, false, false);
+}
+void LuaQuestState::EntitySetFacingAngleTowardsThing(CScriptThing* pThing, CScriptThing* pTarget) {
+    if (m_pGameInterface && EntitySetFacingAngleTowardsThing_API && pThing && pTarget) EntitySetFacingAngleTowardsThing_API(m_pGameInterface, pThing, pTarget, false);
+}
+void LuaQuestState::GiveHeroYesNoQuestion(const std::string& question, const std::string& yes, const std::string& no) {
+    if (m_pGameInterface && GiveHeroYesNoQuestion_API) {
+        FableString fsQ(question.c_str()), fsY(yes.c_str()), fsN(no.c_str()), fsEmpty("");
+        GiveHeroYesNoQuestion_API(m_pGameInterface, fsQ, fsY, fsN, fsEmpty, true);
+    }
+}
+int LuaQuestState::MsgIsQuestionAnsweredYesOrNo() {
+    if (m_pGameInterface && MsgIsQuestionAnsweredYesOrNo_API) return MsgIsQuestionAnsweredYesOrNo_API(m_pGameInterface);
+    return -1; // Return -1 to indicate the check hasn't completed
+}
+void LuaQuestState::TakeObjectFromHero(const std::string& objectDefName) {
+    if (m_pGameInterface && TakeObjectFromHero_API) {
+        FableString fsObj(objectDefName.c_str());
+        TakeObjectFromHero_API(m_pGameInterface, fsObj);
+    }
+}
+void LuaQuestState::GiveHeroGold(int amount) {
+    if (m_pGameInterface && GiveHeroGold_API) GiveHeroGold_API(m_pGameInterface, amount);
+}
+void LuaQuestState::GiveHeroMorality(float amount) {
+    if (m_pGameInterface && GiveHeroMorality_API) GiveHeroMorality_API(m_pGameInterface, amount);
+}
+void LuaQuestState::GiveHeroExperience(int amount) {
+    if (m_pGameInterface && GiveHeroExperience_API) GiveHeroExperience_API(m_pGameInterface, amount);
+}
+void LuaQuestState::ClearThingHasInformation(CScriptThing* pThing) {
+    if (m_pGameInterface && ClearThingHasInformation_API && pThing) ClearThingHasInformation_API(m_pGameInterface, pThing);
+}
+void LuaQuestState::FadeScreenOut(float fadeTime, float holdTime) {
+    if (m_pGameInterface && FadeScreenOut_API) {
+        CRGBColour black = { 0, 0, 0, 255 };
+        FadeScreenOut_API(m_pGameInterface, fadeTime, holdTime, black);
+    }
+}
+void LuaQuestState::FadeScreenIn() {
+    if (m_pGameInterface && FadeScreenIn_API) FadeScreenIn_API(m_pGameInterface);
+}
+
 sol::object LuaQuestState::CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName, sol::this_state s) {
     sol::state_view lua(s);
     if (m_pGameInterface && CreateCreatureNearby_API) {

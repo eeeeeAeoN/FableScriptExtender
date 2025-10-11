@@ -21,6 +21,12 @@ public:
     // New function for behavioral scripts to call.
     void MakeBehavioral(CScriptThing* pMe);
 
+    // ADD THESE NEW DECLARATIONS
+    bool MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s); // Returns true, but also an item name
+    bool MsgIsHitByHero(CScriptThing* pMe);
+    bool MsgIsHitByAnySpecialAbilityFromHero(CScriptThing* pMe);
+    bool MsgIsHitByHealLifeFromHero(CScriptThing* pMe);
+
     void SetReadableText(CScriptThing* pMe, const std::string& textTag);
 
     bool IsKilledByHero(CScriptThing* pMe);
