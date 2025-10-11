@@ -23,6 +23,7 @@ void LuaManager::Initialize() {
     cscriptThing_type["GetDataString"] = [&](CScriptThing* pMe) { return m_entityAPI.GetDataString(pMe); };
     cscriptThing_type["TakeExclusiveControl"] = [&](CScriptThing* pMe) { m_entityAPI.TakeExclusiveControl(pMe); };
     cscriptThing_type["SetReadableText"] = [&](CScriptThing* pMe, const std::string& textTag) { m_entityAPI.SetReadableText(pMe, textTag); };
+    cscriptThing_type["IsKilledByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsKilledByHero(pMe); };
 
     // Bind the new function so Lua scripts can call Me:MakeBehavioral()
     cscriptThing_type["MakeBehavioral"] = [&](CScriptThing* pMe) { m_entityAPI.MakeBehavioral(pMe); };
@@ -55,6 +56,7 @@ void LuaManager::Initialize() {
     questState_type["KickOffQuestStartScreen"] = &LuaQuestState::KickOffQuestStartScreen;
     questState_type["GetActiveQuestName"] = &LuaQuestState::GetActiveQuestName;
     questState_type["CompleteQuest"] = &LuaQuestState::CompleteQuest;
+    questState_type["DeactivateQuest"] = &LuaQuestState::DeactivateQuest;
 
     // BIND CUTSCENE FUNCTIONS
     questState_type["Pause"] = &LuaQuestState::Pause;
@@ -66,12 +68,17 @@ void LuaManager::Initialize() {
     questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
     questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;
 
+    questState_type["SetCreatureGeneratorsEnabled"] = &LuaQuestState::SetCreatureGeneratorsEnabled;
+    questState_type["IsObjectInHeroPossession"] = &LuaQuestState::IsObjectInHeroPossession;
+
     // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
     questState_type["SetStateValue"] = &LuaQuestState::SetStateValue;
 
+    questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
 
     LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
+    LogToFile("    'CPersistContext' usertype created and bound in Lua.");
 }
 
 LuaManager& LuaManager::GetInstance() {

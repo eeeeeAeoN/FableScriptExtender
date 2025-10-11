@@ -22,7 +22,7 @@ public:
     void RegisterMain();
     void Main();
     void Init();
-    void OnPersist_Stub(void* pCtx);
+    void OnPersist(void* pCtx);
 
     // --- Constructor & Destructor ---
     LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName);

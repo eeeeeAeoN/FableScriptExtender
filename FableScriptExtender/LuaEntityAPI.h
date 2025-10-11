@@ -19,6 +19,8 @@ public:
 
     void SetReadableText(CScriptThing* pMe, const std::string& textTag);
 
+    bool IsKilledByHero(CScriptThing* pMe);
+
 private:
     CGameScriptInterfaceBase* m_pGameInterface = nullptr;
 };

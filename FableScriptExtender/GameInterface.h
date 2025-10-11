@@ -131,6 +131,8 @@ typedef void(__thiscall* tPause)(CGameScriptInterfaceBase* This, float duration)
 typedef void(__thiscall* tStartMovieSequence)(CGameScriptInterfaceBase* This, const CCharString* sequenceName, CScriptGameResourceObjectMovieBase* movieObject);
 typedef void(__thiscall* tFixMovieSequenceCamera)(CGameScriptInterfaceBase* This, bool isFixed);
 typedef void(__thiscall* tPauseAllNonScriptedEntities)(CGameScriptInterfaceBase* This, bool isPaused);
+typedef void(__thiscall* tSetCreatureGeneratorsEnabled)(CGameScriptInterfaceBase* This, const CCharString* pRegionName, bool bEnabled);
+typedef bool(__thiscall* tIsObjectInThingsPossession)(CGameScriptInterfaceBase* This, const CCharString* pObjectDefName, const CScriptThing* pThing);
 
 // --- NEW TYPEDEFS FOR AI CONTROL ---
 typedef void(__thiscall* tEntitySetStategroupEnabled)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pStateGroupName, bool bEnabled);
@@ -139,6 +141,7 @@ typedef void(__thiscall* tEntitySetOpinionReactionsEnabled)(CGameScriptInterface
 typedef void(__thiscall* tEntitySetDeedReactionsEnabled)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bEnabled);
 typedef void(__thiscall* tSetReadableObjectTextTag)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pTextTag);
 
+typedef void(__thiscall* tDeactivateQuest)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, unsigned int unknown);
 
 // --- Global Function Pointer Declarations (Extern) ---
 
@@ -257,6 +260,8 @@ extern tPause                         Pause_API;
 extern tStartMovieSequence            StartMovieSequence_API;
 extern tFixMovieSequenceCamera        FixMovieSequenceCamera_API;
 extern tPauseAllNonScriptedEntities   PauseAllNonScriptedEntities_API;
+extern tSetCreatureGeneratorsEnabled  SetCreatureGeneratorsEnabled_API;
+extern tIsObjectInThingsPossession    IsObjectInThingsPossession_API;
 extern tSetReadableObjectTextTag          SetReadableObjectTextTag_API;
 
 // --- NEW EXTERN DECLARATIONS FOR AI CONTROL ---
@@ -264,6 +269,7 @@ extern tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API;
 extern tEntitySetAllStategroupsEnabled    EntitySetAllStategroupsEnabled_API;
 extern tEntitySetOpinionReactionsEnabled  EntitySetOpinionReactionsEnabled_API;
 extern tEntitySetDeedReactionsEnabled     EntitySetDeedReactionsEnabled_API;
+extern tDeactivateQuest               DeactivateQuest_API;
 
 // --- API Initialization Function ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);

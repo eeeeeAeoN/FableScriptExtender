@@ -52,6 +52,8 @@ struct CScriptDataBase;
 class LuaQuestHost;
 class LuaEntityHost;
 
+class CPersistContext;
+
 // Forward declaration for self-referential pointer
 struct CScriptGameResourceObjectScriptedThingBase;
 
@@ -231,6 +233,7 @@ typedef CCharString* (__fastcall* tCCharString_OperatorPlus)(CCharString* pResul
 typedef int(__thiscall* tGFCharStringToInt)(const CCharString* This);
 typedef CCharString* (__fastcall* tGFIntToCharString)(CCharString* pResult, int value);
 
+typedef void(__thiscall* tCPersistContext_Transfer_bool)(CPersistContext* This, const char* name, bool* value, const bool* defaultValue);
 
 
 // --- 3. Global Function Pointer Declarations (Extern) ---
@@ -280,6 +283,8 @@ extern tGFCharStringToInt              GFCharStringToInt_API;
 extern tGFIntToCharString              GFIntToCharString_API;
 
 extern void** g_pCScriptGameResourceObjectScriptedThingBaseVTable;
+
+extern tCPersistContext_Transfer_bool   CPersistContext_Transfer_bool_API;
 
 
 // --- FableString RAII Wrapper ---

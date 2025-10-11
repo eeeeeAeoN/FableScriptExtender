@@ -125,6 +125,10 @@ tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API = nullptr;
 tEntitySetAllStategroupsEnabled    EntitySetAllStategroupsEnabled_API = nullptr;
 tEntitySetOpinionReactionsEnabled  EntitySetOpinionReactionsEnabled_API = nullptr;
 tEntitySetDeedReactionsEnabled     EntitySetDeedReactionsEnabled_API = nullptr;
+tDeactivateQuest               DeactivateQuest_API = nullptr;
+
+tSetCreatureGeneratorsEnabled  SetCreatureGeneratorsEnabled_API = nullptr;
+tIsObjectInThingsPossession    IsObjectInThingsPossession_API = nullptr;
 
 // --- API Initialization Function Definition ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
@@ -232,12 +236,14 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     ShowOnScreenMessage_WithFont_API = (tShowOnScreenMessage1)pVTable[109]; // 0x1B4
     ShowOnScreenMessage_WithTexture_API = (tShowOnScreenMessage2)pVTable[110]; // 0x1B8
     ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
+    IsObjectInThingsPossession_API = (tIsObjectInThingsPossession)pVTable[184]; // 0x2E0
 
     // [THE FIX] The correct VTable index for EntityAttachToScript is 465 (offset 0x744).
     EntityAttachToScript_API = (tEntityAttachToScript)pVTable[465]; // 0x744
 
     AddQuestRegion_API = (tAddQuestRegion)pVTable[271]; // 0x43C
     ActivateQuest_API = (tActivateQuest)pVTable[276];   // 0x450
+    DeactivateQuest_API = (tDeactivateQuest)pVTable[280]; // 0x460
     AddQuestCard_API = (tAddQuestCard)pVTable[292];     // 0x490
     GiveHeroQuestCardDirectly_API = (tGiveHeroQuestCardDirectly)pVTable[295]; // 0x49C
     SetQuestCardObjective_API = (tSetQuestCardObjective)pVTable[296];   // 0x4A0
@@ -256,6 +262,7 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     Pause_API = (tPause)pVTable[376];                                   // 0x5E0
     PauseAllNonScriptedEntities_API = (tPauseAllNonScriptedEntities)pVTable[379]; // 0x5EC
 
+    SetCreatureGeneratorsEnabled_API = (tSetCreatureGeneratorsEnabled)pVTable[558]; // 0x8B8
     // Offsets are calculated from the start of the VTable (Address / 4)
     EntitySetStategroupEnabled_API = (tEntitySetStategroupEnabled)pVTable[590];          // Offset 0x938
     EntitySetAllStategroupsEnabled_API = (tEntitySetAllStategroupsEnabled)pVTable[591];    // Offset 0x93C

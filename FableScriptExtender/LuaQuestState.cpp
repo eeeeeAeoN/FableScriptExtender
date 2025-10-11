@@ -44,6 +44,14 @@ bool LuaQuestState::Wait(float seconds) {
     return true;
 }
 
+// ADD THIS NEW FUNCTION IMPLEMENTATION
+void LuaQuestState::DeactivateQuest(const std::string& questName, unsigned int delay) {
+    if (m_pGameInterface && DeactivateQuest_API) {
+        FableString fq(questName.c_str());
+        DeactivateQuest_API(m_pGameInterface, fq, delay);
+    }
+}
+
 void* LuaQuestState::GetHero() {
     if (m_pGameInterface && GetHero_API) {
         return static_cast<void*>(GetHero_API(m_pGameInterface));
@@ -165,6 +173,26 @@ void LuaQuestState::FixMovieSequenceCamera(bool isFixed) {
     }
 }
 
+// ADD THESE TWO NEW FUNCTION IMPLEMENTATIONS
+void LuaQuestState::SetCreatureGeneratorsEnabled(const std::string& regionName, bool enabled) {
+    if (m_pGameInterface && SetCreatureGeneratorsEnabled_API) {
+        FableString fsRegion(regionName.c_str());
+        SetCreatureGeneratorsEnabled_API(m_pGameInterface, fsRegion, enabled);
+        Log("Set creature generators in '" + regionName + "' to " + (enabled ? "enabled" : "disabled") + ".");
+    }
+}
+
+bool LuaQuestState::IsObjectInHeroPossession(const std::string& objectDefName) {
+    if (m_pGameInterface && IsObjectInThingsPossession_API && GetHero_API) {
+        FableString fsObject(objectDefName.c_str());
+        CScriptThing* pHero = GetHero_API(m_pGameInterface);
+        if (pHero) {
+            return IsObjectInThingsPossession_API(m_pGameInterface, fsObject, pHero);
+        }
+    }
+    return false;
+}
+
 void LuaQuestState::PauseAllNonScriptedEntities(bool isPaused) {
     if (m_pGameInterface && PauseAllNonScriptedEntities_API) {
         PauseAllNonScriptedEntities_API(m_pGameInterface, isPaused);
@@ -225,6 +253,24 @@ void LuaQuestState::FinalizeEntityBindings()
 // REMOVED: This function is now automated in the C++ backend.
 // void LuaQuestState::EntityAttachToActiveQuest(void* pThing) { ... }
 
+bool LuaQuestState::PersistTransferBool(void* pContext, const std::string& name, bool value)
+{
+    LogToFile("    [PERSIST] Transferring bool '" + name + "'...");
+    // Cast the opaque pointer back to the real type
+    CPersistContext* pRealContext = static_cast<CPersistContext*>(pContext);
+
+    bool tempValue = value;
+    const bool defaultValue = value; // Use the incoming value as the default
+
+    if (CPersistContext_Transfer_bool_API) {
+        CPersistContext_Transfer_bool_API(pRealContext, name.c_str(), &tempValue, &defaultValue);
+        LogToFile("    [PERSIST] ...Value is now: " + std::string(tempValue ? "true" : "false"));
+    }
+    else {
+        LogToFile("    [PERSIST] ...ERROR: CPersistContext_Transfer_bool_API is null!");
+    }
+    return tempValue;
+}
 
 // --- STATE MANAGEMENT ---
 sol::object LuaQuestState::GetStateValue(const std::string& key, sol::this_state s) { sol::state_view lua(s); if (m_state.count(key)) { return m_state[key]; } return sol::make_object(lua, sol::nil); }

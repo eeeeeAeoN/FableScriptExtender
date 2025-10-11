@@ -94,8 +94,8 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
 }
 
 
-tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>, &QuestAllocator<1>, &QuestAllocator<2>, &QuestAllocator<3> /* ... */ };
-tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3> /* ... */ };
+tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>, &QuestAllocator<1>, &QuestAllocator<2>, &QuestAllocator<3>, &QuestAllocator<4>, &QuestAllocator<5>, &QuestAllocator<6> /* ... */ };
+tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3>, &EntityAllocator<4>, &EntityAllocator<5>, &EntityAllocator<6>, &EntityAllocator<7>, &EntityAllocator<8>, &EntityAllocator<9>, &EntityAllocator<10> /* ... */ };
 
 
 tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName) {
@@ -115,7 +115,7 @@ void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::RegisterMain),
     GetMemberFunctionAddress(&LuaQuestHost::Main),
     GetMemberFunctionAddress(&LuaQuestHost::Init),
-    GetMemberFunctionAddress(&LuaQuestHost::OnPersist_Stub)
+    GetMemberFunctionAddress(&LuaQuestHost::OnPersist)
 };
 
 void* g_LuaEntityHostVTable[] = {

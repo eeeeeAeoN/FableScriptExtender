@@ -37,6 +37,7 @@ public:
     void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     std::string GetActiveQuestName();
     void CompleteQuest(bool bSuccess);
+    void DeactivateQuest(const std::string& questName, unsigned int delay);
 
     // --- CUTSCENE WRAPPERS ---
     void Pause(float duration);
@@ -50,11 +51,13 @@ public:
 
     // REMOVED: This is now automated in the C++ backend.
     // void EntityAttachToActiveQuest(void* pThing);
-
+    void SetCreatureGeneratorsEnabled(const std::string& regionName, bool enabled);
+    bool IsObjectInHeroPossession(const std::string& objectDefName);
 
     // --- State Management ---
     sol::object GetStateValue(const std::string& key, sol::this_state s);
     void SetStateValue(const std::string& key, sol::object value);
+    bool PersistTransferBool(void* pContext, const std::string& name, bool value);
 
 private:
     LuaQuestHost* m_pParentHost;

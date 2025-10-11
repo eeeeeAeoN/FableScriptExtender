@@ -126,5 +126,24 @@ template void LuaQuestHost::ThreadRunner<18>(); template void LuaQuestHost::Thre
 
 
 void LuaQuestHost::Destructor(bool bDelete) {}
-void LuaQuestHost::OnPersist_Stub(void* pCtx) {}
+
+// REPLACE THE OnPersist_Stub FUNCTION WITH THIS
+void LuaQuestHost::OnPersist(void* pCtx) {
+    LogToFile("--- Quest '" + m_scriptName + "': C++ OnPersist() phase ---");
+    try {
+        sol::protected_function luaOnPersist = m_env["OnPersist"];
+        if (luaOnPersist.valid()) {
+            // The call to Lua remains the same. sol will handle the void* correctly.
+            sol::protected_function_result result = luaOnPersist(this->m_pQuestState.get(), pCtx);
+            if (!result.valid()) {
+                sol::error err = result;
+                LogToFile("!!! LUA RUNTIME ERROR in OnPersist() of '" + m_scriptName + "': " + std::string(err.what()));
+            }
+        }
+    }
+    catch (const std::exception& e) {
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::OnPersist for '" + m_scriptName + "': " + std::string(e.what()));
+    }
+}
+
 void LuaQuestHost::RegisterMain() { AutoRegisterMain(&this->base, GetMemberFunctionAddress(&LuaQuestHost::Main)); }
