@@ -57,6 +57,7 @@ tCCharString_OperatorPlus       CCharString_OperatorPlus_API = nullptr;
 tGFCharStringToInt              GFCharStringToInt_API = nullptr;
 tGFIntToCharString              GFIntToCharString_API = nullptr;
 
+tIsDistanceBetweenThingsUnder   IsDistanceBetweenThingsUnder_API = nullptr;
 tCPersistContext_Transfer_bool   CPersistContext_Transfer_bool_API = nullptr;
 
 
@@ -125,6 +126,7 @@ void InitializeFableAPI() {
     GFIntToCharString_API = ASLR<tGFIntToCharString>(0x99F830);
     CCharString_OperatorPlus_API = ASLR<tCCharString_OperatorPlus>(0x99F690);
 
+    IsDistanceBetweenThingsUnder_API = ASLR<tIsDistanceBetweenThingsUnder>(0xCBE2FF);
     CPersistContext_Transfer_bool_API = ASLR<tCPersistContext_Transfer_bool>(0x4045C0);
 
     LogToFile("--- Fable API Pointers Initialized ---");

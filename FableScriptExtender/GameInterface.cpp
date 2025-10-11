@@ -120,6 +120,12 @@ tFixMovieSequenceCamera FixMovieSequenceCamera_API = nullptr;
 tPauseAllNonScriptedEntities PauseAllNonScriptedEntities_API = nullptr;
 tSetReadableObjectTextTag          SetReadableObjectTextTag_API = nullptr;
 
+tEntitySetTargetable           EntitySetTargetable_API = nullptr;
+tEntityTeleportToThing         EntityTeleportToThing_API = nullptr;
+tGetHealth                     GetHealth_API = nullptr;
+tEntitySetAsDrawable           EntitySetAsDrawable_API = nullptr;
+tGiveHeroObject                GiveHeroObject_API = nullptr;
+
 // --- NEW AI CONTROL API DEFINITIONS ---
 tEntitySetStategroupEnabled        EntitySetStategroupEnabled_API = nullptr;
 tEntitySetAllStategroupsEnabled    EntitySetAllStategroupsEnabled_API = nullptr;
@@ -236,11 +242,11 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     ShowOnScreenMessage_WithFont_API = (tShowOnScreenMessage1)pVTable[109]; // 0x1B4
     ShowOnScreenMessage_WithTexture_API = (tShowOnScreenMessage2)pVTable[110]; // 0x1B8
     ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
+
+    GiveHeroObject_API = (tGiveHeroObject)pVTable[121];
     IsObjectInThingsPossession_API = (tIsObjectInThingsPossession)pVTable[184]; // 0x2E0
 
-    // [THE FIX] The correct VTable index for EntityAttachToScript is 465 (offset 0x744).
-    EntityAttachToScript_API = (tEntityAttachToScript)pVTable[465]; // 0x744
-
+    GetHealth_API = (tGetHealth)pVTable[264];
     AddQuestRegion_API = (tAddQuestRegion)pVTable[271]; // 0x43C
     ActivateQuest_API = (tActivateQuest)pVTable[276];   // 0x450
     DeactivateQuest_API = (tDeactivateQuest)pVTable[280]; // 0x460
@@ -261,6 +267,11 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     FixMovieSequenceCamera_API = (tFixMovieSequenceCamera)pVTable[371]; // 0x5CC
     Pause_API = (tPause)pVTable[376];                                   // 0x5E0
     PauseAllNonScriptedEntities_API = (tPauseAllNonScriptedEntities)pVTable[379]; // 0x5EC
+
+    EntityAttachToScript_API = (tEntityAttachToScript)pVTable[465]; // 0x744
+    EntitySetTargetable_API = (tEntitySetTargetable)pVTable[469];
+    EntityTeleportToThing_API = (tEntityTeleportToThing)pVTable[472];   // 0x760
+    EntitySetAsDrawable_API = (tEntitySetAsDrawable)pVTable[511];       // 0x7FC
 
     SetCreatureGeneratorsEnabled_API = (tSetCreatureGeneratorsEnabled)pVTable[558]; // 0x8B8
     // Offsets are calculated from the start of the VTable (Address / 4)

@@ -14,8 +14,8 @@ public:
 
     // --- Core Methods for Lua ---
     void Log(const std::string& message);
-    void CreateThread(const std::string& luaFunctionName);
-    void CreateThread(const std::string& luaFunctionName, const std::string& regionName); // Add this new version
+    //void CreateThread(const std::string& luaFunctionName);
+    void CreateThread(const std::string& luaFunctionName, sol::table args);
     bool Wait(float seconds);
 
     // --- Game API Wrappers ---
@@ -53,6 +53,20 @@ public:
     // void EntityAttachToActiveQuest(void* pThing);
     void SetCreatureGeneratorsEnabled(const std::string& regionName, bool enabled);
     bool IsObjectInHeroPossession(const std::string& objectDefName);
+    // ADD THESE TWO NEW FUNCTION DECLARATIONS
+    sol::object GetThing(const std::string& scriptName, sol::this_state s);
+    sol::object CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
+
+    void EntitySetTargetable(CScriptThing* pThing, bool isTargetable);
+    void EntityTeleportToThing(CScriptThing* pThingToMove, CScriptThing* pTargetThing);
+    float GetHealth(CScriptThing* pThing);
+    void EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable);
+    void GiveHeroObject(const std::string& objectDefName, int amount);
+    bool IsDistanceBetweenThingsUnder(CScriptThing* pThing1, CScriptThing* pThing2, float distance);
+    void RemoveThing(CScriptThing* pThing);
+    sol::object CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName, sol::this_state s);
+    void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
+    void CreateEffectAtPos(const std::string& effectName, sol::table position);
 
     // --- State Management ---
     sol::object GetStateValue(const std::string& key, sol::this_state s);

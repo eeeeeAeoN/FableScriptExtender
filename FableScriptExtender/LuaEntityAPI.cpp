@@ -67,7 +67,7 @@ bool LuaEntityAPI::IsTalkedToByHero(CScriptThing* pMe) {
 
 // --- In LuaEntityAPI.cpp, replace the entire SpeakAndWait function ---
 
-void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey) {
+void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey, int selectionMethod) {
     LogToFile("--- SpeakAndWait: INITIATED for entity '" + GetDataString(pMe) + "' ---");
 
     if (!m_pGameInterface || !StartScriptingEntity_API || !StartMovieSequence_API || !PauseAllNonScriptedEntities_API || !GetHero_API || !InitScriptObjectHelper1_API || !InitScriptObjectHelper2_API || !CBaseObject_Construct_API || !CBaseObject_Destroy_API || !CleanupMoviePImp_API) {
@@ -147,7 +147,9 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
             CScriptGameResourceObjectScriptedThingVTable* pVTable = (CScriptGameResourceObjectScriptedThingVTable*)pExpert->pVTable;
             CScriptThing* pHero = GetHero_API(m_pGameInterface);
 
-            pVTable->Speak(pExpert, pHero, dialogueKey.c_str(), GROUP_SELECT_RANDOM_NO_REPEAT, false, true, false);
+            // USE THE NEW selectionMethod PARAMETER HERE
+            pVTable->Speak(pExpert, pHero, dialogueKey.c_str(), static_cast<ETextGroupSelectionMethod>(selectionMethod), false, true, false);
+
             LogToFile("    [SpeakAndWait] ...'Speak' command issued. Waiting for completion...");
 
             while (pExpert && pVTable->IsPerformingScriptTask(pExpert)) {
@@ -181,6 +183,41 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         LogToFile("    [SpeakAndWait] ...Script control handle (seh_me) destroyed.");
     }
     LogToFile("--- SpeakAndWait: COMPLETED ---");
+}
+
+bool LuaEntityAPI::IsNull(CScriptThing* pMe) {
+    if (!pMe) return true;
+
+    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pImp || !pImp->pVTable) return true;
+
+    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+
+    // IsNull is at vtable index 77
+    return pVTable->IsNull(pImp);
+}
+
+sol::table LuaEntityAPI::GetPos(CScriptThing* pMe, sol::this_state s) {
+    sol::state_view lua(s);
+    sol::table pos_table = lua.create_table();
+
+    if (!pMe) return pos_table;
+
+    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pImp || !pImp->pVTable) return pos_table;
+
+    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+
+    // GetPos is at vtable index 6
+    const C3DVector* pPos = pVTable->GetPos(pImp);
+
+    if (pPos) {
+        pos_table["x"] = pPos->x;
+        pos_table["y"] = pPos->y;
+        pos_table["z"] = pPos->z;
+    }
+
+    return pos_table;
 }
 
 std::string LuaEntityAPI::GetDataString(CScriptThing* pMe) {

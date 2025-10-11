@@ -3,6 +3,8 @@
 #include "GameInterface.h"
 #include "sol/sol.hpp" 
 #include <vector>
+#include "EntityScriptingAPI.h"
+#include "FableAPI.h"// <-- ADD THIS INCLUDE
 
 LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface)
     : m_pParentHost(parent), m_pGameInterface(gameInterface) {
@@ -17,18 +19,15 @@ void LuaQuestState::Log(const std::string& message) {
 }
 
 // This version now calls the new, more specific version with a default region.
-void LuaQuestState::CreateThread(const std::string& luaFunctionName) {
-    if (m_pParentHost) {
-        // Call the new function with the default "Class" region
-        m_pParentHost->CreateThread(luaFunctionName, "Class");
-    }
-}
+// ADD THIS NEW IMPLEMENTATION
+void LuaQuestState::CreateThread(const std::string& luaFunctionName, sol::table args) {
+    if (!m_pParentHost) return;
 
-// This is the new implementation that takes the region name.
-void LuaQuestState::CreateThread(const std::string& luaFunctionName, const std::string& regionName) {
-    if (m_pParentHost) {
-        m_pParentHost->CreateThread(luaFunctionName, regionName);
-    }
+    // Extract arguments from the Lua table
+    std::string regionName = args.get_or("region", std::string("Class"));
+    sol::variadic_args lua_args = args["args"]; // Get the actual arguments to pass
+
+    m_pParentHost->CreateThread(luaFunctionName, regionName, lua_args);
 }
 
 bool LuaQuestState::Wait(float seconds) {
@@ -191,6 +190,123 @@ bool LuaQuestState::IsObjectInHeroPossession(const std::string& objectDefName) {
         }
     }
     return false;
+}
+
+// ADD THE MISSING IMPLEMENTATIONS FOR GetThing and CreateCreature
+sol::object LuaQuestState::GetThing(const std::string& scriptName, sol::this_state s) {
+    sol::state_view lua(s);
+    if (m_pGameInterface && GetThingWithScriptName_ByName_API) {
+        FableString fsName(scriptName.c_str());
+        CScriptThing* pResult = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+        if (pResult) {
+            memset(pResult, 0, sizeof(CScriptThing));
+            GetThingWithScriptName_ByName_API(m_pGameInterface, pResult, fsName);
+            return sol::make_object(lua, pResult);
+        }
+    }
+    return sol::make_object(lua, sol::nil);
+}
+
+sol::object LuaQuestState::CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s) {
+    sol::state_view lua(s);
+    if (m_pGameInterface && CreateCreature_API) {
+        FableString fsDef(defName.c_str());
+        FableString fsScript(scriptName.c_str());
+        C3DVector pos = { position["x"].get<float>(), position["y"].get<float>(), position["z"].get<float>() };
+        CScriptThing* pResult = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+        if (pResult) {
+            memset(pResult, 0, sizeof(CScriptThing));
+            CreateCreature_API(m_pGameInterface, pResult, fsDef, &pos, fsScript, false);
+            return sol::make_object(lua, pResult);
+        }
+    }
+    return sol::make_object(lua, sol::nil);
+}
+
+// ADD ALL OF THESE NEW IMPLEMENTATIONS
+void LuaQuestState::EntitySetTargetable(CScriptThing* pThing, bool isTargetable) {
+    if (m_pGameInterface && EntitySetTargetable_API && pThing) {
+        EntitySetTargetable_API(m_pGameInterface, pThing, isTargetable);
+    }
+}
+
+void LuaQuestState::EntityTeleportToThing(CScriptThing* pThingToMove, CScriptThing* pTargetThing) {
+    if (m_pGameInterface && EntityTeleportToThing_API && pThingToMove && pTargetThing) {
+        EntityTeleportToThing_API(m_pGameInterface, pThingToMove, pTargetThing, false);
+    }
+}
+
+float LuaQuestState::GetHealth(CScriptThing* pThing) {
+    if (m_pGameInterface && GetHealth_API && pThing) {
+        return GetHealth_API(m_pGameInterface, pThing);
+    }
+    return 0.0f;
+}
+
+void LuaQuestState::EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable) {
+    if (m_pGameInterface && EntitySetAsDrawable_API && pThing) {
+        EntitySetAsDrawable_API(m_pGameInterface, pThing, isDrawable);
+    }
+}
+
+void LuaQuestState::GiveHeroObject(const std::string& objectDefName, int amount) {
+    if (m_pGameInterface && GiveHeroObject_API) {
+        FableString fsObject(objectDefName.c_str());
+        GiveHeroObject_API(m_pGameInterface, fsObject, amount, false);
+    }
+}
+
+bool LuaQuestState::IsDistanceBetweenThingsUnder(CScriptThing* pThing1, CScriptThing* pThing2, float distance) {
+    if (IsDistanceBetweenThingsUnder_API && pThing1 && pThing2) {
+        return IsDistanceBetweenThingsUnder_API(pThing1, pThing2, distance);
+    }
+    return false;
+}
+
+void LuaQuestState::RemoveThing(CScriptThing* pThing) {
+    if (m_pGameInterface && RemoveThing_API && pThing) {
+        RemoveThing_API(m_pGameInterface, pThing, false, true);
+    }
+}
+
+sol::object LuaQuestState::CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName, sol::this_state s) {
+    sol::state_view lua(s);
+    if (m_pGameInterface && CreateCreatureNearby_API) {
+        FableString fsDef(defName.c_str());
+        FableString fsScript(scriptName.c_str());
+        C3DVector pos = { position["x"].get<float>(), position["y"].get<float>(), position["z"].get<float>() };
+        CScriptThing* pResult = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+        if (pResult) {
+            memset(pResult, 0, sizeof(CScriptThing));
+            CreateCreatureNearby_API(m_pGameInterface, pResult, fsDef, &pos, radius, fsScript, false);
+            return sol::make_object(lua, pResult);
+        }
+    }
+    return sol::make_object(lua, sol::nil);
+}
+
+// ADD THIS NEW IMPLEMENTATION
+void LuaQuestState::CreateEffectAtPos(const std::string& effectName, sol::table position) {
+    if (m_pGameInterface && CreateEffect_AtPosition_API) {
+        FableString fsEffect(effectName.c_str());
+        FableString fsScript(""); // No script attached to the effect
+        C3DVector pos = { position["x"].get<float>(), position["y"].get<float>(), position["z"].get<float>() };
+
+        CScriptThing* pResultEffect = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+        if (pResultEffect) {
+            memset(pResultEffect, 0, sizeof(CScriptThing));
+            // CreateEffect_AtPosition_API(interface, result, effectName, position, scriptName, lifetime, bool, bool)
+            CreateEffect_AtPosition_API(m_pGameInterface, pResultEffect, fsEffect, &pos, fsScript, 0.0f, false, false);
+            // We don't need the resulting effect object, so we can free it immediately after creation.
+            Game_free(pResultEffect);
+        }
+    }
+}
+
+void LuaQuestState::EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled) {
+    if (m_pGameInterface && EntitySetAllStategroupsEnabled_API && pThing) {
+        EntitySetAllStategroupsEnabled_API(m_pGameInterface, pThing, enabled);
+    }
 }
 
 void LuaQuestState::PauseAllNonScriptedEntities(bool isPaused) {

@@ -141,6 +141,13 @@ typedef void(__thiscall* tEntitySetOpinionReactionsEnabled)(CGameScriptInterface
 typedef void(__thiscall* tEntitySetDeedReactionsEnabled)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bEnabled);
 typedef void(__thiscall* tSetReadableObjectTextTag)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pTextTag);
 
+// ADD ALL OF THESE NEW TYPEDEFS
+typedef void(__thiscall* tEntitySetTargetable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bTargetable);
+typedef void(__thiscall* tEntityTeleportToThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThingToMove, const CScriptThing* pTargetThing, bool bUnknown);
+typedef float(__thiscall* tGetHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
+typedef void(__thiscall* tEntitySetAsDrawable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bDrawable);
+typedef void(__thiscall* tGiveHeroObject)(CGameScriptInterfaceBase* This, const CCharString* pObjectDefName, int iAmount, bool bUnknown);
+
 typedef void(__thiscall* tDeactivateQuest)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, unsigned int unknown);
 
 // --- Global Function Pointer Declarations (Extern) ---
@@ -270,6 +277,12 @@ extern tEntitySetAllStategroupsEnabled    EntitySetAllStategroupsEnabled_API;
 extern tEntitySetOpinionReactionsEnabled  EntitySetOpinionReactionsEnabled_API;
 extern tEntitySetDeedReactionsEnabled     EntitySetDeedReactionsEnabled_API;
 extern tDeactivateQuest               DeactivateQuest_API;
+
+extern tEntitySetTargetable           EntitySetTargetable_API;
+extern tEntityTeleportToThing         EntityTeleportToThing_API;
+extern tGetHealth                     GetHealth_API;
+extern tEntitySetAsDrawable           EntitySetAsDrawable_API;
+extern tGiveHeroObject                GiveHeroObject_API;
 
 // --- API Initialization Function ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);

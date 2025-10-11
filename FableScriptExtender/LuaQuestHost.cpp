@@ -71,10 +71,23 @@ void LuaQuestHost::Main() {
     }
 }
 
-void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName) {
-    if (m_threadCount >= MAX_QUEST_THREADS) { LogToFile("!!! ERROR: Max threads reached for '" + m_scriptName + "'"); return; }
+// REPLACE THE OLD CreateThread function with this new implementation
+void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName, sol::variadic_args args) {
+    if (m_threadCount >= MAX_QUEST_THREADS) {
+        LogToFile("!!! ERROR: Max threads reached for '" + m_scriptName + "'");
+        return;
+    }
     int threadIndex = m_threadCount++;
     m_threadFunctions[threadIndex] = luaFunctionName;
+
+    // Store the arguments passed from Lua
+    m_threadArgs[threadIndex] = std::vector<sol::object>(args.begin(), args.end());
+
+    std::string logMessage = "    Thread '" + luaFunctionName + "' registered in slot #" + std::to_string(threadIndex) + " for region '" + regionName + "'";
+    if (args.size() > 0) {
+        logMessage += " with " + std::to_string(args.size()) + " argument(s).";
+    }
+
     CSpawnedFunc* pFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));
     if (pFunc) {
         FableString name(luaFunctionName.c_str());
@@ -82,17 +95,13 @@ void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::s
         pFunc->pVTable = ASLR<void**>(0x12F5C24);
         pFunc->pThunkToMain = GetMemberFunctionAddress(g_threadRunnerPool[threadIndex]);
         pFunc->pOwnerScript = &this->base;
-        FableString section(regionName.c_str()); // <-- THE FIX
+        FableString section(regionName.c_str());
         AddSpawnedFunction_func(&this->base, pFunc, section);
-        LogToFile("    Thread '" + luaFunctionName + "' registered in slot #" + std::to_string(threadIndex) + " for region '" + regionName + "'");
+        LogToFile(logMessage);
     }
 }
 
 template<int N> void LuaQuestHost::ThreadRunner() {
-    // ** THE FIX **
-    // The game's scheduler calls this function every frame for the thread.
-    // We add the check here to ensure that if the game is quitting, we stop
-    // executing the Lua code, allowing the thread to terminate gracefully.
     if (IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&this->base)) {
         return;
     }
@@ -102,7 +111,18 @@ template<int N> void LuaQuestHost::ThreadRunner() {
             const std::string& funcName = m_threadFunctions.at(N);
             sol::protected_function luaFunc = m_env[funcName];
             if (luaFunc.valid()) {
-                sol::protected_function_result result = luaFunc(this->m_pQuestState.get());
+                sol::protected_function_result result;
+
+                // Check if we have arguments stored for this thread
+                if (m_threadArgs.count(N)) {
+                    // Call the function with the Quest object AND the stored arguments
+                    result = luaFunc(this->m_pQuestState.get(), sol::as_args(m_threadArgs.at(N)));
+                }
+                else {
+                    // Call the function with just the Quest object
+                    result = luaFunc(this->m_pQuestState.get());
+                }
+
                 if (!result.valid()) {
                     sol::error err = result;
                     LogToFile("!!! LUA RUNTIME ERROR in thread '" + funcName + "': " + std::string(err.what()));
@@ -111,7 +131,7 @@ template<int N> void LuaQuestHost::ThreadRunner() {
         }
     }
     catch (const std::exception&) {
-        LogToFile("!!!!!!!!!! C++ EXCEPTION in ThreadRunner !!!!!!!!!!");
+        // ...
     }
 }
 

@@ -16,28 +16,47 @@ void LuaManager::Initialize() {
 
     m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
 
-    auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing");
+    // ADD sol::no_constructor HERE
+    auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing", sol::no_constructor);
 
-    cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsTalkedToByHero(pMe); };
+    // This is the correct lambda-based pattern for all bindings
+        // REPLACE the old SpeakAndWait binding with this overload
+    cscriptThing_type["SpeakAndWait"] = sol::overload(
+        // Case 1: Called the old way, Me:SpeakAndWait("key")
+        [&](CScriptThing* pMe, const std::string& key) {
+            m_entityAPI.SpeakAndWait(pMe, key);
+        },
+        // Case 2: Called the new way, Me:SpeakAndWait("key", selectionMethod)
+        [&](CScriptThing* pMe, const std::string& key, int method) {
+            m_entityAPI.SpeakAndWait(pMe, key, method);
+        }
+    );
+    cscriptThing_type["IsKilledByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsKilledByHero(pMe); };
     cscriptThing_type["SpeakAndWait"] = [&](CScriptThing* pMe, const std::string& dialogueKey) { m_entityAPI.SpeakAndWait(pMe, dialogueKey); };
     cscriptThing_type["GetDataString"] = [&](CScriptThing* pMe) { return m_entityAPI.GetDataString(pMe); };
     cscriptThing_type["TakeExclusiveControl"] = [&](CScriptThing* pMe) { m_entityAPI.TakeExclusiveControl(pMe); };
     cscriptThing_type["SetReadableText"] = [&](CScriptThing* pMe, const std::string& textTag) { m_entityAPI.SetReadableText(pMe, textTag); };
-    cscriptThing_type["IsKilledByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsKilledByHero(pMe); };
-
-    // Bind the new function so Lua scripts can call Me:MakeBehavioral()
     cscriptThing_type["MakeBehavioral"] = [&](CScriptThing* pMe) { m_entityAPI.MakeBehavioral(pMe); };
+
+    // CORRECT THE BINDINGS FOR IsNull and GetPos to use the same lambda pattern
+    cscriptThing_type["IsNull"] = [&](CScriptThing* pMe) { return m_entityAPI.IsNull(pMe); };
+    cscriptThing_type["GetPos"] = [&](CScriptThing* pMe, sol::this_state s) { return m_entityAPI.GetPos(pMe, s); };
 
 
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest", sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>());
 
     // Bind core methods
     questState_type["Log"] = &LuaQuestState::Log;
+    // REPLACE the old "CreateThread" overload with this simpler binding
     questState_type["CreateThread"] = sol::overload(
-        // Case 1: User provides function name and region
-        [](LuaQuestState& self, const std::string& func, const std::string& region) { self.CreateThread(func, region); },
-        // Case 2: User only provides function name (defaults to "Class")
-        [](LuaQuestState& self, const std::string& func) { self.CreateThread(func); }
+        // Case 1: User calls Quest:CreateThread("MyFunc")
+        [](LuaQuestState& self, const std::string& func) {
+            self.CreateThread(func, sol::lua_nil); // Pass a nil table for default options
+        },
+        // Case 2: User calls Quest:CreateThread("MyFunc", { region="...", args={...} })
+        [](LuaQuestState& self, const std::string& func, sol::table args) {
+            self.CreateThread(func, args);
+        }
     );
     questState_type["Wait"] = &LuaQuestState::Wait;
     questState_type["GetHero"] = &LuaQuestState::GetHero;
@@ -70,6 +89,21 @@ void LuaManager::Initialize() {
 
     questState_type["SetCreatureGeneratorsEnabled"] = &LuaQuestState::SetCreatureGeneratorsEnabled;
     questState_type["IsObjectInHeroPossession"] = &LuaQuestState::IsObjectInHeroPossession;
+    // ADD THESE TWO BINDINGS
+    questState_type["GetThing"] = &LuaQuestState::GetThing;
+    questState_type["CreateCreature"] = &LuaQuestState::CreateCreature;
+
+    // ADD ALL OF THESE NEW BINDINGS
+    questState_type["EntitySetTargetable"] = &LuaQuestState::EntitySetTargetable;
+    questState_type["EntityTeleportToThing"] = &LuaQuestState::EntityTeleportToThing;
+    questState_type["GetHealth"] = &LuaQuestState::GetHealth;
+    questState_type["EntitySetAsDrawable"] = &LuaQuestState::EntitySetAsDrawable;
+    questState_type["GiveHeroObject"] = &LuaQuestState::GiveHeroObject;
+    questState_type["IsDistanceBetweenThingsUnder"] = &LuaQuestState::IsDistanceBetweenThingsUnder;
+    questState_type["RemoveThing"] = &LuaQuestState::RemoveThing;
+    questState_type["CreateCreatureNearby"] = &LuaQuestState::CreateCreatureNearby;
+    questState_type["EntitySetAllStategroupsEnabled"] = &LuaQuestState::EntitySetAllStategroupsEnabled;
+    questState_type["CreateEffectAtPos"] = &LuaQuestState::CreateEffectAtPos;
 
     // Bind state management
     questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;

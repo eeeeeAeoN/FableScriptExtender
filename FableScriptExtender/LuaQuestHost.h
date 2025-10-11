@@ -4,6 +4,7 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <vector> // <-- ADD THIS INCLUDE
 
 // Forward declarations
 class LuaQuestState;
@@ -34,7 +35,8 @@ public:
 
     // --- Threading ---
     // NEW
-    void CreateThread(const std::string& luaFunctionName, const std::string& regionName = "Class");
+    void CreateThread(const std::string& luaFunctionName, const std::string& regionName, sol::variadic_args args);
+
     template<int N> void ThreadRunner();
 
 private:
@@ -45,4 +47,6 @@ private:
     // --- Threading Members ---
     int m_threadCount;
     std::map<int, std::string> m_threadFunctions;
+    // ADD THIS MAP to store arguments for each thread
+    std::map<int, std::vector<sol::object>> m_threadArgs;
 };

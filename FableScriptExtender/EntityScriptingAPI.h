@@ -198,7 +198,9 @@ enum ETextGroupSelectionMethod {
     GROUP_SELECT_FIRST = 0,
     GROUP_SELECT_RANDOM = 1,
     GROUP_SELECT_RANDOM_NO_REPEAT = 2,
-    GROUP_SELECT_SEQUENTIAL = 3
+    GROUP_SELECT_SEQUENTIAL = 3,
+    // The native script uses this for the "Getting Cold" dialogue
+    GROUP_SELECT_NONE = 4
 };
 
 enum EScriptEntityMoveType {

@@ -226,6 +226,7 @@ typedef bool(__thiscall* tIsActiveThreadTerminating_Entity)(void* This);
 typedef bool(__thiscall* tIsActiveThreadTerminating_Quest)(void* This);
 
 typedef void(__thiscall* tCompleteQuest)(CGameScriptInterfaceBase* This, bool bSuccess);
+typedef bool(__fastcall* tIsDistanceBetweenThingsUnder)(const CScriptThing* thing1, const CScriptThing* thing2, float dist);
 
 typedef CCharString* (__thiscall* tCCharString_AssignmentOperator)(CCharString* This, const CCharString* pOther);
 typedef const char* (__thiscall* tCCharString_ToConstChar)(const CCharString* This);
@@ -256,7 +257,7 @@ extern t_free                           Game_free;
 extern tAddEntityScriptBinding AddEntityScriptBinding_API;
 extern tPostAddScriptedEntities_CScriptBase PostAddScriptedEntities_CScriptBase_API;
 extern void** g_pEntityScriptBindingVTable;
-
+extern tIsDistanceBetweenThingsUnder   IsDistanceBetweenThingsUnder_API;
 
 extern tStdMap_Constructor StdMap_Construct_API;
 extern tStdMap_OperatorBracket StdMap_OperatorBracket_API;
