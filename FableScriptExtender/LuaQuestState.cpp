@@ -78,12 +78,6 @@ void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     }
 }
 
-void LuaQuestState::CompleteQuest(bool bSuccess) {
-    if (m_pGameInterface && CompleteQuest_API) {
-        CompleteQuest_API(m_pGameInterface, bSuccess);
-    }
-}
-
 // --- QUEST API WRAPPERS ---
 void LuaQuestState::AddQuestRegion(const std::string& questName, const std::string& regionName) { if (m_pGameInterface && AddQuestRegion_API) { FableString fq(questName.c_str()), fr(regionName.c_str()); AddQuestRegion_API(m_pGameInterface, fq, fr); } }
 bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameInterface && IsRegionLoaded_API) { FableString fr(regionName.c_str()); return IsRegionLoaded_API(m_pGameInterface, fr); } return false; }

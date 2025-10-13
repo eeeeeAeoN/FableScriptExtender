@@ -36,7 +36,6 @@ public:
     void SetQuestCardObjective(const std::string& questName, const std::string& objectiveText, const std::string& region1, const std::string& region2);
     void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     std::string GetActiveQuestName();
-    void CompleteQuest(bool bSuccess);
     void DeactivateQuest(const std::string& questName, unsigned int delay);
 
     // --- CUTSCENE WRAPPERS ---

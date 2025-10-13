@@ -81,7 +81,6 @@ void LuaManager::Initialize() {
     questState_type["SetQuestCardObjective"] = &LuaQuestState::SetQuestCardObjective;
     questState_type["KickOffQuestStartScreen"] = &LuaQuestState::KickOffQuestStartScreen;
     questState_type["GetActiveQuestName"] = &LuaQuestState::GetActiveQuestName;
-    questState_type["CompleteQuest"] = &LuaQuestState::CompleteQuest;
     questState_type["DeactivateQuest"] = &LuaQuestState::DeactivateQuest;
 
     // BIND CUTSCENE FUNCTIONS

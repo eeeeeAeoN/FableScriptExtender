@@ -33,9 +33,6 @@ void** g_pCScriptGameResourceObjectScriptedThingBaseVTable = nullptr;
 tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API = nullptr;
 tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API = nullptr;
 
-tCompleteQuest                   CompleteQuest_API = nullptr;
-
-
 // --- Pointers for Actor Map and Object Manipulation ---
 tStdMap_Constructor StdMap_Construct_API = nullptr;
 tStdMap_OperatorBracket StdMap_OperatorBracket_API = nullptr;

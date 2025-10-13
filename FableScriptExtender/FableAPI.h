@@ -225,7 +225,6 @@ typedef void(__thiscall* tPostAddScriptedEntities_CScriptBase)(CScriptBase_Retai
 typedef bool(__thiscall* tIsActiveThreadTerminating_Entity)(void* This);
 typedef bool(__thiscall* tIsActiveThreadTerminating_Quest)(void* This);
 
-typedef void(__thiscall* tCompleteQuest)(CGameScriptInterfaceBase* This, bool bSuccess);
 typedef bool(__fastcall* tIsDistanceBetweenThingsUnder)(const CScriptThing* thing1, const CScriptThing* thing2, float dist);
 
 typedef CCharString* (__thiscall* tCCharString_AssignmentOperator)(CCharString* This, const CCharString* pOther);
@@ -274,8 +273,6 @@ extern tInitScriptObjectHelper2 InitScriptObjectHelper2_API;
 
 extern tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API;
 extern tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API;
-
-extern tCompleteQuest CompleteQuest_API;
 
 extern tCCharString_AssignmentOperator CCharString_Assign_API;
 extern tCCharString_ToConstChar        CCharString_ToConstChar_API;
