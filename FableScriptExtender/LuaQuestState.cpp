@@ -108,7 +108,7 @@ void LuaQuestState::Pause(float duration) {
 void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors) {
     if (!m_pGameInterface || !RunCutsceneMacro_Func || !StdMap_Construct_API ||
         !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API
-         || !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free) {
+        || !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free) {
         Log("!!! ERROR: PlayCutscene failed - one or more required API functions are not initialized!");
         return;
     }

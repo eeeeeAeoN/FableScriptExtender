@@ -14,6 +14,7 @@ void LuaEntityAPI::SetGameInterface(CGameScriptInterfaceBase* pInterface)
 
 // This new function encapsulates the setup logic for "active" or "behavioral" entities.
 // Passive entities (like bulletin boards) will simply not call this.
+// ADD THIS FUNCTION BACK, REPLACING THE OLD VERSION
 void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
     if (!m_pGameInterface || !EntityAttachToScript_API || !GetActiveQuestName_API) {
         LogToFile("!!! ERROR: MakeBehavioral - required API functions not initialized!");
@@ -24,12 +25,19 @@ void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
     GetActiveQuestName_API(m_pGameInterface, &questName);
 
     if (questName.pStringData) {
-        EntityAttachToScript_API(m_pGameInterface, pMe, &questName);
+        const char* text = CCharString_ToConstChar_API(&questName);
+        if (text) {
+            LogToFile("   [DIAGNOSTIC] GetActiveQuestName returned: '" + std::string(text) + "'. Attaching entity...");
+            EntityAttachToScript_API(m_pGameInterface, pMe, &questName);
+            LogToFile("   ...Entity attached successfully.");
+        }
+        else {
+            LogToFile("   [DIAGNOSTIC] GetActiveQuestName returned a valid CCharString but the text was null.");
+        }
         CCharString_Destroy(&questName);
-        LogToFile("   Entity made behavioral and attached to active quest.");
     }
     else {
-        LogToFile("!!! ERROR: MakeBehavioral - could not get active quest name.");
+        LogToFile("   [DIAGNOSTIC] GetActiveQuestName returned a NULL CCharString. Cannot attach entity.");
     }
 }
 

@@ -20,7 +20,6 @@ void LuaManager::Initialize() {
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing", sol::no_constructor);
 
     // This is the correct lambda-based pattern for all bindings
-        // REPLACE the old SpeakAndWait binding with this overload
     cscriptThing_type["SpeakAndWait"] = sol::overload(
         // Case 1: Called the old way, Me:SpeakAndWait("key")
         [&](CScriptThing* pMe, const std::string& key) {
@@ -31,6 +30,10 @@ void LuaManager::Initialize() {
             m_entityAPI.SpeakAndWait(pMe, key, method);
         }
     );
+
+    // ADD THIS LINE
+    cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsTalkedToByHero(pMe); };
+
     cscriptThing_type["IsKilledByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsKilledByHero(pMe); };
     cscriptThing_type["SpeakAndWait"] = [&](CScriptThing* pMe, const std::string& dialogueKey) { m_entityAPI.SpeakAndWait(pMe, dialogueKey); };
     cscriptThing_type["GetDataString"] = [&](CScriptThing* pMe) { return m_entityAPI.GetDataString(pMe); };
