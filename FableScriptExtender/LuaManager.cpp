@@ -55,6 +55,7 @@ void LuaManager::Initialize() {
     // Bind core methods
     questState_type["Log"] = &LuaQuestState::Log;
     // REPLACE the old "CreateThread" overload with this simpler binding
+
     questState_type["CreateThread"] = sol::overload(
         // Case 1: User calls Quest:CreateThread("MyFunc")
         [](LuaQuestState& self, const std::string& func) {

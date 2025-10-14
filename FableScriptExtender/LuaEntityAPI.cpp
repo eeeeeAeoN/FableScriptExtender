@@ -91,24 +91,25 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
 
     do
     {
-        // STEP 1: Full Initialization of seh_me (Competitor Pattern)
-        LogToFile("    [SpeakAndWait] STEP 1: Initializing script control handle (seh_me)...");
+        // STEP 1: Prepare the script control handle on the stack.
+        LogToFile("    [SpeakAndWait] STEP 1: Preparing script control handle (seh_me)...");
         CBaseObject_Construct_API(&seh_me);
         seh_me.pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
         seh_me.pImp.Data = nullptr;
         seh_me.pImp.Info = nullptr;
+
+        // This check is a safety measure; for a new stack object, it will be correctly skipped.
         if (InitScriptObjectHelper1_API(&seh_me)) {
             InitScriptObjectHelper2_API(&seh_me);
-            LogToFile("    [SpeakAndWait] ...seh_me initialization successful.");
+        }
+
+        // STEP 2: Gain script control. This populates seh_me.pImp.
+        LogToFile("    [SpeakAndWait] STEP 2: Attempting to acquire script control...");
+        if (StartScriptingEntity_API(m_pGameInterface, pMe, &seh_me, SCRIPT_AI_PRIORITY_HIGHEST)) {
+            controlAcquired = true;
+            LogToFile("    [SpeakAndWait] ...Control acquired successfully on first attempt.");
         }
         else {
-            LogToFile("    [SpeakAndWait] ...seh_me initialization FAILED at InitScriptObjectHelper1_API.");
-        }
-
-
-        // STEP 2: Gain script control (Universal)
-        LogToFile("    [SpeakAndWait] STEP 2: Attempting to acquire script control...");
-        if (!StartScriptingEntity_API(m_pGameInterface, pMe, &seh_me, SCRIPT_AI_PRIORITY_HIGHEST)) {
             LogToFile("    [SpeakAndWait] ...Initial attempt failed. Entering wait loop...");
             while (true) {
                 NewScriptFrame_API(m_pGameInterface);
@@ -123,19 +124,14 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
                 }
             }
         }
-        else {
-            controlAcquired = true;
-            LogToFile("    [SpeakAndWait] ...Control acquired successfully on first attempt.");
+
+        if (!controlAcquired) {
+            LogToFile("!!! ERROR: SpeakAndWait - Failed to acquire script control of entity. Aborting function.");
+            break; // Jump to cleanup
         }
 
-        if (!controlAcquired || !seh_me.pImp.Data) {
-            LogToFile("!!! ERROR: SpeakAndWait - Failed to acquire script control of entity. Exiting function.");
-            break; // This will jump to the cleanup section
-        }
-        LogToFile("    [SpeakAndWait] ...Verified script control handle is valid.");
-
-
-        // STEP 3 & 4: Enter cinematic mode & Pause world (Universal)
+        // --- Steps 3, 4, 5, 6: Movie Mode & Dialogue ---
+        // (This part of the logic is correct and remains unchanged)
         LogToFile("    [SpeakAndWait] STEP 3 & 4: Starting cinematic mode...");
         CBaseObject_Construct_API(&speech_movie);
         speech_movie.pVTable = g_pMovieObjectVTable;
@@ -148,18 +144,13 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         worldPaused = true;
         LogToFile("    [SpeakAndWait] ...Cinematic mode started and world is paused.");
 
-        // STEP 5 & 6: Speak and Wait (Competitor Pattern)
         LogToFile("    [SpeakAndWait] STEP 5 & 6: Issuing 'Speak' command...");
         CScriptGameResourceObjectScriptedThing* pExpert = (CScriptGameResourceObjectScriptedThing*)seh_me.pImp.Data;
         if (pExpert && pExpert->pVTable) {
             CScriptGameResourceObjectScriptedThingVTable* pVTable = (CScriptGameResourceObjectScriptedThingVTable*)pExpert->pVTable;
             CScriptThing* pHero = GetHero_API(m_pGameInterface);
-
-            // USE THE NEW selectionMethod PARAMETER HERE
             pVTable->Speak(pExpert, pHero, dialogueKey.c_str(), static_cast<ETextGroupSelectionMethod>(selectionMethod), false, true, false);
-
             LogToFile("    [SpeakAndWait] ...'Speak' command issued. Waiting for completion...");
-
             while (pExpert && pVTable->IsPerformingScriptTask(pExpert)) {
                 NewScriptFrame_API(m_pGameInterface);
                 if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) break;
@@ -172,7 +163,7 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
 
     } while (false);
 
-    // STEP 7: Cleanup (Following the "Competitor" retail assembly EXACTLY)
+    // STEP 7: Cleanup
     LogToFile("    [SpeakAndWait] STEP 7: Starting cleanup...");
     if (worldPaused) {
         PauseAllNonScriptedEntities_API(m_pGameInterface, false);
@@ -186,10 +177,18 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         CBaseObject_Destroy_API(&speech_movie);
         LogToFile("    [SpeakAndWait] ...Movie object destroyed.");
     }
+
+    // *** THE FIX: Replicate the game's virtual destructor behavior ***
     if (controlAcquired) {
+        // 1. Manually release the smart pointer reference first. This is what the virtual destructor does.
+        InitScriptObjectHelper2_API(&seh_me);
+        LogToFile("    [SpeakAndWait] ...Script control handle (seh_me.pImp) released via Helper2.");
+
+        // 2. Then, destroy the base object itself.
         CBaseObject_Destroy_API(&seh_me);
-        LogToFile("    [SpeakAndWait] ...Script control handle (seh_me) destroyed.");
+        LogToFile("    [SpeakAndWait] ...Script control handle base object destroyed.");
     }
+
     LogToFile("--- SpeakAndWait: COMPLETED ---");
 }
 
