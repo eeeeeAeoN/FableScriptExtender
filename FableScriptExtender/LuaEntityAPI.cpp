@@ -204,6 +204,7 @@ bool LuaEntityAPI::IsNull(CScriptThing* pMe) {
     return pVTable->IsNull(pImp);
 }
 
+
 sol::table LuaEntityAPI::GetPos(CScriptThing* pMe, sol::this_state s) {
     sol::state_view lua(s);
     sol::table pos_table = lua.create_table();

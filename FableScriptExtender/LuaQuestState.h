@@ -4,6 +4,8 @@
 #include <string>
 #include <map>
 #include <vector>
+#include <variant>
+#include <mutex>
 
 // Forward declarations
 class LuaQuestHost;
@@ -82,14 +84,22 @@ public:
     void FadeScreenIn();
 
     // --- State Management ---
-    sol::object GetStateValue(const std::string& key, sol::this_state s);
-    void SetStateValue(const std::string& key, sol::object value);
+        // --- State Management (REPLACE OLD FUNCTIONS) ---
+    void SetStateBool(const std::string& key, bool value);
+    void SetStateInt(const std::string& key, int value);
+    void SetStateString(const std::string& key, const std::string& value);
+    // NEW: Separate getters for each type
+    int GetStateInt(const std::string& key);
+    bool GetStateBool(const std::string& key);
+    std::string GetStateString(const std::string& key);
     bool PersistTransferBool(void* pContext, const std::string& name, bool value);
 
 private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
-    std::map<std::string, sol::reference> m_state;
+    // The new, safe state map using std::variant
+    std::map<std::string, std::variant<bool, int, std::string>> m_state;
+    std::mutex m_stateMutex;  // Thread safety for state access
 
     struct BindingInfo {
         std::string entityName;

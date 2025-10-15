@@ -127,8 +127,13 @@ void LuaManager::Initialize() {
     questState_type["FadeScreenIn"] = &LuaQuestState::FadeScreenIn;
 
     // Bind state management
-    questState_type["GetStateValue"] = &LuaQuestState::GetStateValue;
-    questState_type["SetStateValue"] = &LuaQuestState::SetStateValue;
+    questState_type["SetStateBool"] = &LuaQuestState::SetStateBool;
+    questState_type["SetStateInt"] = &LuaQuestState::SetStateInt;
+    questState_type["SetStateString"] = &LuaQuestState::SetStateString;
+    // NEW:
+    questState_type["GetStateInt"] = &LuaQuestState::GetStateInt;
+    questState_type["GetStateBool"] = &LuaQuestState::GetStateBool;
+    questState_type["GetStateString"] = &LuaQuestState::GetStateString;
 
     questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
 

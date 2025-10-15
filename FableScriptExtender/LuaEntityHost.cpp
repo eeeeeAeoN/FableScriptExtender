@@ -28,14 +28,11 @@ void LuaEntityHost::Main() {
             return;
         }
 
-        // --- NEW DEBUGGING ---
         LogToFile("    [DEBUG] LuaEntityHost::Main: ENTERING call to Lua script '" + pData->scriptName + "'.");
 
         sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
 
-        // --- NEW DEBUGGING ---
         LogToFile("    [DEBUG] LuaEntityHost::Main: EXITED call to Lua script '" + pData->scriptName + "'.");
-
 
         if (!result.valid()) {
             if (!pData->errorLogged) {
@@ -44,10 +41,14 @@ void LuaEntityHost::Main() {
                 pData->errorLogged = true;
             }
         }
+
+        LogToFile("    [DEBUG] LuaEntityHost::Main: About to return from C++ Main function.");
     }
     catch (const std::exception& e) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Main: " + std::string(e.what()));
     }
+
+    LogToFile("    [DEBUG] LuaEntityHost::Main: FINAL EXIT POINT.");
 }
 
 

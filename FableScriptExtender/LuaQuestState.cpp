@@ -436,6 +436,68 @@ bool LuaQuestState::PersistTransferBool(void* pContext, const std::string& name,
     return tempValue;
 }
 
-// --- STATE MANAGEMENT ---
-sol::object LuaQuestState::GetStateValue(const std::string& key, sol::this_state s) { sol::state_view lua(s); if (m_state.count(key)) { return m_state[key]; } return sol::make_object(lua, sol::nil); }
-void LuaQuestState::SetStateValue(const std::string& key, sol::object value) { m_state[key] = value; }
+// --- NEW, SAFE STATE MANAGEMENT ---
+void LuaQuestState::SetStateBool(const std::string& key, bool value) {
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    m_state[key] = value;
+}
+
+void LuaQuestState::SetStateInt(const std::string& key, int value) {
+    LogToFile("    [STATE_SET] ENTRY: Setting key '" + key + "' to int value: " + std::to_string(value));
+
+    try {
+        LogToFile("    [STATE_SET] About to acquire mutex lock...");
+        std::lock_guard<std::mutex> lock(m_stateMutex);
+        LogToFile("    [STATE_SET] Mutex locked. About to assign value...");
+
+        m_state[key] = value;
+
+        LogToFile("    [STATE_SET] Value assigned. About to release mutex...");
+    }
+    catch (const std::exception& e) {
+        LogToFile("    [STATE_SET] EXCEPTION: " + std::string(e.what()));
+    }
+
+    LogToFile("    [STATE_SET] EXIT: Successfully set '" + key + "'");
+}
+void LuaQuestState::SetStateString(const std::string& key, const std::string& value) {
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    m_state[key] = value;
+}
+
+int LuaQuestState::GetStateInt(const std::string& key) {
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    auto it = m_state.find(key);
+    if (it == m_state.end()) {
+        return 0;
+    }
+    // If it's an int, return it. Otherwise return 0.
+    if (std::holds_alternative<int>(it->second)) {
+        return std::get<int>(it->second);
+    }
+    return 0;
+}
+
+bool LuaQuestState::GetStateBool(const std::string& key) {
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    auto it = m_state.find(key);
+    if (it == m_state.end()) {
+        return false;
+    }
+    if (std::holds_alternative<bool>(it->second)) {
+        return std::get<bool>(it->second);
+    }
+    return false;
+}
+
+std::string LuaQuestState::GetStateString(const std::string& key) {
+    std::lock_guard<std::mutex> lock(m_stateMutex);
+    auto it = m_state.find(key);
+    if (it == m_state.end()) {
+        return "";
+    }
+    if (std::holds_alternative<std::string>(it->second)) {
+        return std::get<std::string>(it->second);
+    }
+    return "";
+}

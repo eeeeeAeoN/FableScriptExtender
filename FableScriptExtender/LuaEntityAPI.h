@@ -7,6 +7,7 @@
 // Forward declaration
 class CGameScriptInterfaceBase;
 
+
 class LuaEntityAPI {
 public:
     void SetGameInterface(CGameScriptInterfaceBase* pInterface);
@@ -30,6 +31,7 @@ public:
     void SetReadableText(CScriptThing* pMe, const std::string& textTag);
 
     bool IsKilledByHero(CScriptThing* pMe);
+
 
 private:
     CGameScriptInterfaceBase* m_pGameInterface = nullptr;
