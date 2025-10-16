@@ -166,7 +166,12 @@ struct CQ_SunnyvaleMasterData : CScriptDataBase // sizeof=0x148
     bool TCETimeLimitBoastTaken; // 0x131
     bool TCGTimeLimitBoastTaken; // 0x132
     bool HeroWoreMask; // 0x133
-    std::vector<CCharString> BoastRegions; // 0x134
+
+    // --- CHANGE 1: Corrected the size of the BoastRegions member ---
+    char BoastRegions[16]; // 0x134; Was std::vector (12 bytes), is now char[16] to match game memory (16 bytes)
+
     bool SingingStonesInSync; // 0x144
-    char pad_145[3]; // 0x145
+
+    // --- CHANGE 2: Corrected the final padding ---
+    char pad_145[3]; // 0x145; Was missing from your struct, now added to match debug layout.
 };

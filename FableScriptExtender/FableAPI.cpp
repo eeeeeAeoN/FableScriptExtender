@@ -84,7 +84,7 @@ void InitializeFableAPI() {
     CSpawnedFunc_Construct = ASLR<tCSpawnedFunc_Constructor>(0xCDD450);
     AddSpawnedFunction_func = ASLR<tAddSpawnedFunction>(0xCB7E50);
     pEmptyDataAlloc = ASLR<void*>(0xCD4AC0);
-    pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDD550);
+    pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDBD20);
     g_pDSTGame = ASLR<CGameScriptInterfaceBase**>(0x143E8F8);
 
     // [BINDING]

@@ -45,19 +45,29 @@ bool LuaQuestState::Wait(float seconds) {
 }
 
 sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::this_state s) {
-    sol::state_view lua(s); // Required to create Lua objects to return
+    sol::state_view lua(s);
 
-    if (!m_pParentHost) {
-        Log("! GetMasterGameState ERROR: Parent host is null.");
-        return sol::make_object(lua, sol::nil);
-    }
+    if (!m_pParentHost) { /* ... */ return sol::make_object(lua, sol::nil); }
 
-    // Get the typed pointer to the master data structure
     CQ_SunnyvaleMasterData* pMaster = m_pParentHost->GetMasterData();
 
-    if (!pMaster) {
-        Log("! GetMasterGameState ERROR: Master data pointer is null.");
-        return sol::make_object(lua, sol::nil);
+    if (!pMaster) { /* ... */ return sol::make_object(lua, sol::nil); }
+
+    // --- NEW RAW MEMORY LOGGING ---
+    // This is the most critical diagnostic. We will read the raw byte from memory.
+    if (flagName == "HeroMarriedLadyGrey") {
+        // Cast the master data pointer to a raw byte pointer
+        unsigned char* pMasterBytes = reinterpret_cast<unsigned char*>(pMaster);
+
+        // Get the value at the specific offset for HeroMarriedLadyGrey
+        unsigned char rawValue = pMasterBytes[0xD7];
+
+        // Log the address and the raw value we found there (0 or 1)
+        std::stringstream ss;
+        ss << "[GetMasterGameState] RAW MEMORY READ for '" << flagName << "' at address 0x"
+            << std::hex << (unsigned int)(pMasterBytes + 0xD7)
+            << ". Raw value is: " << std::dec << (int)rawValue;
+        Log(ss.str());
     }
 
     // --- Boolean Flags ---

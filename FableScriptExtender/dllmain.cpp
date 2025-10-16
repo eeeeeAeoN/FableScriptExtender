@@ -51,22 +51,12 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
 
     LuaQuestHost* pParentHost = reinterpret_cast<LuaQuestHost*>(parent);
 
-    // *** THE COMPLETE FIX ***
-    // 1. Check if the parent quest host has a null master data pointer. This will be
-    //    true for all variation quests (`master = false`) initially.
-    if (pParentHost && !pParentHost->GetMasterData())
-    {
-        // 2. If the game engine has provided a valid pointer (`pdata`), we "back-fill" it
-        //    into the parent quest host. This patches the parent with the correct pointer
-        //    that all its entities (and their shared LuaQuestState) will now be able to access.
-        if (pdata) {
-            LogToFile("    [EntityAllocator] Parent quest '" + pParentHost->GetScriptName() + "' has null master data. Back-filling with pointer from engine.");
-            pParentHost->SetMasterData(pdata);
-        }
-    }
-
+    // [REMOVED] The "fix" block that called pParentHost->SetMasterData(pdata) is no longer needed.
+    // The pParentHost already has the correct master data from its own constructor.
 
     LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Creating LuaEntityHost...");
+    // We still pass pdata to the constructor, as it's part of the function signature,
+    // even though the entity script will get its master data from the pParentHost.
     LuaEntityHost* pNewEntityHost = new LuaEntityHost(pdata, pParentHost, thing, scriptName);
 
     std::stringstream ss;
@@ -151,7 +141,7 @@ void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const 
     g_scriptInfos.emplace_back();
     CScriptInfo& newScriptInfo = g_scriptInfos.back();
     newScriptInfo.pAllocFunc = allocFunc;
-    newScriptInfo.pAllocDataFunc = isMaster ? pSunnyvaleDataAlloc_func : (tScriptAllocFunc)pEmptyDataAlloc;
+    newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
     newScriptInfo.ID = scriptId;
     newScriptInfo.MasterScript = isMaster;
     CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);

@@ -18,14 +18,19 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
     m_pQuestState(nullptr),
     m_env(LuaManager::GetInstance().GetLuaState(), sol::create, LuaManager::GetInstance().GetLuaState().globals())
 {
+    // 1. Initialize the CScriptBase_Retail part of our structure.
     CScriptBase_Construct(&this->base);
-    this->pInterface = interface;
 
+    // 2. Set our custom vtable on the base part.
+    this->base.pVTable = g_LuaQuestHostVTable;
+
+    // 3. Initialize the members that come after the base structure.
+    //    These are now at their correct retail offsets (0x40 and 0x44).
+    this->pInterface = interface;
     this->m_pMasterData = static_cast<CQ_SunnyvaleMasterData*>(data);
 
-    this->base.pVTable = g_LuaQuestHostVTable;
+    // 4. Initialize our internal script extender members.
     this->m_threadCount = 0;
-
     m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
     LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state.");
 }
