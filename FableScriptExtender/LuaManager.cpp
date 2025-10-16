@@ -136,6 +136,7 @@ void LuaManager::Initialize() {
     questState_type["GetStateString"] = &LuaQuestState::GetStateString;
 
     questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
+    questState_type["GetMasterGameState"] = &LuaQuestState::GetMasterGameState;
 
     LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
     LogToFile("    'CPersistContext' usertype created and bound in Lua.");

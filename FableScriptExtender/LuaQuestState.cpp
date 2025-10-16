@@ -4,7 +4,8 @@
 #include "sol/sol.hpp" 
 #include <vector>
 #include "EntityScriptingAPI.h"
-#include "FableAPI.h"// <-- ADD THIS INCLUDE
+#include "FableAPI.h"
+#include "MasterQuest.h"
 
 LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface)
     : m_pParentHost(parent), m_pGameInterface(gameInterface) {
@@ -41,6 +42,174 @@ bool LuaQuestState::Wait(float seconds) {
     }
 
     return true;
+}
+
+sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::this_state s) {
+    sol::state_view lua(s); // Required to create Lua objects to return
+
+    if (!m_pParentHost) {
+        Log("! GetMasterGameState ERROR: Parent host is null.");
+        return sol::make_object(lua, sol::nil);
+    }
+
+    // Get the typed pointer to the master data structure
+    CQ_SunnyvaleMasterData* pMaster = m_pParentHost->GetMasterData();
+
+    if (!pMaster) {
+        Log("! GetMasterGameState ERROR: Master data pointer is null.");
+        return sol::make_object(lua, sol::nil);
+    }
+
+    // --- Boolean Flags ---
+    if (flagName == "HenchmanSacrificedBodge") return sol::make_object(lua, pMaster->HenchmanSacrificedBodge);
+    if (flagName == "HauntedBarrowFieldsCompleted") return sol::make_object(lua, pMaster->HauntedBarrowFieldsCompleted);
+    if (flagName == "RandomEntitySheriffAlive") return sol::make_object(lua, pMaster->RandomEntitySheriffAlive);
+    if (flagName == "RandomEntityLieutenantAlive") return sol::make_object(lua, pMaster->RandomEntityLieutenantAlive);
+    if (flagName == "BanditCampTwinbladeKilled") return sol::make_object(lua, pMaster->BanditCampTwinbladeKilled);
+    if (flagName == "FriendOfForeman") return sol::make_object(lua, pMaster->FriendOfForeman);
+    if (flagName == "BridgeOpened") return sol::make_object(lua, pMaster->BridgeOpened);
+    if (flagName == "GrannyMemoryReturned") return sol::make_object(lua, pMaster->GrannyMemoryReturned);
+    if (flagName == "IsLunaHuman") return sol::make_object(lua, pMaster->IsLunaHuman);
+    if (flagName == "CondemnedManDead") return sol::make_object(lua, pMaster->CondemnedManDead);
+    if (flagName == "CondemnedManForgiven") return sol::make_object(lua, pMaster->CondemnedManForgiven);
+    if (flagName == "CondemnedManMeetsBodyGuard") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuard);
+    if (flagName == "CondemnedManMeetsBodyGuardCutSceneStart") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuardCutSceneStart);
+    if (flagName == "CondemnedManMeetsBodyGuardCutSceneFinished") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuardCutSceneFinished);
+    if (flagName == "SeenAbbeyMotherAtGuild") return sol::make_object(lua, pMaster->SeenAbbeyMotherAtGuild);
+    if (flagName == "DefeatedThunder") return sol::make_object(lua, pMaster->DefeatedThunder);
+    if (flagName == "LostToThunder") return sol::make_object(lua, pMaster->LostToThunder);
+    if (flagName == "KilledThunder") return sol::make_object(lua, pMaster->KilledThunder);
+    if (flagName == "CollectedSoulFromArena") return sol::make_object(lua, pMaster->CollectedSoulFromArena);
+    if (flagName == "KilledBriar") return sol::make_object(lua, pMaster->KilledBriar);
+    if (flagName == "CollectedSoulFromMother") return sol::make_object(lua, pMaster->CollectedSoulFromMother);
+    if (flagName == "KilledGM") return sol::make_object(lua, pMaster->KilledGM);
+    if (flagName == "CollectedSoulFromNostro") return sol::make_object(lua, pMaster->CollectedSoulFromNostro);
+    if (flagName == "WhisperKilledByHero") return sol::make_object(lua, pMaster->WhisperKilledByHero);
+    if (flagName == "ArenaFinished") return sol::make_object(lua, pMaster->ArenaFinished);
+    if (flagName == "GatesRequireClosing") return sol::make_object(lua, pMaster->GatesRequireClosing);
+    if (flagName == "GatesRequireOpening") return sol::make_object(lua, pMaster->GatesRequireOpening);
+    if (flagName == "TrophyDealerHeroSpokenToDemonDoors") return sol::make_object(lua, pMaster->TrophyDealerHeroSpokenToDemonDoors);
+    if (flagName == "MotherDodgingKraken") return sol::make_object(lua, pMaster->MotherDodgingKraken);
+    if (flagName == "JackBossBattleHeroGoodAtEnd") return sol::make_object(lua, pMaster->JackBossBattleHeroGoodAtEnd);
+    if (flagName == "WifeLeavingYou") return sol::make_object(lua, pMaster->WifeLeavingYou);
+    if (flagName == "WifeLeftYou") return sol::make_object(lua, pMaster->WifeLeftYou);
+    if (flagName == "StartNextScene") return sol::make_object(lua, pMaster->StartNextScene);
+    if (flagName == "ScorpionsDestroyed") return sol::make_object(lua, pMaster->ScorpionsDestroyed);
+    if (flagName == "ScorpionsDestroyedCutscenePlayed") return sol::make_object(lua, pMaster->ScorpionsDestroyedCutscenePlayed);
+    if (flagName == "SkillTrainingStarted") return sol::make_object(lua, pMaster->SkillTrainingStarted);
+    if (flagName == "WillTrainingStarted") return sol::make_object(lua, pMaster->WillTrainingStarted);
+    if (flagName == "MovingDummiesNeeded") return sol::make_object(lua, pMaster->MovingDummiesNeeded);
+    if (flagName == "MeleeApprenticeNeededForCutscene") return sol::make_object(lua, pMaster->MeleeApprenticeNeededForCutscene);
+    if (flagName == "GuildWarningOccuring") return sol::make_object(lua, pMaster->GuildWarningOccuring);
+    if (flagName == "SkillTestOccuring") return sol::make_object(lua, pMaster->SkillTestOccuring);
+    if (flagName == "WillTestOccuring") return sol::make_object(lua, pMaster->WillTestOccuring);
+    if (flagName == "SkillRepeating") return sol::make_object(lua, pMaster->SkillRepeating);
+    if (flagName == "SkillRepeatKnown") return sol::make_object(lua, pMaster->SkillRepeatKnown);
+    if (flagName == "SkillDummyReset") return sol::make_object(lua, pMaster->SkillDummyReset);
+    if (flagName == "HeroTakingGuildTest") return sol::make_object(lua, pMaster->HeroTakingGuildTest);
+    if (flagName == "SwordInTheStoneComplete") return sol::make_object(lua, pMaster->SwordInTheStoneComplete);
+    if (flagName == "AmbushTradersAllGuardsDead") return sol::make_object(lua, pMaster->AmbushTradersAllGuardsDead);
+    if (flagName == "AmbushTradersAllTradersDead") return sol::make_object(lua, pMaster->AmbushTradersAllTradersDead);
+    if (flagName == "AmbushTradersSpyDead") return sol::make_object(lua, pMaster->AmbushTradersSpyDead);
+    if (flagName == "StruckDealWithLadyGrey") return sol::make_object(lua, pMaster->StruckDealWithLadyGrey);
+    if (flagName == "HeroExposedLadyGrey") return sol::make_object(lua, pMaster->HeroExposedLadyGrey);
+    if (flagName == "HeroMarriedLadyGrey") return sol::make_object(lua, pMaster->HeroMarriedLadyGrey);
+    if (flagName == "BountyHuntWithinTimeLimit") return sol::make_object(lua, pMaster->BountyHuntWithinTimeLimit);
+    if (flagName == "BountyHuntDecapitation") return sol::make_object(lua, pMaster->BountyHuntDecapitation);
+    if (flagName == "BountyHuntTimeLimitExceeded") return sol::make_object(lua, pMaster->BountyHuntTimeLimitExceeded);
+    if (flagName == "BreakSiegeFinished") return sol::make_object(lua, pMaster->BreakSiegeFinished);
+    if (flagName == "WhiteBalverineFinished") return sol::make_object(lua, pMaster->WhiteBalverineFinished);
+    if (flagName == "MadBomberFinished") return sol::make_object(lua, pMaster->MadBomberFinished);
+    if (flagName == "BodyGuardsMustStandAndWait") return sol::make_object(lua, pMaster->BodyGuardsMustStandAndWait);
+    if (flagName == "BodyGuardsInLimbo") return sol::make_object(lua, pMaster->BodyGuardsInLimbo);
+    if (flagName == "WifeHeroFlirting") return sol::make_object(lua, pMaster->WifeHeroFlirting);
+    if (flagName == "PrisonRaceWonByHero") return sol::make_object(lua, pMaster->PrisonRaceWonByHero);
+    if (flagName == "WasPrisonRaceEverWonByHero") return sol::make_object(lua, pMaster->WasPrisonRaceEverWonByHero);
+    if (flagName == "PrisonKeyStolenByHero") return sol::make_object(lua, pMaster->PrisonKeyStolenByHero);
+    if (flagName == "BooksPreviouslyOpened1") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[0]);
+    if (flagName == "BooksPreviouslyOpened2") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[1]);
+    if (flagName == "BooksPreviouslyOpened3") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[2]);
+    if (flagName == "PrisonTorturedBefore") return sol::make_object(lua, pMaster->PrisonTorturedBefore);
+    if (flagName == "PrisonGameDoneBefore") return sol::make_object(lua, pMaster->PrisonGameDoneBefore);
+    if (flagName == "HeroDollsScriptUsingTeacher") return sol::make_object(lua, pMaster->HeroDollsScriptUsingTeacher);
+    if (flagName == "TimeAdvancePointTriggered") return sol::make_object(lua, pMaster->TimeAdvancePointTriggered);
+    if (flagName == "OFBRCratesStolen") return sol::make_object(lua, pMaster->OFBRCratesStolen);
+    if (flagName == "OFBR_NoCratesWereStolen") return sol::make_object(lua, pMaster->OFBR_NoCratesWereStolen);
+    if (flagName == "DarkwoodAllTradersAlive") return sol::make_object(lua, pMaster->DarkwoodAllTradersAlive);
+    if (flagName == "MadBomberNoBombsExplode") return sol::make_object(lua, pMaster->MadBomberNoBombsExplode);
+    if (flagName == "HobbeCavePerpertratorKilled") return sol::make_object(lua, pMaster->HobbeCavePerpertratorKilled);
+    if (flagName == "HobbeCaveBoyUnharmed") return sol::make_object(lua, pMaster->HobbeCaveBoyUnharmed);
+    if (flagName == "BanditCampKillNoBandits") return sol::make_object(lua, pMaster->BanditCampKillNoBandits);
+    if (flagName == "BreakSiegeNoAssistance") return sol::make_object(lua, pMaster->BreakSiegeNoAssistance);
+    if (flagName == "BreakSiegeKilledLeader") return sol::make_object(lua, pMaster->BreakSiegeKilledLeader);
+    if (flagName == "OrchardFarmBanditKilled") return sol::make_object(lua, pMaster->OrchardFarmBanditKilled);
+    if (flagName == "OrchardFarmGuardKilled") return sol::make_object(lua, pMaster->OrchardFarmGuardKilled);
+    if (flagName == "BanditCampKillManyBandits") return sol::make_object(lua, pMaster->BanditCampKillManyBandits);
+    if (flagName == "HobbeContestKillMoreHobbes") return sol::make_object(lua, pMaster->HobbeContestKillMoreHobbes);
+    if (flagName == "GraveyardKillAllInnocents") return sol::make_object(lua, pMaster->GraveyardKillAllInnocents);
+    if (flagName == "HangingTreeBanditKilled") return sol::make_object(lua, pMaster->HangingTreeBanditKilled);
+    if (flagName == "HangingTreeGuardKilled") return sol::make_object(lua, pMaster->HangingTreeGuardKilled);
+    if (flagName == "TCGKillNoBandits") return sol::make_object(lua, pMaster->TCGKillNoBandits);
+    if (flagName == "TCGMadeTimeLimit") return sol::make_object(lua, pMaster->TCGMadeTimeLimit);
+    if (flagName == "TCEKeepBanditFollowerAlive") return sol::make_object(lua, pMaster->TCEKeepBanditFollowerAlive);
+    if (flagName == "TCEMadeTimeLimit") return sol::make_object(lua, pMaster->TCEMadeTimeLimit);
+    if (flagName == "RansomVictimVictimNoDamage") return sol::make_object(lua, pMaster->RansomVictimVictimNoDamage);
+    if (flagName == "RansomVictimKidnappersKilled") return sol::make_object(lua, pMaster->RansomVictimKidnappersKilled);
+    if (flagName == "RansomVictimSaveVictim") return sol::make_object(lua, pMaster->RansomVictimSaveVictim);
+    if (flagName == "RansomVictimHaveVictimKilled") return sol::make_object(lua, pMaster->RansomVictimHaveVictimKilled);
+    if (flagName == "MinionCampBriarNoDamage") return sol::make_object(lua, pMaster->MinionCampBriarNoDamage);
+    if (flagName == "FireHeartFreeAllPrisoners") return sol::make_object(lua, pMaster->FireHeartFreeAllPrisoners);
+    if (flagName == "FireHeartKillAllPrisoners") return sol::make_object(lua, pMaster->FireHeartKillAllPrisoners);
+    if (flagName == "TCETimeLimitBoastTaken") return sol::make_object(lua, pMaster->TCETimeLimitBoastTaken);
+    if (flagName == "TCGTimeLimitBoastTaken") return sol::make_object(lua, pMaster->TCGTimeLimitBoastTaken);
+    if (flagName == "HeroWoreMask") return sol::make_object(lua, pMaster->HeroWoreMask);
+    if (flagName == "SingingStonesInSync") return sol::make_object(lua, pMaster->SingingStonesInSync);
+
+    // --- Integer Flags ---
+    if (flagName == "HenchmanCommentaryState") return sol::make_object(lua, pMaster->HenchmanCommentaryState);
+    if (flagName == "HenchmanOverrideState") return sol::make_object(lua, pMaster->HenchmanOverrideState);
+    if (flagName == "RandomEntityVillagerMax") return sol::make_object(lua, pMaster->RandomEntityVillagerMax);
+    if (flagName == "RandomEntityGuardMax") return sol::make_object(lua, pMaster->RandomEntityGuardMax);
+    if (flagName == "RandomEntityBanditMax") return sol::make_object(lua, pMaster->RandomEntityBanditMax);
+    if (flagName == "RandomEntityVillagerCount") return sol::make_object(lua, pMaster->RandomEntityVillagerCount);
+    if (flagName == "RandomEntityGuardCount") return sol::make_object(lua, pMaster->RandomEntityGuardCount);
+    if (flagName == "RandomEntityBanditCount") return sol::make_object(lua, pMaster->RandomEntityBanditCount);
+    if (flagName == "ArcheryStateCurrent") return sol::make_object(lua, pMaster->ArcheryStateCurrent);
+    if (flagName == "ArcheryStateRequired") return sol::make_object(lua, pMaster->ArcheryStateRequired);
+    if (flagName == "ArcheryHighScore") return sol::make_object(lua, pMaster->ArcheryHighScore);
+    if (flagName == "OrchardFarmRaidLastCompleted") return sol::make_object(lua, pMaster->OrchardFarmRaidLastCompleted);
+    if (flagName == "OrchardFarmTraderEscortCounter") return sol::make_object(lua, pMaster->OrchardFarmTraderEscortCounter);
+    if (flagName == "DeliveredSoul") return sol::make_object(lua, pMaster->DeliveredSoul);
+    if (flagName == "HeroDrunkness") return sol::make_object(lua, pMaster->HeroDrunkness);
+    if (flagName == "JackBossBattleResult") return sol::make_object(lua, pMaster->JackBossBattleResult);
+    if (flagName == "CurrentScene") return sol::make_object(lua, pMaster->CurrentScene);
+    if (flagName == "CurrentChapter") return sol::make_object(lua, pMaster->CurrentChapter);
+    if (flagName == "SkillScore") return sol::make_object(lua, pMaster->SkillScore);
+    if (flagName == "HighestSkillScore") return sol::make_object(lua, pMaster->HighestSkillScore);
+    if (flagName == "WillScore") return sol::make_object(lua, pMaster->WillScore);
+    if (flagName == "GlobalMeleeGrade") return sol::make_object(lua, pMaster->GlobalMeleeGrade);
+    if (flagName == "GlobalSkillGrade") return sol::make_object(lua, pMaster->GlobalSkillGrade);
+    if (flagName == "GlobalWillGrade") return sol::make_object(lua, pMaster->GlobalWillGrade);
+    if (flagName == "AmbushTradersKillCount") return sol::make_object(lua, pMaster->AmbushTradersKillCount);
+    if (flagName == "AmbushTradersBanditHireCount") return sol::make_object(lua, pMaster->AmbushTradersBanditHireCount);
+    if (flagName == "AchievementsWorthyOfSong") return sol::make_object(lua, pMaster->AchievementsWorthyOfSong);
+    if (flagName == "PrisonRaceNumber") return sol::make_object(lua, pMaster->PrisonRaceNumber);
+    if (flagName == "MaxChickenKickingScore") return sol::make_object(lua, pMaster->MaxChickenKickingScore);
+    if (flagName == "StoryTellerSpecialStories") return sol::make_object(lua, pMaster->StoryTellerSpecialStories);
+    if (flagName == "StoryTellerToldSpecialStories") return sol::make_object(lua, pMaster->StoryTellerToldSpecialStories);
+    if (flagName == "HobbeCaveInnocentSacrificed") return sol::make_object(lua, pMaster->HobbeCaveInnocentSacrificed);
+    if (flagName == "DarkwoodPickpocketedAllTraders") return sol::make_object(lua, pMaster->DarkwoodPickpocketedAllTraders);
+
+    // --- Float Flags ---
+    if (flagName == "RandomEntityVillagerPercentage") return sol::make_object(lua, pMaster->RandomEntityVillagerPercentage);
+    if (flagName == "RandomEntityGuardPercentage") return sol::make_object(lua, pMaster->RandomEntityGuardPercentage);
+    if (flagName == "RandomEntityBanditPercentage") return sol::make_object(lua, pMaster->RandomEntityBanditPercentage);
+    if (flagName == "VillagerAngryRating") return sol::make_object(lua, pMaster->VillagerAngryRating);
+
+
+    // If the flag name is not found, log an error and return nil to Lua.
+    Log("! GetMasterGameState WARNING: Unknown flag requested: '" + flagName + "'");
+    return sol::make_object(lua, sol::nil);
 }
 
 // ADD THIS NEW FUNCTION IMPLEMENTATION

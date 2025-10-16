@@ -47,7 +47,10 @@ inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunctio
 
 // --- 1. Recreated Game Structures ---
 class CGameScriptInterfaceBase;
-struct CScriptDataBase;
+
+struct CScriptDataBase {
+    void** pVTable;
+};
 
 class LuaQuestHost;
 class LuaEntityHost;
@@ -110,8 +113,8 @@ public:
 };
 
 struct CScriptBase_Retail {
-    void** pVTable;
-    char unknown_padding[60];
+    void** pVTable;      // Offset 0x00
+    char unknown[0x3C];  // Padding from 0x04 to 0x3F
 };
 
 struct CCharString {

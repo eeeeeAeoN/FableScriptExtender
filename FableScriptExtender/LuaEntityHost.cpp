@@ -85,17 +85,18 @@ CScriptBase_Retail* LuaEntityHost::GetParentScript_Stub() {
 
 void LuaEntityHost::OnPersist_Stub(void* pCtx) {}
 
-LuaEntityHost::LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const CScriptThing* thing, const std::string& scriptName)
-    : pInterface(parent->pInterface), m_pParentHost(parent), pData(data), unknown_1C(0)
+LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParentQuest, const CScriptThing* thing, const std::string& scriptName)
+    : pInterface(pParentQuest->pInterface), m_pParentHost(pParentQuest), pData(pMasterData), unknown_1C(0)
 {
     this->pVTable = g_LuaEntityHostVTable;
     memcpy(&this->m_Me, thing, sizeof(CScriptThing));
-    // Fixed: Use correct member name 'pImp' instead of 'PImp'
     if (this->m_Me.pImp.Info) {
         this->m_Me.pImp.Info->RefCount++;
     }
 
-    LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, parent->GetQuestState());
+    // Now we register with the LuaManager, passing the correct parent quest state.
+    // The quest state itself can get the master data from its parent host.
+    LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest->GetQuestState());
 }
 
 LuaEntityHost::~LuaEntityHost() {}

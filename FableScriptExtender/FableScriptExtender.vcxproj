@@ -89,6 +89,7 @@
     <ClInclude Include="LuaManager.h" />
     <ClInclude Include="LuaQuestHost.h" />
     <ClInclude Include="LuaQuestState.h" />
+    <ClInclude Include="MasterQuest.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>

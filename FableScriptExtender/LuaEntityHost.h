@@ -32,6 +32,6 @@ public:
     void OnInterrupted_Stub();
 
     // --- Constructor & Destructor ---
-    LuaEntityHost(CScriptDataBase* data, LuaQuestHost* parent, const CScriptThing* thing, const std::string& scriptName);
+    LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParentQuest, const CScriptThing* thing, const std::string& scriptName);
     ~LuaEntityHost();
 };

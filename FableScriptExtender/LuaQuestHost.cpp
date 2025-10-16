@@ -20,7 +20,9 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
 {
     CScriptBase_Construct(&this->base);
     this->pInterface = interface;
-    this->pData = data;
+
+    this->m_pMasterData = static_cast<CQ_SunnyvaleMasterData*>(data);
+
     this->base.pVTable = g_LuaQuestHostVTable;
     this->m_threadCount = 0;
 
@@ -29,6 +31,11 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
 }
 
 LuaQuestHost::~LuaQuestHost() {}
+
+void LuaQuestHost::SetMasterData(CScriptDataBase* pdata)
+{
+    m_pMasterData = static_cast<CQ_SunnyvaleMasterData*>(pdata);
+}
 
 const std::string& LuaQuestHost::GetScriptName() const {
     return m_scriptName;

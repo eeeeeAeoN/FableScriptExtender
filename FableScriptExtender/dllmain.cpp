@@ -51,6 +51,21 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
 
     LuaQuestHost* pParentHost = reinterpret_cast<LuaQuestHost*>(parent);
 
+    // *** THE COMPLETE FIX ***
+    // 1. Check if the parent quest host has a null master data pointer. This will be
+    //    true for all variation quests (`master = false`) initially.
+    if (pParentHost && !pParentHost->GetMasterData())
+    {
+        // 2. If the game engine has provided a valid pointer (`pdata`), we "back-fill" it
+        //    into the parent quest host. This patches the parent with the correct pointer
+        //    that all its entities (and their shared LuaQuestState) will now be able to access.
+        if (pdata) {
+            LogToFile("    [EntityAllocator] Parent quest '" + pParentHost->GetScriptName() + "' has null master data. Back-filling with pointer from engine.");
+            pParentHost->SetMasterData(pdata);
+        }
+    }
+
+
     LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Creating LuaEntityHost...");
     LuaEntityHost* pNewEntityHost = new LuaEntityHost(pdata, pParentHost, thing, scriptName);
 

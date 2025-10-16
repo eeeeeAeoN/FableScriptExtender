@@ -10,6 +10,7 @@
 // Forward declarations
 class LuaQuestHost;
 
+
 class LuaQuestState {
 public:
     LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface);
@@ -25,7 +26,7 @@ public:
     void CreateEffectOnThing(const std::string& effectName, void* pTarget, const std::string& boneName);
     void ShowMessage(const std::string& message, float duration);
     CGameScriptInterfaceBase* GetGameInterface() { return m_pGameInterface; }
-
+    sol::object GetMasterGameState(const std::string& flagName, sol::this_state s);
 
     // --- QUEST API WRAPPERS ---
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
