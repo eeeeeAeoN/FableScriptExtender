@@ -8,19 +8,12 @@
 #include <vector>
 #include <list>
 #include <algorithm>
-#include <sstream> // Required for hex logging
+#include <sstream>
 
-// --- Global Flags ---
 static bool g_bHookInitialized = false;
-
-// --- Forward Declarations ---
 void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, void* allocFunc);
-
-
 struct EntityScriptDefinition { std::string name, file; int id; };
 struct QuestDefinition { std::string name, file, section; int id; bool master; std::vector<EntityScriptDefinition> entityScripts; };
-
-// --- Global Data for Script Registration ---
 std::vector<QuestDefinition> g_questDefinitions;
 std::vector<std::string> g_questScriptFileNames;
 std::vector<std::string> g_entityScriptFileNames;
@@ -51,12 +44,8 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
 
     LuaQuestHost* pParentHost = reinterpret_cast<LuaQuestHost*>(parent);
 
-    // [REMOVED] The "fix" block that called pParentHost->SetMasterData(pdata) is no longer needed.
-    // The pParentHost already has the correct master data from its own constructor.
-
     LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Creating LuaEntityHost...");
-    // We still pass pdata to the constructor, as it's part of the function signature,
-    // even though the entity script will get its master data from the pParentHost.
+
     LuaEntityHost* pNewEntityHost = new LuaEntityHost(pdata, pParentHost, thing, scriptName);
 
     std::stringstream ss;
@@ -73,7 +62,6 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
         if (pMgmtBlock) {
             pResult[1] = (int)pMgmtBlock;
 
-            // ** THE FIX **
             // Based on the analysis of CEntityScriptBinding::CreateActiveEntityScript,
             // the CCountedPointer we return is immediately destructed, decrementing the ref count.
             // By setting the initial count to 2, we ensure our object survives this
@@ -98,10 +86,9 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
     return a1;
 }
 
-
 tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>, &QuestAllocator<1>, &QuestAllocator<2>, &QuestAllocator<3>, &QuestAllocator<4>, &QuestAllocator<5>, &QuestAllocator<6> /* ... */ };
-tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3>, &EntityAllocator<4>, &EntityAllocator<5>, &EntityAllocator<6>, &EntityAllocator<7>, &EntityAllocator<8>, &EntityAllocator<9>, &EntityAllocator<10> /* ... */ };
 
+tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3>, &EntityAllocator<4>, &EntityAllocator<5>, &EntityAllocator<6>, &EntityAllocator<7>, &EntityAllocator<8>, &EntityAllocator<9>, &EntityAllocator<10> /* ... */ };
 
 tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName) {
     auto it = std::find(g_entityScriptFileNames.begin(), g_entityScriptFileNames.end(), scriptName);
@@ -114,7 +101,6 @@ tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName
     return nullptr;
 }
 
-
 void* g_LuaQuestHostVTable[] = {
     GetMemberFunctionAddress(&LuaQuestHost::Destructor),
     GetMemberFunctionAddress(&LuaQuestHost::RegisterMain),
@@ -124,15 +110,14 @@ void* g_LuaQuestHostVTable[] = {
 };
 
 void* g_LuaEntityHostVTable[] = {
-    GetMemberFunctionAddress(&LuaEntityHost::Destructor),        // Index 0
-    GetMemberFunctionAddress(&LuaEntityHost::Main),              // Index 1
-    GetMemberFunctionAddress(&LuaEntityHost::Init),              // Index 2
-    GetMemberFunctionAddress(&LuaEntityHost::GetParentScript_Stub),// Index 3
-    GetMemberFunctionAddress(&LuaEntityHost::OnPersist),       // Index 4 - NEW
-    GetMemberFunctionAddress(&LuaEntityHost::OnPredicateFail_Stub),// Index 5
-    GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub) // Index 6
+    GetMemberFunctionAddress(&LuaEntityHost::Destructor),        
+    GetMemberFunctionAddress(&LuaEntityHost::Main),              
+    GetMemberFunctionAddress(&LuaEntityHost::Init),              
+    GetMemberFunctionAddress(&LuaEntityHost::GetParentScript_Stub),
+    GetMemberFunctionAddress(&LuaEntityHost::OnPersist),      
+    GetMemberFunctionAddress(&LuaEntityHost::OnPredicateFail_Stub),
+    GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub) 
 };
-
 
 void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, void* allocFunc) {
     FableString& sectionStr = g_scriptStringRegistry.emplace_back(sectionName);
@@ -211,7 +196,6 @@ void InjectCustomScripts() {
         LogToFile("C++ EXCEPTION in InjectCustomScripts: " + std::string(e.what()));
     }
 }
-
 
 void __declspec(naked) MyHook() {
     __asm {

@@ -1,8 +1,7 @@
 #pragma once
-#include "FableAPI.h" // Assuming CCharString and other types are here
+#include "FableAPI.h"
 #include <vector>
 
-// Forward-declare enums to avoid needing their full definitions if they aren't used directly
 enum EGameflowPosition;
 enum EPlaceInHeroSouls;
 enum EHeroNames;
@@ -167,11 +166,9 @@ struct CQ_SunnyvaleMasterData : CScriptDataBase // sizeof=0x148
     bool TCGTimeLimitBoastTaken; // 0x132
     bool HeroWoreMask; // 0x133
 
-    // --- CHANGE 1: Corrected the size of the BoastRegions member ---
     char BoastRegions[16]; // 0x134; Was std::vector (12 bytes), is now char[16] to match game memory (16 bytes)
 
     bool SingingStonesInSync; // 0x144
 
-    // --- CHANGE 2: Corrected the final padding ---
-    char pad_145[3]; // 0x145; Was missing from your struct, now added to match debug layout.
+    char pad_145[3]; // 0x145;
 };

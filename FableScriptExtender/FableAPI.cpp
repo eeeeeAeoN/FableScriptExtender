@@ -1,10 +1,8 @@
 #include "FableAPI.h"
 
-// --- 1. Global Variable Definition ---
+
 DWORD g_fableBase = 0;
 
-
-// --- 2. Global Function Pointer Definitions ---
 t_malloc                         Game_malloc = nullptr;
 t_free Game_free = nullptr;
 tCCharString_Constructor_Literal CCharString_Construct_Literal = nullptr;
@@ -20,50 +18,35 @@ void* pEmptyDataAlloc = nullptr;
 tScriptAllocFunc                 pSunnyvaleDataAlloc_func = nullptr;
 CGameScriptInterfaceBase** g_pDSTGame = nullptr;
 tRunCutsceneMacro                RunCutsceneMacro_Func = nullptr;
-
-// [BINDING]
 tAddEntityScriptBinding                  AddEntityScriptBinding_API = nullptr;
 tPostAddScriptedEntities_CScriptBase     PostAddScriptedEntities_CScriptBase_API = nullptr;
 void** g_pEntityScriptBindingVTable = nullptr;
 void** g_pCScriptThingVTable = nullptr;
-
-// ADD THIS LINE - This is the missing definition
 void** g_pCScriptGameResourceObjectScriptedThingBaseVTable = nullptr;
-
 tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API = nullptr;
 tIsActiveThreadTerminating_Quest IsActiveThreadTerminating_Quest_API = nullptr;
-
-// --- Pointers for Actor Map and Object Manipulation ---
 tStdMap_Constructor StdMap_Construct_API = nullptr;
 tStdMap_OperatorBracket StdMap_OperatorBracket_API = nullptr;
 tStdMap_Destructor StdMap_Destroy_API = nullptr;
 tCBaseObject_Constructor CBaseObject_Construct_API = nullptr;
 tCBaseObject_AssignmentOperator CBaseObject_Assign_API = nullptr;
 tCBaseObject_Destructor CBaseObject_Destroy_API = nullptr;
-void** g_pMovieObjectVTable = nullptr; // VTable for the movie object
+void** g_pMovieObjectVTable = nullptr;
 tCleanupPImp CleanupMoviePImp_API = nullptr;
-
-// THE FIX: Renamed and added the two helper functions
 tInitScriptObjectHelper1 InitScriptObjectHelper1_API = nullptr;
 tInitScriptObjectHelper2 InitScriptObjectHelper2_API = nullptr;
-
-
 tCCharString_AssignmentOperator CCharString_Assign_API = nullptr;
 tCCharString_ToConstChar        CCharString_ToConstChar_API = nullptr;
 tCCharString_OperatorPlus       CCharString_OperatorPlus_API = nullptr;
 tGFCharStringToInt              GFCharStringToInt_API = nullptr;
 tGFIntToCharString              GFIntToCharString_API = nullptr;
-
 tIsDistanceBetweenThingsUnder   IsDistanceBetweenThingsUnder_API = nullptr;
-
 tCPersistContext_Transfer_bool   CPersistContext_Transfer_bool_API = nullptr;
 tCPersistContext_Transfer_int    CPersistContext_Transfer_int_API = nullptr;
 tCPersistContext_Transfer_string CPersistContext_Transfer_string_API = nullptr;
 tCPersistContext_Transfer_float  CPersistContext_Transfer_float_API = nullptr;
 tCPersistContext_Transfer_uint   CPersistContext_Transfer_uint_API = nullptr;
 
-
-// --- 3. API Initialization Function ---
 void InitializeFableAPI() {
     LogToFile("--- Initializing Fable API Pointers ---");
     g_fableBase = (DWORD)GetModuleHandleA(NULL);
@@ -76,7 +59,6 @@ void InitializeFableAPI() {
     ss << "Module Base Address (g_fableBase): 0x" << std::hex << g_fableBase;
     LogToFile(ss.str());
 
-    // Initialize all our pointers using the ASLR helper.
     Game_malloc = ASLR<t_malloc>(0xBFEA0E);
     Game_free = ASLR<t_free>(0xBFEA14);
     CCharString_Construct_Literal = ASLR<tCCharString_Constructor_Literal>(0x99EBF0);
@@ -92,7 +74,6 @@ void InitializeFableAPI() {
     pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDBD20);
     g_pDSTGame = ASLR<CGameScriptInterfaceBase**>(0x143E8F8);
 
-    // [BINDING]
     AddEntityScriptBinding_API = ASLR<tAddEntityScriptBinding>(0xCB8230);
     PostAddScriptedEntities_CScriptBase_API = ASLR<tPostAddScriptedEntities_CScriptBase>(0xCB8930);
     g_pEntityScriptBindingVTable = ASLR<void**>(0x12EA57C);
@@ -101,10 +82,9 @@ void InitializeFableAPI() {
     IsActiveThreadTerminating_Quest_API = ASLR<tIsActiveThreadTerminating_Quest>(0xCB7940);
 
 
-    // --- Cutscene Function ---
+
     RunCutsceneMacro_Func = ASLR<tRunCutsceneMacro>(0xCBFB7D);
 
-    // --- Actor Map and Object Manipulation Pointers ---
     StdMap_Construct_API = ASLR<tStdMap_Constructor>(0xCDBF70);
     StdMap_Destroy_API = ASLR<tStdMap_Destructor>(0xCDBFB0);
     StdMap_OperatorBracket_API = ASLR<tStdMap_OperatorBracket>(0xCD3D2E);
@@ -115,13 +95,12 @@ void InitializeFableAPI() {
     g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
     CleanupMoviePImp_API = ASLR<tCleanupPImp>(0x6E7AB0);
 
-    // THE FIX: Initialize the two script object helper functions from the assembly
     InitScriptObjectHelper1_API = ASLR<tInitScriptObjectHelper1>(0xCD23B9);
     InitScriptObjectHelper2_API = ASLR<tInitScriptObjectHelper2>(0xCD2770);
 
     g_pCScriptGameResourceObjectScriptedThingBaseVTable = ASLR<void**>(0x127094C);
 
-    g_pCScriptThingVTable = ASLR<void**>(0x1238C8C); // Address of CScriptThing::`vftable'
+    g_pCScriptThingVTable = ASLR<void**>(0x1238C8C);
     CCharString_Assign_API = ASLR<tCCharString_AssignmentOperator>(0x99EFB0);
     CCharString_ToConstChar_API = ASLR<tCCharString_ToConstChar>(0x99E4C0);
     GFCharStringToInt_API = ASLR<tGFCharStringToInt>(0x99E7F0);
@@ -130,11 +109,11 @@ void InitializeFableAPI() {
 
     IsDistanceBetweenThingsUnder_API = ASLR<tIsDistanceBetweenThingsUnder>(0xCBE2FF);
 
-    CPersistContext_Transfer_bool_API = ASLR<tCPersistContext_Transfer_bool>(0x4045C0);   // <Bool>
-    CPersistContext_Transfer_int_API = ASLR<tCPersistContext_Transfer_int>(0x410BE0);     // <long>
-    CPersistContext_Transfer_string_API = ASLR<tCPersistContext_Transfer_string>(0x4109A0); // <CCharString>
-    CPersistContext_Transfer_float_API = ASLR<tCPersistContext_Transfer_float>(0x410620);   // <float>
-    CPersistContext_Transfer_uint_API = ASLR<tCPersistContext_Transfer_uint>(0x4106F0);   // <unsigned long>
+    CPersistContext_Transfer_bool_API = ASLR<tCPersistContext_Transfer_bool>(0x4045C0);   
+    CPersistContext_Transfer_int_API = ASLR<tCPersistContext_Transfer_int>(0x410BE0);   
+    CPersistContext_Transfer_string_API = ASLR<tCPersistContext_Transfer_string>(0x4109A0);
+    CPersistContext_Transfer_float_API = ASLR<tCPersistContext_Transfer_float>(0x410620);   
+    CPersistContext_Transfer_uint_API = ASLR<tCPersistContext_Transfer_uint>(0x4106F0); 
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

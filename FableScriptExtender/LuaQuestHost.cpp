@@ -2,7 +2,6 @@
 #include "LuaQuestState.h"
 #include "LuaManager.h"
 
-// Static definition of the thread runner pool
 constexpr int MAX_QUEST_THREADS = 20;
 typedef void(LuaQuestHost::* tThreadRunner)();
 tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
@@ -12,24 +11,16 @@ tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
     &LuaQuestHost::ThreadRunner<15>, &LuaQuestHost::ThreadRunner<16>, &LuaQuestHost::ThreadRunner<17>, &LuaQuestHost::ThreadRunner<18>, &LuaQuestHost::ThreadRunner<19>
 };
 
-
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
     : m_scriptName(scriptName),
     m_pQuestState(nullptr),
     m_env(LuaManager::GetInstance().GetLuaState(), sol::create, LuaManager::GetInstance().GetLuaState().globals())
 {
-    // 1. Initialize the CScriptBase_Retail part of our structure.
     CScriptBase_Construct(&this->base);
 
-    // 2. Set our custom vtable on the base part.
     this->base.pVTable = g_LuaQuestHostVTable;
-
-    // 3. Initialize the members that come after the base structure.
-    //    These are now at their correct retail offsets (0x40 and 0x44).
     this->pInterface = interface;
     this->m_pMasterData = static_cast<CQ_SunnyvaleMasterData*>(data);
-
-    // 4. Initialize our internal script extender members.
     this->m_threadCount = 0;
     m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
     LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state.");
@@ -83,7 +74,6 @@ void LuaQuestHost::Main() {
     }
 }
 
-// REPLACE THE OLD CreateThread function with this new implementation
 void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName, sol::variadic_args args) {
     if (m_threadCount >= MAX_QUEST_THREADS) {
         LogToFile("!!! ERROR: Max threads reached for '" + m_scriptName + "'");
@@ -92,7 +82,6 @@ void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::s
     int threadIndex = m_threadCount++;
     m_threadFunctions[threadIndex] = luaFunctionName;
 
-    // Store the arguments passed from Lua
     m_threadArgs[threadIndex] = std::vector<sol::object>(args.begin(), args.end());
 
     std::string logMessage = "    Thread '" + luaFunctionName + "' registered in slot #" + std::to_string(threadIndex) + " for region '" + regionName + "'";
@@ -125,13 +114,10 @@ template<int N> void LuaQuestHost::ThreadRunner() {
             if (luaFunc.valid()) {
                 sol::protected_function_result result;
 
-                // Check if we have arguments stored for this thread
                 if (m_threadArgs.count(N)) {
-                    // Call the function with the Quest object AND the stored arguments
                     result = luaFunc(this->m_pQuestState.get(), sol::as_args(m_threadArgs.at(N)));
                 }
                 else {
-                    // Call the function with just the Quest object
                     result = luaFunc(this->m_pQuestState.get());
                 }
 
@@ -143,11 +129,9 @@ template<int N> void LuaQuestHost::ThreadRunner() {
         }
     }
     catch (const std::exception&) {
-        // ...
     }
 }
 
-// Explicitly instantiate the template functions so the linker can find them.
 template void LuaQuestHost::ThreadRunner<0>(); template void LuaQuestHost::ThreadRunner<1>(); template void LuaQuestHost::ThreadRunner<2>();
 template void LuaQuestHost::ThreadRunner<3>(); template void LuaQuestHost::ThreadRunner<4>(); template void LuaQuestHost::ThreadRunner<5>();
 template void LuaQuestHost::ThreadRunner<6>(); template void LuaQuestHost::ThreadRunner<7>(); template void LuaQuestHost::ThreadRunner<8>();
@@ -156,11 +140,9 @@ template void LuaQuestHost::ThreadRunner<12>(); template void LuaQuestHost::Thre
 template void LuaQuestHost::ThreadRunner<15>(); template void LuaQuestHost::ThreadRunner<16>(); template void LuaQuestHost::ThreadRunner<17>();
 template void LuaQuestHost::ThreadRunner<18>(); template void LuaQuestHost::ThreadRunner<19>();
 
-
 void LuaQuestHost::Destructor(bool bDelete) {}
 
 void LuaQuestHost::OnPersist(void* pCtx) {
-    // ADD THIS LOG LINE
     LogToFile("--- Quest '" + m_scriptName + "': C++ OnPersist() triggered. ---");
 
     try {
@@ -173,8 +155,7 @@ void LuaQuestHost::OnPersist(void* pCtx) {
             }
         }
         else {
-            // Optional: Log if the Lua script doesn't have an OnPersist function
-            // LogToFile("--- Quest '" + m_scriptName + "': No Lua OnPersist() function found. ---");
+            LogToFile("--- Quest '" + m_scriptName + "': No Lua OnPersist() function found. ---");
         }
     }
     catch (const std::exception& e) {

@@ -9,7 +9,7 @@
 
 LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface)
     : m_pParentHost(parent), m_pGameInterface(gameInterface) {
-    //LogToFile("    LuaQuestState object created.");
+    LogToFile("    LuaQuestState object created.");
 }
 
 void LuaQuestState::Log(const std::string& message) {
@@ -19,14 +19,11 @@ void LuaQuestState::Log(const std::string& message) {
     }
 }
 
-// This version now calls the new, more specific version with a default region.
-// ADD THIS NEW IMPLEMENTATION
 void LuaQuestState::CreateThread(const std::string& luaFunctionName, sol::table args) {
     if (!m_pParentHost) return;
 
-    // Extract arguments from the Lua table
     std::string regionName = args.get_or("region", std::string("Class"));
-    sol::variadic_args lua_args = args["args"]; // Get the actual arguments to pass
+    sol::variadic_args lua_args = args["args"];
 
     m_pParentHost->CreateThread(luaFunctionName, regionName, lua_args);
 }
@@ -36,7 +33,6 @@ bool LuaQuestState::Wait(float seconds) {
         NewScriptFrame_API(m_pGameInterface);
     }
 
-    // Return false if game is terminating, true otherwise
     if (IsActiveThreadTerminating_Quest_API) {
         return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
     }
@@ -53,16 +49,9 @@ sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::
 
     if (!pMaster) { /* ... */ return sol::make_object(lua, sol::nil); }
 
-    // --- NEW RAW MEMORY LOGGING ---
-    // This is the most critical diagnostic. We will read the raw byte from memory.
     if (flagName == "HeroMarriedLadyGrey") {
-        // Cast the master data pointer to a raw byte pointer
         unsigned char* pMasterBytes = reinterpret_cast<unsigned char*>(pMaster);
-
-        // Get the value at the specific offset for HeroMarriedLadyGrey
         unsigned char rawValue = pMasterBytes[0xD7];
-
-        // Log the address and the raw value we found there (0 or 1)
         std::stringstream ss;
         ss << "[GetMasterGameState] RAW MEMORY READ for '" << flagName << "' at address 0x"
             << std::hex << (unsigned int)(pMasterBytes + 0xD7)
@@ -216,13 +205,10 @@ sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::
     if (flagName == "RandomEntityBanditPercentage") return sol::make_object(lua, pMaster->RandomEntityBanditPercentage);
     if (flagName == "VillagerAngryRating") return sol::make_object(lua, pMaster->VillagerAngryRating);
 
-
-    // If the flag name is not found, log an error and return nil to Lua.
     Log("! GetMasterGameState WARNING: Unknown flag requested: '" + flagName + "'");
     return sol::make_object(lua, sol::nil);
 }
 
-// ADD THIS NEW FUNCTION IMPLEMENTATION
 void LuaQuestState::DeactivateQuest(const std::string& questName, unsigned int delay) {
     if (m_pGameInterface && DeactivateQuest_API) {
         FableString fq(questName.c_str());
@@ -257,20 +243,25 @@ void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     }
 }
 
-// --- QUEST API WRAPPERS ---
 void LuaQuestState::AddQuestRegion(const std::string& questName, const std::string& regionName) { if (m_pGameInterface && AddQuestRegion_API) { FableString fq(questName.c_str()), fr(regionName.c_str()); AddQuestRegion_API(m_pGameInterface, fq, fr); } }
+
 bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameInterface && IsRegionLoaded_API) { FableString fr(regionName.c_str()); return IsRegionLoaded_API(m_pGameInterface, fr); } return false; }
+
 void LuaQuestState::ActivateQuest(const std::string& questName) { if (m_pGameInterface && ActivateQuest_API) { FableString fq(questName.c_str()); ActivateQuest_API(m_pGameInterface, fq); } }
+
 void LuaQuestState::AddQuestCard(const std::string& qn, const std::string& qd, bool b1, bool b2) { if (m_pGameInterface && AddQuestCard_API) { FableString fqn(qn.c_str()), fqd(qd.c_str()); AddQuestCard_API(m_pGameInterface, fqn, fqd, b1, b2); } }
+
 void LuaQuestState::GiveQuestCardDirectly(const std::string& te, const std::string& qn, bool f) { if (m_pGameInterface && GiveHeroQuestCardDirectly_API) { FableString fte(te.c_str()), fqn(qn.c_str()); GiveHeroQuestCardDirectly_API(m_pGameInterface, fte, fqn, f); } }
+
 void LuaQuestState::SetQuestGoldReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardGoldReward_API) { FableString fq(questName.c_str()); SetQuestCardGoldReward_API(m_pGameInterface, fq, amount); } }
+
 void LuaQuestState::SetQuestRenownReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardRenownReward_API) { FableString fq(questName.c_str()); SetQuestCardRenownReward_API(m_pGameInterface, fq, amount); } }
+
 void LuaQuestState::SetQuestCardObjective(const std::string& qn, const std::string& ot, const std::string& r1, const std::string& r2) { if (m_pGameInterface && SetQuestCardObjective_API) { FableString fqn(qn.c_str()), fot(ot.c_str()), fr1(r1.c_str()), fr2(r2.c_str()); SetQuestCardObjective_API(m_pGameInterface, fqn, fot, fr1, fr2); } }
+
 void LuaQuestState::KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold) { if (m_pGameInterface && KickOffQuestStartScreen_API) { FableString fq(questName.c_str()); KickOffQuestStartScreen_API(m_pGameInterface, fq, isStory, isGold); } }
+
 std::string LuaQuestState::GetActiveQuestName() { if (m_pGameInterface && GetActiveQuestName_API) { CCharString r = { 0 }; GetActiveQuestName_API(m_pGameInterface, &r); if (r.pStringData) { char* t = *(char**)r.pStringData; if (t) { std::string n(t); CCharString_Destroy(&r); return n; } } } return ""; }
-
-
-// --- CUTSCENE WRAPPERS ---
 
 void LuaQuestState::Pause(float duration) {
     if (m_pGameInterface && Pause_API) {
@@ -338,14 +329,12 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
     Log("--- Cutscene Finished ---");
 }
 
-
 void LuaQuestState::FixMovieSequenceCamera(bool isFixed) {
     if (m_pGameInterface && FixMovieSequenceCamera_API) {
         FixMovieSequenceCamera_API(m_pGameInterface, isFixed);
     }
 }
 
-// ADD THESE TWO NEW FUNCTION IMPLEMENTATIONS
 void LuaQuestState::SetCreatureGeneratorsEnabled(const std::string& regionName, bool enabled) {
     if (m_pGameInterface && SetCreatureGeneratorsEnabled_API) {
         FableString fsRegion(regionName.c_str());
@@ -365,7 +354,6 @@ bool LuaQuestState::IsObjectInHeroPossession(const std::string& objectDefName) {
     return false;
 }
 
-// ADD THE MISSING IMPLEMENTATIONS FOR GetThing and CreateCreature
 sol::object LuaQuestState::GetThing(const std::string& scriptName, sol::this_state s) {
     sol::state_view lua(s);
     if (m_pGameInterface && GetThingWithScriptName_ByName_API) {
@@ -396,7 +384,6 @@ sol::object LuaQuestState::CreateCreature(const std::string& defName, sol::table
     return sol::make_object(lua, sol::nil);
 }
 
-// ADD ALL OF THESE NEW IMPLEMENTATIONS
 void LuaQuestState::EntitySetTargetable(CScriptThing* pThing, bool isTargetable) {
     if (m_pGameInterface && EntitySetTargetable_API && pThing) {
         EntitySetTargetable_API(m_pGameInterface, pThing, isTargetable);
@@ -442,56 +429,67 @@ void LuaQuestState::RemoveThing(CScriptThing* pThing) {
     }
 }
 
-// ADD ALL OF THESE NEW IMPLEMENTATIONS at the end of the file
 void LuaQuestState::EntitySetAsKillable(CScriptThing* pThing, bool isKillable) {
     if (m_pGameInterface && EntitySetAsKillable_API && pThing) EntitySetAsKillable_API(m_pGameInterface, pThing, isKillable, true);
 }
+
 void LuaQuestState::EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName) {
     if (m_pGameInterface && EntitySetOpinionReactionMask_API && pThing) {
         FableString fsMask(maskName.c_str());
         EntitySetOpinionReactionMask_API(m_pGameInterface, pThing, fsMask);
     }
 }
+
 void LuaQuestState::SetThingHasInformation(CScriptThing* pThing, bool hasInfo) {
     if (m_pGameInterface && SetThingHasInformation_API && pThing) SetThingHasInformation_API(m_pGameInterface, pThing, hasInfo, false, false);
 }
+
 void LuaQuestState::EntitySetFacingAngleTowardsThing(CScriptThing* pThing, CScriptThing* pTarget) {
     if (m_pGameInterface && EntitySetFacingAngleTowardsThing_API && pThing && pTarget) EntitySetFacingAngleTowardsThing_API(m_pGameInterface, pThing, pTarget, false);
 }
+
 void LuaQuestState::GiveHeroYesNoQuestion(const std::string& question, const std::string& yes, const std::string& no) {
     if (m_pGameInterface && GiveHeroYesNoQuestion_API) {
         FableString fsQ(question.c_str()), fsY(yes.c_str()), fsN(no.c_str()), fsEmpty("");
         GiveHeroYesNoQuestion_API(m_pGameInterface, fsQ, fsY, fsN, fsEmpty, true);
     }
 }
+
 int LuaQuestState::MsgIsQuestionAnsweredYesOrNo() {
     if (m_pGameInterface && MsgIsQuestionAnsweredYesOrNo_API) return MsgIsQuestionAnsweredYesOrNo_API(m_pGameInterface);
-    return -1; // Return -1 to indicate the check hasn't completed
+    return -1;
 }
+
 void LuaQuestState::TakeObjectFromHero(const std::string& objectDefName) {
     if (m_pGameInterface && TakeObjectFromHero_API) {
         FableString fsObj(objectDefName.c_str());
         TakeObjectFromHero_API(m_pGameInterface, fsObj);
     }
 }
+
 void LuaQuestState::GiveHeroGold(int amount) {
     if (m_pGameInterface && GiveHeroGold_API) GiveHeroGold_API(m_pGameInterface, amount);
 }
+
 void LuaQuestState::GiveHeroMorality(float amount) {
     if (m_pGameInterface && GiveHeroMorality_API) GiveHeroMorality_API(m_pGameInterface, amount);
 }
+
 void LuaQuestState::GiveHeroExperience(int amount) {
     if (m_pGameInterface && GiveHeroExperience_API) GiveHeroExperience_API(m_pGameInterface, amount);
 }
+
 void LuaQuestState::ClearThingHasInformation(CScriptThing* pThing) {
     if (m_pGameInterface && ClearThingHasInformation_API && pThing) ClearThingHasInformation_API(m_pGameInterface, pThing);
 }
+
 void LuaQuestState::FadeScreenOut(float fadeTime, float holdTime) {
     if (m_pGameInterface && FadeScreenOut_API) {
         CRGBColour black = { 0, 0, 0, 255 };
         FadeScreenOut_API(m_pGameInterface, fadeTime, holdTime, black);
     }
 }
+
 void LuaQuestState::FadeScreenIn() {
     if (m_pGameInterface && FadeScreenIn_API) FadeScreenIn_API(m_pGameInterface);
 }
@@ -512,19 +510,16 @@ sol::object LuaQuestState::CreateCreatureNearby(const std::string& defName, sol:
     return sol::make_object(lua, sol::nil);
 }
 
-// ADD THIS NEW IMPLEMENTATION
 void LuaQuestState::CreateEffectAtPos(const std::string& effectName, sol::table position) {
     if (m_pGameInterface && CreateEffect_AtPosition_API) {
         FableString fsEffect(effectName.c_str());
-        FableString fsScript(""); // No script attached to the effect
+        FableString fsScript("");
         C3DVector pos = { position["x"].get<float>(), position["y"].get<float>(), position["z"].get<float>() };
 
         CScriptThing* pResultEffect = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
         if (pResultEffect) {
             memset(pResultEffect, 0, sizeof(CScriptThing));
-            // CreateEffect_AtPosition_API(interface, result, effectName, position, scriptName, lifetime, bool, bool)
             CreateEffect_AtPosition_API(m_pGameInterface, pResultEffect, fsEffect, &pos, fsScript, 0.0f, false, false);
-            // We don't need the resulting effect object, so we can free it immediately after creation.
             Game_free(pResultEffect);
         }
     }
@@ -542,7 +537,6 @@ void LuaQuestState::PauseAllNonScriptedEntities(bool isPaused) {
     }
 }
 
-// [BINDING] New functions for entity script management
 void LuaQuestState::AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName)
 {
     Log("Binding entity '" + entityScriptName + "' to script '" + scriptFileName + "'...");
@@ -574,7 +568,7 @@ void LuaQuestState::FinalizeEntityBindings()
                 CCharString_Construct_Literal(&pBinding->EntityScriptName, bindingInfo.entityName.c_str(), -1);
                 pBinding->pParentScript = &m_pParentHost->base;
                 pBinding->pAllocFunc = pAllocFunc;
-                pBinding->bSomething = true; // Based on assembly
+                pBinding->bSomething = true;
 
                 AddEntityScriptBinding_API(&m_pParentHost->base, pBinding);
                 Log("    Binding successful.");
@@ -627,17 +621,15 @@ int LuaQuestState::PersistTransferInt(void* pContext, const std::string& name, i
     return tempValue;
 }
 
-// UPDATE THIS FUNCTION to use the correct signature
 std::string LuaQuestState::PersistTransferString(void* pContext, const std::string& name, const std::string& value)
 {
     LogToFile("    [PERSIST] Transferring string '" + name + "'...");
     CPersistContext* pRealContext = static_cast<CPersistContext*>(pContext);
 
     FableString fsValue(value.c_str());
-    FableString fsDefault(value.c_str()); // Use the incoming value as the default
+    FableString fsDefault(value.c_str()); 
 
     if (CPersistContext_Transfer_string_API) {
-        // Pass the default value by const pointer
         CPersistContext_Transfer_string_API(pRealContext, name.c_str(), fsValue.get(), fsDefault);
         const char* resultText = CCharString_ToConstChar_API(fsValue.get());
         if (resultText) {
@@ -649,10 +641,9 @@ std::string LuaQuestState::PersistTransferString(void* pContext, const std::stri
     else {
         LogToFile("    [PERSIST] ...ERROR: CPersistContext_Transfer_string_API is null!");
     }
-    return value; // Return original value on error
+    return value;
 }
 
-// ADD THESE TWO NEW FUNCTIONS
 float LuaQuestState::PersistTransferFloat(void* pContext, const std::string& name, float value)
 {
     LogToFile("    [PERSIST] Transferring float '" + name + "'...");
@@ -687,7 +678,6 @@ unsigned int LuaQuestState::PersistTransferUInt(void* pContext, const std::strin
     return tempValue;
 }
 
-// --- NEW, SAFE STATE MANAGEMENT ---
 void LuaQuestState::SetStateBool(const std::string& key, bool value) {
     std::lock_guard<std::mutex> lock(m_stateMutex);
     m_state[key] = value;
@@ -711,6 +701,7 @@ void LuaQuestState::SetStateInt(const std::string& key, int value) {
 
     LogToFile("    [STATE_SET] EXIT: Successfully set '" + key + "'");
 }
+
 void LuaQuestState::SetStateString(const std::string& key, const std::string& value) {
     std::lock_guard<std::mutex> lock(m_stateMutex);
     m_state[key] = value;
@@ -722,7 +713,6 @@ int LuaQuestState::GetStateInt(const std::string& key) {
     if (it == m_state.end()) {
         return 0;
     }
-    // If it's an int, return it. Otherwise return 0.
     if (std::holds_alternative<int>(it->second)) {
         return std::get<int>(it->second);
     }

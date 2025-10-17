@@ -1,6 +1,5 @@
 #include "GameInterface.h"
 
-// --- Global Function Pointer Definitions ---
 tDestructor           Destructor_API = nullptr;
 tError                Error_API = nullptr;
 tTraceMessage         TraceMessage_API = nullptr;
@@ -920,7 +919,6 @@ tAddGossipFactions1 AddGossipFactions_NoFaction_API = nullptr;
 tAddGossipFactions2 AddGossipFactions_WithFaction_API = nullptr;
 tSetTrapAsActive SetTrapAsActive_API = nullptr;
 
-// --- API Initialization Function Definition ---
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     LogToFile("--- Initializing Game Interface API from VTable ---");
     if (!pInterface || !pInterface->pVTable) {

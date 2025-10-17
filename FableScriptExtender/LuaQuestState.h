@@ -7,28 +7,20 @@
 #include <variant>
 #include <mutex>
 
-// Forward declarations
 class LuaQuestHost;
-
 
 class LuaQuestState {
 public:
     LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface);
 
-    // --- Core Methods for Lua ---
     void Log(const std::string& message);
-    //void CreateThread(const std::string& luaFunctionName);
     void CreateThread(const std::string& luaFunctionName, sol::table args);
     bool Wait(float seconds);
-
-    // --- Game API Wrappers ---
     void* GetHero();
     void CreateEffectOnThing(const std::string& effectName, void* pTarget, const std::string& boneName);
     void ShowMessage(const std::string& message, float duration);
     CGameScriptInterfaceBase* GetGameInterface() { return m_pGameInterface; }
     sol::object GetMasterGameState(const std::string& flagName, sol::this_state s);
-
-    // --- QUEST API WRAPPERS ---
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
     bool IsRegionLoaded(const std::string& regionName);
     void ActivateQuest(const std::string& questName);
@@ -40,22 +32,14 @@ public:
     void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     std::string GetActiveQuestName();
     void DeactivateQuest(const std::string& questName, unsigned int delay);
-
-    // --- CUTSCENE WRAPPERS ---
     void Pause(float duration);
     void PlayCutscene(const std::string& cutsceneName, sol::table actors);
     void FixMovieSequenceCamera(bool isFixed);
     void PauseAllNonScriptedEntities(bool isPaused);
-
-    // [BINDING] New functions for entity script management
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
     void FinalizeEntityBindings();
-
-    // REMOVED: This is now automated in the C++ backend.
-    // void EntityAttachToActiveQuest(void* pThing);
     void SetCreatureGeneratorsEnabled(const std::string& regionName, bool enabled);
     bool IsObjectInHeroPossession(const std::string& objectDefName);
-    // ADD THESE TWO NEW FUNCTION DECLARATIONS
     sol::object GetThing(const std::string& scriptName, sol::this_state s);
     sol::object CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
 
@@ -83,18 +67,13 @@ public:
     void ClearThingHasInformation(CScriptThing* pThing);
     void FadeScreenOut(float fadeTime, float holdTime);
     void FadeScreenIn();
-
-    // --- State Management ---
-        // --- State Management (REPLACE OLD FUNCTIONS) ---
     void SetStateBool(const std::string& key, bool value);
     void SetStateInt(const std::string& key, int value);
     void SetStateString(const std::string& key, const std::string& value);
-    // NEW: Separate getters for each type
     int GetStateInt(const std::string& key);
     bool GetStateBool(const std::string& key);
     std::string GetStateString(const std::string& key);
 
-    // SAVE and LOAD
     bool PersistTransferBool(void* pContext, const std::string& name, bool value);
     int PersistTransferInt(void* pContext, const std::string& name, int value);
     std::string PersistTransferString(void* pContext, const std::string& name, const std::string& value);
@@ -104,9 +83,8 @@ public:
 private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
-    // The new, safe state map using std::variant
     std::map<std::string, std::variant<bool, int, std::string>> m_state;
-    std::mutex m_stateMutex;  // Thread safety for state access
+    std::mutex m_stateMutex; 
 
     struct BindingInfo {
         std::string entityName;

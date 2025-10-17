@@ -1,21 +1,16 @@
 #pragma once
 #include "FableAPI.h" 
-#include <vector> // Required for MsgGetThingsKilled
+#include <vector> 
 
-// --- Forward Declarations for Game Types ---
 struct CScriptThing;
 struct CGameScriptThing;
 struct CThing;
-
-
 struct C3DVector
 {
     float x, y, z;
 };
-
-
 class CWorld;
-class CGameScriptInterface; // Forward declare CGameScriptInterface
+class CGameScriptInterface;
 enum EAIStateGroupType;
 enum EScriptAIPriority;
 enum EHeroAbility;
@@ -199,7 +194,6 @@ enum ETextGroupSelectionMethod {
     GROUP_SELECT_RANDOM = 1,
     GROUP_SELECT_RANDOM_NO_REPEAT = 2,
     GROUP_SELECT_SEQUENTIAL = 3,
-    // The native script uses this for the "Getting Cold" dialogue
     GROUP_SELECT_NONE = 4
 };
 

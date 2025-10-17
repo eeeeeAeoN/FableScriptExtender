@@ -5,7 +5,6 @@
 #include "GameInterface.h"
 #include <sstream> 
 
-// --- Game's Virtual Destructor (VTable[0]) ---
 void LuaEntityHost::Destructor(bool bDelete) {
     if (bDelete) {
         LuaManager::GetInstance().UnregisterEntityScriptData(this);
@@ -13,15 +12,11 @@ void LuaEntityHost::Destructor(bool bDelete) {
     }
 }
 
-// --- Game's Main Loop (VTable[1]) ---
-// This backend Main is now universal and contains no logic specific to AI entities.
 void LuaEntityHost::Main() {
-    // Universal safety check
     if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(this)) {
         return;
     }
 
-    // Call the script-specific Lua Main function.
     try {
         EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
         if (!pData || !pData->luaMain.valid()) {
@@ -51,8 +46,6 @@ void LuaEntityHost::Main() {
     LogToFile("    [DEBUG] LuaEntityHost::Main: FINAL EXIT POINT.");
 }
 
-
-// --- Game's Initialization (VTable[2]) ---
 void LuaEntityHost::Init() {
     try {
         EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
@@ -83,7 +76,7 @@ CScriptBase_Retail* LuaEntityHost::GetParentScript_Stub() {
     return &this->m_pParentHost->base;
 }
 
-void LuaEntityHost::OnPersist(void* pCtx) {      // NEW
+void LuaEntityHost::OnPersist(void* pCtx) {      
     EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
     if (!pData) {
         LogToFile("--- Entity <Unknown>: C++ OnPersist triggered (Could not get script data). ---");
@@ -118,11 +111,11 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParent
         this->m_Me.pImp.Info->RefCount++;
     }
 
-    // Now we register with the LuaManager, passing the correct parent quest state.
-    // The quest state itself can get the master data from its parent host.
     LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest->GetQuestState());
 }
 
 LuaEntityHost::~LuaEntityHost() {}
+
 void LuaEntityHost::OnPredicateFail_Stub() {}
+
 void LuaEntityHost::OnInterrupted_Stub() {}

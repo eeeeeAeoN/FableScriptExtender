@@ -2,9 +2,8 @@
 #include "FableAPI.h"
 #include <list> 
 #include <vector> 
-#include <set> // Add this include for std::set
+#include <set> 
 
-// --- Forward Declarations for new game types ---
 struct CScriptThing;
 struct CRGBColour {
     unsigned char R, G, B, A;
@@ -1890,5 +1889,5 @@ extern tRemoveGossipFactions RemoveGossipFactions_API;
 extern tAddGossipFactions1 AddGossipFactions_NoFaction_API;
 extern tAddGossipFactions2 AddGossipFactions_WithFaction_API;
 extern tSetTrapAsActive SetTrapAsActive_API;
-// --- API Initialization Function ---
+
 void InitializeGameInterface(CGameScriptInterfaceBase* pInterface);

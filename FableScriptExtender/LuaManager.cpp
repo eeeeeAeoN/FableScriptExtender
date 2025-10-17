@@ -6,7 +6,6 @@
 #include "GameInterface.h"
 #include <sstream>
 
-// Private constructor for singleton
 LuaManager::LuaManager() {}
 
 void LuaManager::Initialize() {
@@ -16,24 +15,18 @@ void LuaManager::Initialize() {
 
     m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
 
-    // ADD sol::no_constructor HERE
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing", sol::no_constructor);
 
-    // This is the correct lambda-based pattern for all bindings
     cscriptThing_type["SpeakAndWait"] = sol::overload(
-        // Case 1: Called the old way, Me:SpeakAndWait("key")
         [&](CScriptThing* pMe, const std::string& key) {
             m_entityAPI.SpeakAndWait(pMe, key);
         },
-        // Case 2: Called the new way, Me:SpeakAndWait("key", selectionMethod)
         [&](CScriptThing* pMe, const std::string& key, int method) {
             m_entityAPI.SpeakAndWait(pMe, key, method);
         }
     );
 
-    // ADD THIS LINE
     cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsTalkedToByHero(pMe); };
-
     cscriptThing_type["IsKilledByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsKilledByHero(pMe); };
     cscriptThing_type["SpeakAndWait"] = [&](CScriptThing* pMe, const std::string& dialogueKey) { m_entityAPI.SpeakAndWait(pMe, dialogueKey); };
     cscriptThing_type["GetDataString"] = [&](CScriptThing* pMe) { return m_entityAPI.GetDataString(pMe); };
@@ -44,34 +37,26 @@ void LuaManager::Initialize() {
     cscriptThing_type["MsgIsHitByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.MsgIsHitByHero(pMe); };
     cscriptThing_type["MsgIsHitByAnySpecialAbilityFromHero"] = [&](CScriptThing* pMe) { return m_entityAPI.MsgIsHitByAnySpecialAbilityFromHero(pMe); };
     cscriptThing_type["MsgIsHitByHealLifeFromHero"] = [&](CScriptThing* pMe) { return m_entityAPI.MsgIsHitByHealLifeFromHero(pMe); };
-
-    // CORRECT THE BINDINGS FOR IsNull and GetPos to use the same lambda pattern
     cscriptThing_type["IsNull"] = [&](CScriptThing* pMe) { return m_entityAPI.IsNull(pMe); };
     cscriptThing_type["GetPos"] = [&](CScriptThing* pMe, sol::this_state s) { return m_entityAPI.GetPos(pMe, s); };
 
-
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest", sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>());
 
-    // Bind core methods
     questState_type["Log"] = &LuaQuestState::Log;
-    // REPLACE the old "CreateThread" overload with this simpler binding
 
     questState_type["CreateThread"] = sol::overload(
-        // Case 1: User calls Quest:CreateThread("MyFunc")
         [](LuaQuestState& self, const std::string& func) {
-            self.CreateThread(func, sol::lua_nil); // Pass a nil table for default options
+            self.CreateThread(func, sol::lua_nil); 
         },
-        // Case 2: User calls Quest:CreateThread("MyFunc", { region="...", args={...} })
         [](LuaQuestState& self, const std::string& func, sol::table args) {
             self.CreateThread(func, args);
         }
     );
+
     questState_type["Wait"] = &LuaQuestState::Wait;
     questState_type["GetHero"] = &LuaQuestState::GetHero;
     questState_type["CreateEffectOnThing"] = &LuaQuestState::CreateEffectOnThing;
     questState_type["ShowMessage"] = &LuaQuestState::ShowMessage;
-
-    // BIND QUEST FUNCTIONS
     questState_type["AddQuestRegion"] = &LuaQuestState::AddQuestRegion;
     questState_type["IsRegionLoaded"] = &LuaQuestState::IsRegionLoaded;
     questState_type["ActivateQuest"] = &LuaQuestState::ActivateQuest;
@@ -83,24 +68,16 @@ void LuaManager::Initialize() {
     questState_type["KickOffQuestStartScreen"] = &LuaQuestState::KickOffQuestStartScreen;
     questState_type["GetActiveQuestName"] = &LuaQuestState::GetActiveQuestName;
     questState_type["DeactivateQuest"] = &LuaQuestState::DeactivateQuest;
-
-    // BIND CUTSCENE FUNCTIONS
     questState_type["Pause"] = &LuaQuestState::Pause;
     questState_type["PlayCutscene"] = &LuaQuestState::PlayCutscene;
     questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
     questState_type["PauseAllNonScriptedEntities"] = &LuaQuestState::PauseAllNonScriptedEntities;
-
-    // BINDING
     questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
     questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;
-
     questState_type["SetCreatureGeneratorsEnabled"] = &LuaQuestState::SetCreatureGeneratorsEnabled;
     questState_type["IsObjectInHeroPossession"] = &LuaQuestState::IsObjectInHeroPossession;
-    // ADD THESE TWO BINDINGS
     questState_type["GetThing"] = &LuaQuestState::GetThing;
     questState_type["CreateCreature"] = &LuaQuestState::CreateCreature;
-
-    // ADD ALL OF THESE NEW BINDINGS
     questState_type["EntitySetTargetable"] = &LuaQuestState::EntitySetTargetable;
     questState_type["EntityTeleportToThing"] = &LuaQuestState::EntityTeleportToThing;
     questState_type["GetHealth"] = &LuaQuestState::GetHealth;
@@ -111,7 +88,6 @@ void LuaManager::Initialize() {
     questState_type["CreateCreatureNearby"] = &LuaQuestState::CreateCreatureNearby;
     questState_type["EntitySetAllStategroupsEnabled"] = &LuaQuestState::EntitySetAllStategroupsEnabled;
     questState_type["CreateEffectAtPos"] = &LuaQuestState::CreateEffectAtPos;
-
     questState_type["EntitySetAsKillable"] = &LuaQuestState::EntitySetAsKillable;
     questState_type["EntitySetOpinionReactionMask"] = &LuaQuestState::EntitySetOpinionReactionMask;
     questState_type["SetThingHasInformation"] = &LuaQuestState::SetThingHasInformation;
@@ -125,21 +101,13 @@ void LuaManager::Initialize() {
     questState_type["ClearThingHasInformation"] = &LuaQuestState::ClearThingHasInformation;
     questState_type["FadeScreenOut"] = &LuaQuestState::FadeScreenOut;
     questState_type["FadeScreenIn"] = &LuaQuestState::FadeScreenIn;
-
-    // Set shared quest state.
     questState_type["SetStateBool"] = &LuaQuestState::SetStateBool;
     questState_type["SetStateInt"] = &LuaQuestState::SetStateInt;
     questState_type["SetStateString"] = &LuaQuestState::SetStateString;
-    
-    // Get shared quest state.
     questState_type["GetStateInt"] = &LuaQuestState::GetStateInt;
     questState_type["GetStateBool"] = &LuaQuestState::GetStateBool;
     questState_type["GetStateString"] = &LuaQuestState::GetStateString;
-
-    // Get master states.
     questState_type["GetMasterGameState"] = &LuaQuestState::GetMasterGameState;
-
-    // Save states.
     questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
     questState_type["PersistTransferInt"] = &LuaQuestState::PersistTransferInt;
     questState_type["PersistTransferString"] = &LuaQuestState::PersistTransferString;
