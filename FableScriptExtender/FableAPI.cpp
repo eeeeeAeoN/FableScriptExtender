@@ -55,7 +55,12 @@ tGFCharStringToInt              GFCharStringToInt_API = nullptr;
 tGFIntToCharString              GFIntToCharString_API = nullptr;
 
 tIsDistanceBetweenThingsUnder   IsDistanceBetweenThingsUnder_API = nullptr;
+
 tCPersistContext_Transfer_bool   CPersistContext_Transfer_bool_API = nullptr;
+tCPersistContext_Transfer_int    CPersistContext_Transfer_int_API = nullptr;
+tCPersistContext_Transfer_string CPersistContext_Transfer_string_API = nullptr;
+tCPersistContext_Transfer_float  CPersistContext_Transfer_float_API = nullptr;
+tCPersistContext_Transfer_uint   CPersistContext_Transfer_uint_API = nullptr;
 
 
 // --- 3. API Initialization Function ---
@@ -124,7 +129,12 @@ void InitializeFableAPI() {
     CCharString_OperatorPlus_API = ASLR<tCCharString_OperatorPlus>(0x99F690);
 
     IsDistanceBetweenThingsUnder_API = ASLR<tIsDistanceBetweenThingsUnder>(0xCBE2FF);
-    CPersistContext_Transfer_bool_API = ASLR<tCPersistContext_Transfer_bool>(0x4045C0);
+
+    CPersistContext_Transfer_bool_API = ASLR<tCPersistContext_Transfer_bool>(0x4045C0);   // <Bool>
+    CPersistContext_Transfer_int_API = ASLR<tCPersistContext_Transfer_int>(0x410BE0);     // <long>
+    CPersistContext_Transfer_string_API = ASLR<tCPersistContext_Transfer_string>(0x4109A0); // <CCharString>
+    CPersistContext_Transfer_float_API = ASLR<tCPersistContext_Transfer_float>(0x410620);   // <float>
+    CPersistContext_Transfer_uint_API = ASLR<tCPersistContext_Transfer_uint>(0x4106F0);   // <unsigned long>
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

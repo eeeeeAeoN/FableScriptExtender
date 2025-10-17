@@ -128,7 +128,7 @@ void* g_LuaEntityHostVTable[] = {
     GetMemberFunctionAddress(&LuaEntityHost::Main),              // Index 1
     GetMemberFunctionAddress(&LuaEntityHost::Init),              // Index 2
     GetMemberFunctionAddress(&LuaEntityHost::GetParentScript_Stub),// Index 3
-    GetMemberFunctionAddress(&LuaEntityHost::OnPersist_Stub),    // Index 4
+    GetMemberFunctionAddress(&LuaEntityHost::OnPersist),       // Index 4 - NEW
     GetMemberFunctionAddress(&LuaEntityHost::OnPredicateFail_Stub),// Index 5
     GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub) // Index 6
 };

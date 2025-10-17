@@ -55,7 +55,12 @@ struct CScriptDataBase {
 class LuaQuestHost;
 class LuaEntityHost;
 
-class CPersistContext;
+struct CPersistContext {
+    // We don't know the actual members, but providing an empty
+    // definition is often enough for the compiler.
+    // Add a virtual destructor just in case it's needed by the checks.
+    virtual ~CPersistContext() = default;
+};
 
 // Forward declaration for self-referential pointer
 struct CScriptGameResourceObjectScriptedThingBase;
@@ -236,7 +241,12 @@ typedef CCharString* (__fastcall* tCCharString_OperatorPlus)(CCharString* pResul
 typedef int(__thiscall* tGFCharStringToInt)(const CCharString* This);
 typedef CCharString* (__fastcall* tGFIntToCharString)(CCharString* pResult, int value);
 
+// Save and load functions
 typedef void(__thiscall* tCPersistContext_Transfer_bool)(CPersistContext* This, const char* name, bool* value, const bool* defaultValue);
+typedef void(__thiscall* tCPersistContext_Transfer_int)(CPersistContext* This, const char* name, int* value, const int* defaultValue);
+typedef void(__thiscall* tCPersistContext_Transfer_string)(CPersistContext* This, const char* name, CCharString* value, const CCharString* defaultValue);
+typedef void(__thiscall* tCPersistContext_Transfer_float)(CPersistContext* This, const char* name, float* value, const float* defaultValue);
+typedef void(__thiscall* tCPersistContext_Transfer_uint)(CPersistContext* This, const char* name, unsigned int* value, const unsigned int* defaultValue);
 
 
 // --- 3. Global Function Pointer Declarations (Extern) ---
@@ -285,7 +295,13 @@ extern tGFIntToCharString              GFIntToCharString_API;
 
 extern void** g_pCScriptGameResourceObjectScriptedThingBaseVTable;
 
+//Save and load functions
 extern tCPersistContext_Transfer_bool   CPersistContext_Transfer_bool_API;
+extern tCPersistContext_Transfer_int    CPersistContext_Transfer_int_API;
+extern tCPersistContext_Transfer_string CPersistContext_Transfer_string_API;
+extern tCPersistContext_Transfer_float  CPersistContext_Transfer_float_API;
+extern tCPersistContext_Transfer_uint   CPersistContext_Transfer_uint_API;
+
 
 
 // --- FableString RAII Wrapper ---

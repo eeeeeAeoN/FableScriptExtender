@@ -1,4 +1,5 @@
 #pragma once
+#include "FableAPI.h"
 #include <sol/sol.hpp> 
 #include <string>
 #include <map>

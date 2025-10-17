@@ -593,17 +593,12 @@ void LuaQuestState::FinalizeEntityBindings()
     m_pendingBindings.clear();
 }
 
-// REMOVED: This function is now automated in the C++ backend.
-// void LuaQuestState::EntityAttachToActiveQuest(void* pThing) { ... }
-
 bool LuaQuestState::PersistTransferBool(void* pContext, const std::string& name, bool value)
 {
     LogToFile("    [PERSIST] Transferring bool '" + name + "'...");
-    // Cast the opaque pointer back to the real type
     CPersistContext* pRealContext = static_cast<CPersistContext*>(pContext);
-
     bool tempValue = value;
-    const bool defaultValue = value; // Use the incoming value as the default
+    const bool defaultValue = value;
 
     if (CPersistContext_Transfer_bool_API) {
         CPersistContext_Transfer_bool_API(pRealContext, name.c_str(), &tempValue, &defaultValue);
@@ -611,6 +606,83 @@ bool LuaQuestState::PersistTransferBool(void* pContext, const std::string& name,
     }
     else {
         LogToFile("    [PERSIST] ...ERROR: CPersistContext_Transfer_bool_API is null!");
+    }
+    return tempValue;
+}
+
+int LuaQuestState::PersistTransferInt(void* pContext, const std::string& name, int value)
+{
+    LogToFile("    [PERSIST] Transferring int '" + name + "'...");
+    CPersistContext* pRealContext = static_cast<CPersistContext*>(pContext);
+    int tempValue = value;
+    const int defaultValue = value;
+
+    if (CPersistContext_Transfer_int_API) {
+        CPersistContext_Transfer_int_API(pRealContext, name.c_str(), &tempValue, &defaultValue);
+        LogToFile("    [PERSIST] ...Value is now: " + std::to_string(tempValue));
+    }
+    else {
+        LogToFile("    [PERSIST] ...ERROR: CPersistContext_Transfer_int_API is null!");
+    }
+    return tempValue;
+}
+
+// UPDATE THIS FUNCTION to use the correct signature
+std::string LuaQuestState::PersistTransferString(void* pContext, const std::string& name, const std::string& value)
+{
+    LogToFile("    [PERSIST] Transferring string '" + name + "'...");
+    CPersistContext* pRealContext = static_cast<CPersistContext*>(pContext);
+
+    FableString fsValue(value.c_str());
+    FableString fsDefault(value.c_str()); // Use the incoming value as the default
+
+    if (CPersistContext_Transfer_string_API) {
+        // Pass the default value by const pointer
+        CPersistContext_Transfer_string_API(pRealContext, name.c_str(), fsValue.get(), fsDefault);
+        const char* resultText = CCharString_ToConstChar_API(fsValue.get());
+        if (resultText) {
+            std::string finalStr(resultText);
+            LogToFile("    [PERSIST] ...Value is now: " + finalStr);
+            return finalStr;
+        }
+    }
+    else {
+        LogToFile("    [PERSIST] ...ERROR: CPersistContext_Transfer_string_API is null!");
+    }
+    return value; // Return original value on error
+}
+
+// ADD THESE TWO NEW FUNCTIONS
+float LuaQuestState::PersistTransferFloat(void* pContext, const std::string& name, float value)
+{
+    LogToFile("    [PERSIST] Transferring float '" + name + "'...");
+    CPersistContext* pRealContext = static_cast<CPersistContext*>(pContext);
+    float tempValue = value;
+    const float defaultValue = value;
+
+    if (CPersistContext_Transfer_float_API) {
+        CPersistContext_Transfer_float_API(pRealContext, name.c_str(), &tempValue, &defaultValue);
+        LogToFile("    [PERSIST] ...Value is now: " + std::to_string(tempValue));
+    }
+    else {
+        LogToFile("    [PERSIST] ...ERROR: CPersistContext_Transfer_float_API is null!");
+    }
+    return tempValue;
+}
+
+unsigned int LuaQuestState::PersistTransferUInt(void* pContext, const std::string& name, unsigned int value)
+{
+    LogToFile("    [PERSIST] Transferring uint '" + name + "'...");
+    CPersistContext* pRealContext = static_cast<CPersistContext*>(pContext);
+    unsigned int tempValue = value;
+    const unsigned int defaultValue = value;
+
+    if (CPersistContext_Transfer_uint_API) {
+        CPersistContext_Transfer_uint_API(pRealContext, name.c_str(), &tempValue, &defaultValue);
+        LogToFile("    [PERSIST] ...Value is now: " + std::to_string(tempValue));
+    }
+    else {
+        LogToFile("    [PERSIST] ...ERROR: CPersistContext_Transfer_uint_API is null!");
     }
     return tempValue;
 }

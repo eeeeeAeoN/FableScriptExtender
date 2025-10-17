@@ -26,8 +26,11 @@ public:
     void Destructor(bool bDelete);
     void Main();
     void Init();
+
     CScriptBase_Retail* GetParentScript_Stub();
-    void OnPersist_Stub(void* pCtx);
+
+    void OnPersist(void* pCtx);
+
     void OnPredicateFail_Stub();
     void OnInterrupted_Stub();
 

@@ -93,7 +93,13 @@ public:
     int GetStateInt(const std::string& key);
     bool GetStateBool(const std::string& key);
     std::string GetStateString(const std::string& key);
+
+    // SAVE and LOAD
     bool PersistTransferBool(void* pContext, const std::string& name, bool value);
+    int PersistTransferInt(void* pContext, const std::string& name, int value);
+    std::string PersistTransferString(void* pContext, const std::string& name, const std::string& value);
+    float PersistTransferFloat(void* pContext, const std::string& name, float value);
+    unsigned int PersistTransferUInt(void* pContext, const std::string& name, unsigned int value);
 
 private:
     LuaQuestHost* m_pParentHost;

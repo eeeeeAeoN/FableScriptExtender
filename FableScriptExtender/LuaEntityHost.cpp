@@ -83,7 +83,31 @@ CScriptBase_Retail* LuaEntityHost::GetParentScript_Stub() {
     return &this->m_pParentHost->base;
 }
 
-void LuaEntityHost::OnPersist_Stub(void* pCtx) {}
+void LuaEntityHost::OnPersist(void* pCtx) {      // NEW
+    EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
+    if (!pData) {
+        LogToFile("--- Entity <Unknown>: C++ OnPersist triggered (Could not get script data). ---");
+        return;
+    }
+
+    LogToFile("--- Entity '" + pData->scriptName + "': C++ OnPersist triggered. ---");
+
+    try {
+        sol::protected_function luaOnPersist = pData->env["OnPersist"];
+        if (luaOnPersist.valid()) {
+            sol::protected_function_result result = luaOnPersist(pData->pQuestState, &this->m_Me, pCtx);
+            if (!result.valid()) {
+                sol::error err = result;
+                LogToFile("!!! LUA RUNTIME ERROR in OnPersist() of entity '" + pData->scriptName + "': " + std::string(err.what()));
+                pData->errorLogged = true;
+            }
+        }
+    }
+    catch (const std::exception& e) {
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::OnPersist for entity '" + pData->scriptName + "': " + std::string(e.what()));
+        pData->errorLogged = true;
+    }
+}
 
 LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParentQuest, const CScriptThing* thing, const std::string& scriptName)
     : pInterface(pParentQuest->pInterface), m_pParentHost(pParentQuest), pData(pMasterData), unknown_1C(0)

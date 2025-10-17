@@ -126,17 +126,27 @@ void LuaManager::Initialize() {
     questState_type["FadeScreenOut"] = &LuaQuestState::FadeScreenOut;
     questState_type["FadeScreenIn"] = &LuaQuestState::FadeScreenIn;
 
-    // Bind state management
+    // Set shared quest state.
     questState_type["SetStateBool"] = &LuaQuestState::SetStateBool;
     questState_type["SetStateInt"] = &LuaQuestState::SetStateInt;
     questState_type["SetStateString"] = &LuaQuestState::SetStateString;
-    // NEW:
+    
+    // Get shared quest state.
     questState_type["GetStateInt"] = &LuaQuestState::GetStateInt;
     questState_type["GetStateBool"] = &LuaQuestState::GetStateBool;
     questState_type["GetStateString"] = &LuaQuestState::GetStateString;
 
-    questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
+    // Get master states.
     questState_type["GetMasterGameState"] = &LuaQuestState::GetMasterGameState;
+
+    // Save states.
+    questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
+    questState_type["PersistTransferInt"] = &LuaQuestState::PersistTransferInt;
+    questState_type["PersistTransferString"] = &LuaQuestState::PersistTransferString;
+    questState_type["PersistTransferFloat"] = &LuaQuestState::PersistTransferFloat;
+    questState_type["PersistTransferUInt"] = &LuaQuestState::PersistTransferUInt;
+
+    m_lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 
     LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
     LogToFile("    'CPersistContext' usertype created and bound in Lua.");
