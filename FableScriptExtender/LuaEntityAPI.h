@@ -21,6 +21,7 @@ public:
     bool MsgIsHitByHero(CScriptThing* pMe);
     bool MsgIsHitByAnySpecialAbilityFromHero(CScriptThing* pMe);
     bool MsgIsHitByHealLifeFromHero(CScriptThing* pMe);
+    bool MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName);
     void SetReadableText(CScriptThing* pMe, const std::string& textTag);
     bool IsKilledByHero(CScriptThing* pMe);
 

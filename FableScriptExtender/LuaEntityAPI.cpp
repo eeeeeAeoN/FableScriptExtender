@@ -272,6 +272,23 @@ bool LuaEntityAPI::MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s) 
     return wasPresented;
 }
 
+bool LuaEntityAPI::MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName) {
+    if (!pMe) return false;
+    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pImp || !pImp->pVTable) return false;
+    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pVTable->MsgIsKilledBy) {
+        LogToFile("!!! ERROR: MsgIsKilledBy - function pointer is null in CGameScriptThing VTable!");
+        return false;
+    }
+    FableString fsKillerName(killerName.c_str());
+    bool result = pVTable->MsgIsKilledBy(pImp, fsKillerName.get());
+    if (result) {
+        LogToFile("    [ENTITY_API] MsgIsKilledBy check returned TRUE for entity '" + GetDataString(pMe) + "' and killer '" + killerName + "'.");
+    }
+    return result;
+}
+
 bool LuaEntityAPI::MsgIsHitByHero(CScriptThing* pMe) {
     if (!pMe) return false;
     CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);

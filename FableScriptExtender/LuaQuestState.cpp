@@ -7,6 +7,17 @@
 #include "FableAPI.h"
 #include "MasterQuest.h"
 #include "LuaManager.h"
+#include <string>
+#include <set>
+
+struct CWideStringData {
+    std::wstring Data;
+    int NoRefs;
+};
+
+struct CWideString {
+    CWideStringData* PStringData;
+};
 
 LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface)
     : m_pParentHost(parent), m_pGameInterface(gameInterface) {
@@ -260,6 +271,77 @@ void LuaQuestState::SetQuestRenownReward(const std::string& questName, int amoun
 
 void LuaQuestState::SetQuestCardObjective(const std::string& qn, const std::string& ot, const std::string& r1, const std::string& r2) { if (m_pGameInterface && SetQuestCardObjective_API) { FableString fqn(qn.c_str()), fot(ot.c_str()), fr1(r1.c_str()), fr2(r2.c_str()); SetQuestCardObjective_API(m_pGameInterface, fqn, fot, fr1, fr2); } }
 
+void LuaQuestState::SetQuestWorldMapOffset(const std::string& questName, int x, int y) {
+    if (m_pGameInterface && SetQuestWorldMapOffset_API) {
+        FableString fsQuest(questName.c_str());
+        C2DCoordI offset = { x, y };
+        SetQuestWorldMapOffset_API(m_pGameInterface, fsQuest.get(), &offset);
+    }
+    else {
+        Log("!!! ERROR: SetQuestWorldMapOffset - API function not available!");
+    }
+}
+
+void LuaQuestState::HeroReceiveMessageFromGuildMaster(const std::string& messageKey, const std::string& graphicName, bool highPriority, bool alwaysPlay) {
+    if (m_pGameInterface && HeroReceiveMessageFromGuildMaster_API) {
+        FableString fsMessage(messageKey.c_str());
+        FableString fsGraphic(graphicName.c_str());
+        HeroReceiveMessageFromGuildMaster_API(m_pGameInterface, fsMessage.get(), fsGraphic.get(), highPriority, alwaysPlay); // Pass bools directly
+    }
+    else {
+        Log("!!! ERROR: HeroReceiveMessageFromGuildMaster - API function not available!");
+    }
+}
+
+bool LuaQuestState::IsLevelLoaded(const std::string& levelName) {
+    if (m_pGameInterface && IsLevelLoaded_API) {
+        FableString fsLevel(levelName.c_str());
+        return IsLevelLoaded_API(m_pGameInterface, fsLevel.get());
+    }
+    Log("!!! ERROR: IsLevelLoaded - API function not available!");
+    return false;
+}
+
+void LuaQuestState::OverrideMusic(int musicSetType, bool isCutscene, bool forcePlay) {
+    if (m_pGameInterface && OverrideMusic_API) {
+        // It casts the integer to the enum type here in C++
+        OverrideMusic_API(m_pGameInterface, static_cast<EMusicSetType>(musicSetType), isCutscene, forcePlay);
+    }
+    else {
+        Log("!!! ERROR: OverrideMusic - API function not available!");
+    }
+}
+
+int LuaQuestState::RegisterTimer() {
+    if (m_pGameInterface && RegisterTimer_API) {
+        int timerId = RegisterTimer_API(m_pGameInterface);
+        Log("Registered game timer with ID: " + std::to_string(timerId));
+        return timerId;
+    }
+    Log("!!! ERROR: RegisterTimer - API function not available!");
+    return -1; // Return an invalid ID on error
+}
+
+void LuaQuestState::SetTimer(int timerId, int timeValue) {
+    if (m_pGameInterface && SetTimer_API) {
+        SetTimer_API(m_pGameInterface, timerId, timeValue);
+        // Log("Set game timer ID " + std::to_string(timerId) + " to value: " + std::to_string(timeValue)); // Optional logging
+    }
+    else {
+        Log("!!! ERROR: SetTimer - API function not available!");
+    }
+}
+
+int LuaQuestState::GetTimer(int timerId) {
+    if (m_pGameInterface && GetTimer_API) {
+        int value = GetTimer_API(m_pGameInterface, timerId);
+        // Log("Got game timer ID " + std::to_string(timerId) + " value: " + std::to_string(value)); // Optional logging
+        return value;
+    }
+    Log("!!! ERROR: GetTimer - API function not available!");
+    return -1; // Return an invalid value on error
+}
+
 void LuaQuestState::KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold) { if (m_pGameInterface && KickOffQuestStartScreen_API) { FableString fq(questName.c_str()); KickOffQuestStartScreen_API(m_pGameInterface, fq, isStory, isGold); } }
 
 std::string LuaQuestState::GetActiveQuestName() { if (m_pGameInterface && GetActiveQuestName_API) { CCharString r = { 0 }; GetActiveQuestName_API(m_pGameInterface, &r); if (r.pStringData) { char* t = *(char**)r.pStringData; if (t) { std::string n(t); CCharString_Destroy(&r); return n; } } } return ""; }
@@ -268,6 +350,302 @@ void LuaQuestState::Pause(float duration) {
     if (m_pGameInterface && Pause_API) {
         Pause_API(m_pGameInterface, duration);
     }
+}
+
+void LuaQuestState::SetQuestAsFailed(const std::string& questName, bool showScreen, const std::string& wideMessage, bool useWideMessage) {
+    // wideMessage parameter is ignored for now as the C++ code used an empty string.
+    if (m_pGameInterface && SetQuestAsFailed_API) {
+        FableString fsQuest(questName.c_str());
+
+        // Create a CWideString on the stack representing an empty string.
+        // Initialize its pointer to nullptr, mimicking an empty default state.
+        CWideString cwsEmptyMessage = { nullptr };
+
+        // The C++ called SetQuestAsFailed(..., &v23, 1). v23 was empty string, 1 means use it.
+        // We pass the address of our empty CWideString and the useWideMessage flag (true).
+        SetQuestAsFailed_API(m_pGameInterface, fsQuest.get(), showScreen, &cwsEmptyMessage, true);
+
+        // No explicit destruction needed for cwsEmptyMessage as it's stack-allocated
+        // and doesn't manage heap memory directly in this simple case.
+    }
+    else {
+        Log("!!! ERROR: SetQuestAsFailed - API function not available!");
+    }
+}
+
+void LuaQuestState::StopOverrideMusic(bool isCutscene) {
+    if (m_pGameInterface && StopOverrideMusic_API) {
+        StopOverrideMusic_API(m_pGameInterface, isCutscene);
+    }
+    else {
+        Log("!!! ERROR: StopOverrideMusic - API function not available!");
+    }
+}
+
+void LuaQuestState::ResetPlayerCreatureCombatMultiplier() {
+    if (m_pGameInterface && ResetPlayerCreatureCombatMultiplier_API) {
+        ResetPlayerCreatureCombatMultiplier_API(m_pGameInterface);
+    }
+    else {
+        Log("!!! ERROR: ResetPlayerCreatureCombatMultiplier - API function not available!");
+    }
+}
+
+void LuaQuestState::AddRumourCategory(const std::string& categoryName) {
+    if (m_pGameInterface && AddRumourCategory_API) {
+        FableString fsCategory(categoryName.c_str());
+        AddRumourCategory_API(m_pGameInterface, fsCategory.get());
+    }
+    else {
+        Log("!!! ERROR: AddRumourCategory - API function not available!");
+    }
+}
+
+void LuaQuestState::AddNewRumourToCategory(const std::string& categoryName, const std::string& rumourTextKey) {
+    if (m_pGameInterface && AddNewRumourToCategory_API) {
+        FableString fsCategory(categoryName.c_str());
+        FableString fsRumour(rumourTextKey.c_str());
+        AddNewRumourToCategory_API(m_pGameInterface, fsCategory.get(), fsRumour.get());
+    }
+    else {
+        Log("!!! ERROR: AddNewRumourToCategory - API function not available!");
+    }
+}
+
+void LuaQuestState::AddGossipFactionToCategory(const std::string& categoryName, const std::string& factionName) {
+    if (m_pGameInterface && AddGossipFactionToCategory_API) {
+        FableString fsCategory(categoryName.c_str());
+        FableString fsFaction(factionName.c_str());
+        AddGossipFactionToCategory_API(m_pGameInterface, fsCategory.get(), fsFaction.get());
+    }
+    else {
+        Log("!!! ERROR: AddGossipFactionToCategory - API function not available!");
+    }
+}
+
+sol::table LuaQuestState::GetAllThingsWithScriptName(const std::string& scriptName, sol::this_state s) {
+    sol::state_view lua(s);
+    sol::table resultTable = lua.create_table();
+
+    if (!m_pGameInterface || !GetAllThingsWithScriptName_API || !GetThingWithUID_API) {
+        Log("!!! ERROR: GetAllThingsWithScriptName prerequisites (API funcs) not available!");
+        return resultTable;
+    }
+
+    FableString fsName(scriptName.c_str());
+    std::vector<CScriptThing> thingsVectorCopies;
+    thingsVectorCopies.reserve(10);
+
+    int count = GetAllThingsWithScriptName_API(m_pGameInterface, fsName.get(), &thingsVectorCopies);
+    Log("GetAllThingsWithScriptName (Internal): Found " + std::to_string(count) + " copies for '" + scriptName + "'.");
+
+    if (count > 0) {
+        std::set<unsigned __int64> uniqueUIDs;
+
+        for (const auto& thingCopy : thingsVectorCopies) {
+            if (thingCopy.pVTable) {
+                CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(thingCopy.pVTable);
+                tCScriptThing_GetPThingUniqueID pfnGetUID = pVTable->GetPThingUniqueID;
+                if (pfnGetUID) {
+                    unsigned __int64 uid = pfnGetUID(const_cast<CScriptThing*>(&thingCopy));
+                    uniqueUIDs.insert(uid);
+                }
+                else {
+                    Log("!!! WARNING: GetPThingUniqueID function pointer is null in vtable for a copy!");
+                }
+            }
+            else {
+                Log("!!! WARNING: vTable pointer is null for a CScriptThing copy!");
+            }
+        }
+
+        Log("... Extracted " + std::to_string(uniqueUIDs.size()) + " unique UIDs.");
+
+        int luaTableIndex = 1;
+        for (unsigned __int64 uid : uniqueUIDs) {
+            CScriptThing resultThing;
+            memset(&resultThing, 0, sizeof(CScriptThing));
+            CScriptThing* pActualThing = GetThingWithUID_API(m_pGameInterface, &resultThing, uid);
+
+            // *** CORRECTED IsNull CHECK ***
+            bool isNull = true; // Assume null initially
+            if (pActualThing != nullptr && pActualThing->pVTable != nullptr) {
+                CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pActualThing->pVTable);
+                if (pVTable->IsNull) { // Check if the function pointer itself is valid
+                    isNull = pVTable->IsNull(pActualThing); // Call IsNull via vtable
+                }
+                else {
+                    Log("!!! WARNING: IsNull function pointer is null in vtable for UID " + std::to_string(uid) + " (lookup)");
+                }
+            }
+            // *****************************
+
+            if (!isNull) { // If it's NOT null
+                resultTable[luaTableIndex++] = pActualThing;
+            }
+            else {
+                Log("... Warning: Could not find valid CScriptThing* for UID " + std::to_string(uid) + " during lookup, or it was null.");
+            }
+        }
+        Log("... Populated Lua table with " + std::to_string(luaTableIndex - 1) + " valid CScriptThing pointers.");
+    }
+
+    return resultTable;
+}
+
+void LuaQuestState::EntitySetCutsceneBehaviour(CScriptThing* pThing, int behaviour) {
+    if (m_pGameInterface && EntitySetCutsceneBehaviour_API && pThing) {
+        EntitySetCutsceneBehaviour_API(m_pGameInterface, pThing, static_cast<ECutsceneBehaviour>(behaviour));
+    }
+    else {
+        if (!pThing) Log("!!! ERROR: EntitySetCutsceneBehaviour - pThing is null!");
+        else Log("!!! ERROR: EntitySetCutsceneBehaviour - API function not available!");
+    }
+}
+
+void LuaQuestState::CameraDefault() {
+    if (m_pGameInterface && CameraDefault_API) {
+        CameraDefault_API(m_pGameInterface);
+    }
+    else {
+        Log("!!! ERROR: CameraDefault - API function not available!");
+    }
+}
+
+sol::object LuaQuestState::GetThingWithUID(unsigned __int64 uid, sol::this_state s) {
+    sol::state_view lua(s);
+    if (m_pGameInterface && GetThingWithUID_API) {
+        CScriptThing resultThing;
+        memset(&resultThing, 0, sizeof(CScriptThing));
+
+        CScriptThing* pFoundThing = GetThingWithUID_API(m_pGameInterface, &resultThing, uid);
+
+        // *** CORRECTED IsNull CHECK ***
+        bool isNull = true; // Assume null initially
+        if (pFoundThing != nullptr && pFoundThing->pVTable != nullptr) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pFoundThing->pVTable);
+            if (pVTable->IsNull) { // Check if the function pointer itself is valid
+                isNull = pVTable->IsNull(pFoundThing); // Call IsNull via vtable
+            }
+            else {
+                Log("!!! WARNING: IsNull function pointer is null in vtable for UID " + std::to_string(uid));
+            }
+        }
+        // *****************************
+
+        if (!isNull) { // If it's NOT null
+            return sol::make_object(lua, pFoundThing);
+        }
+        else {
+            Log("GetThingWithUID: Thing with UID " + std::to_string(uid) + " not found or is null.");
+            return sol::make_object(lua, sol::nil);
+        }
+    }
+    else {
+        Log("!!! ERROR: GetThingWithUID - API function not available!");
+    }
+    return sol::make_object(lua, sol::nil);
+}
+
+sol::object LuaQuestState::GetNearestWithDefName(CScriptThing* pRelativeTo, const std::string& defName, sol::this_state s) {
+    sol::state_view lua(s);
+    if (!pRelativeTo) {
+        Log("!!! ERROR: GetNearestWithDefName - pRelativeTo is null!");
+        return sol::make_object(lua, sol::nil);
+    }
+    if (m_pGameInterface && GetNearestWithDefName_API) {
+        FableString fsDefName(defName.c_str());
+        CScriptThing resultThing; // Temporary stack object to receive result
+        memset(&resultThing, 0, sizeof(CScriptThing));
+
+        CScriptThing* pFoundThing = GetNearestWithDefName_API(m_pGameInterface, &resultThing, pRelativeTo, fsDefName.get());
+
+        // Check if found and not null (using vtable)
+        bool isNull = true;
+        if (pFoundThing && pFoundThing->pVTable) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pFoundThing->pVTable);
+            if (pVTable->IsNull) {
+                isNull = pVTable->IsNull(pFoundThing);
+            }
+        }
+
+        if (!isNull) {
+            // *** IMPORTANT: Like GetThingWithUID, we need a STABLE pointer. ***
+            // Assuming GetNearestWithDefName_API returns a stable game pointer directly
+            // or fills resultThing's pImp correctly. Return the pointer from the API.
+            // This needs verification based on API behavior.
+            return sol::make_object(lua, pFoundThing);
+        }
+        else {
+            // Log("GetNearestWithDefName: No entity found with DefName '" + defName + "' near relative object."); // Optional log
+            return sol::make_object(lua, sol::nil);
+        }
+    }
+    else {
+        Log("!!! ERROR: GetNearestWithDefName - API function not available!");
+    }
+    return sol::make_object(lua, sol::nil);
+}
+
+void LuaQuestState::EntitySetInFaction(CScriptThing* pThing, const std::string& factionName) {
+    if (!pThing) {
+        Log("!!! ERROR: EntitySetInFaction - pThing is null!");
+        return;
+    }
+    if (m_pGameInterface && EntitySetInFaction_API) {
+        FableString fsFaction(factionName.c_str());
+        EntitySetInFaction_API(m_pGameInterface, pThing, fsFaction.get());
+    }
+    else {
+        Log("!!! ERROR: EntitySetInFaction - API function not available!");
+    }
+}
+
+void LuaQuestState::DisplayQuestInfo(bool display) {
+    if (m_pGameInterface && DisplayQuestInfo_API) {
+        DisplayQuestInfo_API(m_pGameInterface, display);
+    }
+    else {
+        Log("!!! ERROR: DisplayQuestInfo - API function not available!");
+    }
+}
+
+void LuaQuestState::SetQuestAsCompleted(const std::string& questName, bool showScreen, bool updateLogbook, bool showQuestCompleteScreen) {
+    if (m_pGameInterface && SetQuestAsCompleted_API) {
+        FableString fsQuest(questName.c_str());
+        // C++ called with (..., 1, 0, 0)
+        SetQuestAsCompleted_API(m_pGameInterface, fsQuest.get(), showScreen, updateLogbook, showQuestCompleteScreen);
+    }
+    else {
+        Log("!!! ERROR: SetQuestAsCompleted - API function not available!");
+    }
+}
+
+void LuaQuestState::DeactivateQuestLater(const std::string& questName, unsigned int delayFrames) {
+    if (m_pGameInterface && DeactivateQuestLater_API) {
+        FableString fsQuest(questName.c_str());
+        DeactivateQuestLater_API(m_pGameInterface, fsQuest.get(), delayFrames); // C++ called with 0 delay
+    }
+    else {
+        Log("!!! ERROR: DeactivateQuestLater - API function not available!");
+    }
+}
+
+int LuaQuestState::EntityGetBossPhase(CScriptThing* pThing) {
+    if (m_pGameInterface && EntityGetBossPhase_API && pThing) {
+        return EntityGetBossPhase_API(m_pGameInterface, pThing);
+    }
+    if (!pThing) Log("!!! ERROR: EntityGetBossPhase - pThing is null!");
+    else Log("!!! ERROR: EntityGetBossPhase - API function not available!");
+    return -1; // Return invalid phase on error
+}
+
+bool LuaQuestState::GiveHeroTutorial(int category) {
+    if (m_pGameInterface && GiveHeroTutorial_API) {
+        return GiveHeroTutorial_API(m_pGameInterface, static_cast<ETutorialCategory>(category));
+    }
+    Log("!!! ERROR: GiveHeroTutorial - API function not available!");
+    return false;
 }
 
 void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors) {

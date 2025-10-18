@@ -87,9 +87,26 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
     return a1;
 }
 
-tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>, &QuestAllocator<1>, &QuestAllocator<2>, &QuestAllocator<3>, &QuestAllocator<4>, &QuestAllocator<5>, &QuestAllocator<6> /* ... */ };
+tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>,    &QuestAllocator<1>,  &QuestAllocator<2>, 
+&QuestAllocator<3>,  &QuestAllocator<4>,  &QuestAllocator<5>,  &QuestAllocator<6>,  &QuestAllocator<7>,  &QuestAllocator<8>, 
+&QuestAllocator<9>,  &QuestAllocator<10>, &QuestAllocator<11>, &QuestAllocator<12>, &QuestAllocator<13>, &QuestAllocator<14>,
+&QuestAllocator<15>, &QuestAllocator<16>, &QuestAllocator<17>, &QuestAllocator<18>, &QuestAllocator<19>, &QuestAllocator<20>,
+&QuestAllocator<21>, &QuestAllocator<22>, &QuestAllocator<23>, &QuestAllocator<24>, &QuestAllocator<25>, &QuestAllocator<26>,
+&QuestAllocator<27>, &QuestAllocator<28>, &QuestAllocator<29>, &QuestAllocator<30>, &QuestAllocator<31>, &QuestAllocator<32>,
+&QuestAllocator<33>, &QuestAllocator<34>, &QuestAllocator<35>, &QuestAllocator<36>, &QuestAllocator<37>, &QuestAllocator<38>,
+&QuestAllocator<39>, &QuestAllocator<40>, &QuestAllocator<41>, &QuestAllocator<42>, &QuestAllocator<43>, &QuestAllocator<44>,
+&QuestAllocator<45>, &QuestAllocator<46>, &QuestAllocator<47>, &QuestAllocator<48>, &QuestAllocator<49>};
 
-tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3>, &EntityAllocator<4>, &EntityAllocator<5>, &EntityAllocator<6>, &EntityAllocator<7>, &EntityAllocator<8>, &EntityAllocator<9>, &EntityAllocator<10> /* ... */ };
+tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { 
+    &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3>, &EntityAllocator<4>, &EntityAllocator<5>, 
+    &EntityAllocator<6>, &EntityAllocator<7>, &EntityAllocator<8>, &EntityAllocator<9>, &EntityAllocator<10>, &EntityAllocator<11>, 
+    &EntityAllocator<12>,&EntityAllocator<13>,&EntityAllocator<14>,&EntityAllocator<15>,&EntityAllocator<16>, &EntityAllocator<17>,
+    &EntityAllocator<18>,&EntityAllocator<19>,&EntityAllocator<20>,&EntityAllocator<21>,&EntityAllocator<22>, &EntityAllocator<23>,
+    &EntityAllocator<24>,&EntityAllocator<25>,&EntityAllocator<26>,&EntityAllocator<27>,&EntityAllocator<28>, &EntityAllocator<29>,
+    &EntityAllocator<30>,&EntityAllocator<31>,&EntityAllocator<32>,&EntityAllocator<33>,&EntityAllocator<34>, &EntityAllocator<35>,
+    &EntityAllocator<36>,&EntityAllocator<37>,&EntityAllocator<38>,&EntityAllocator<39>,&EntityAllocator<40>, &EntityAllocator<41>,
+    &EntityAllocator<42>,&EntityAllocator<43>,&EntityAllocator<44>,&EntityAllocator<45>,&EntityAllocator<46>, &EntityAllocator<47>,
+    &EntityAllocator<48>,&EntityAllocator<49>};
 
 tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName) {
     auto it = std::find(g_entityScriptFileNames.begin(), g_entityScriptFileNames.end(), scriptName);

@@ -14,9 +14,6 @@ void LuaManager::Initialize() {
 
     LogToFile("--- Initializing LuaManager ---");
 
-    // IMPORTANT: Create a FRESH state
-    // m_lua = sol::state(); // <-- REMOVE THIS LINE
-
     m_lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
 
     m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
@@ -45,6 +42,9 @@ void LuaManager::Initialize() {
     cscriptThing_type["MsgIsHitByHealLifeFromHero"] = [&](CScriptThing* pMe) { return m_entityAPI.MsgIsHitByHealLifeFromHero(pMe); };
     cscriptThing_type["IsNull"] = [&](CScriptThing* pMe) { return m_entityAPI.IsNull(pMe); };
     cscriptThing_type["GetPos"] = [&](CScriptThing* pMe, sol::this_state s) { return m_entityAPI.GetPos(pMe, s); };
+    cscriptThing_type["MsgIsKilledBy"] = [&](CScriptThing* pMe, const std::string& killerName) {
+        return m_entityAPI.MsgIsKilledBy(pMe, killerName);
+        };
 
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest", sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>());
 
@@ -107,6 +107,31 @@ void LuaManager::Initialize() {
     questState_type["ClearThingHasInformation"] = &LuaQuestState::ClearThingHasInformation;
     questState_type["FadeScreenOut"] = &LuaQuestState::FadeScreenOut;
     questState_type["FadeScreenIn"] = &LuaQuestState::FadeScreenIn;
+    questState_type["SetQuestWorldMapOffset"] = &LuaQuestState::SetQuestWorldMapOffset;
+    questState_type["HeroReceiveMessageFromGuildMaster"] = &LuaQuestState::HeroReceiveMessageFromGuildMaster;
+    questState_type["IsLevelLoaded"] = &LuaQuestState::IsLevelLoaded;
+    questState_type["OverrideMusic"] = &LuaQuestState::OverrideMusic;
+    questState_type["RegisterTimer"] = &LuaQuestState::RegisterTimer;
+    questState_type["SetTimer"] = &LuaQuestState::SetTimer;
+    questState_type["GetTimer"] = &LuaQuestState::GetTimer;
+    questState_type["GiveHeroTutorial"] = &LuaQuestState::GiveHeroTutorial;
+    questState_type["SetQuestAsFailed"] = &LuaQuestState::SetQuestAsFailed;
+    questState_type["StopOverrideMusic"] = &LuaQuestState::StopOverrideMusic;
+    questState_type["ResetPlayerCreatureCombatMultiplier"] = &LuaQuestState::ResetPlayerCreatureCombatMultiplier;
+    questState_type["SetQuestAsCompleted"] = &LuaQuestState::SetQuestAsCompleted;
+    questState_type["DeactivateQuestLater"] = &LuaQuestState::DeactivateQuestLater;
+    questState_type["AddRumourCategory"] = &LuaQuestState::AddRumourCategory;
+    questState_type["AddNewRumourToCategory"] = &LuaQuestState::AddNewRumourToCategory;
+    questState_type["AddGossipFactionToCategory"] = &LuaQuestState::AddGossipFactionToCategory;
+    questState_type["GetThingWithUID"] = &LuaQuestState::GetThingWithUID;
+    questState_type["GetAllThingsWithScriptName"] = &LuaQuestState::GetAllThingsWithScriptName;
+    questState_type["EntitySetCutsceneBehaviour"] = &LuaQuestState::EntitySetCutsceneBehaviour;
+    questState_type["CameraDefault"] = &LuaQuestState::CameraDefault;
+    questState_type["GetNearestWithDefName"] = &LuaQuestState::GetNearestWithDefName;
+    questState_type["EntitySetInFaction"] = &LuaQuestState::EntitySetInFaction;
+    questState_type["DisplayQuestInfo"] = &LuaQuestState::DisplayQuestInfo;
+
+    // --- SHARED STATE BINDINGS ---
     questState_type["SetStateBool"] = &LuaQuestState::SetStateBool;
     questState_type["SetStateInt"] = &LuaQuestState::SetStateInt;
     questState_type["SetStateString"] = &LuaQuestState::SetStateString;
@@ -121,8 +146,8 @@ void LuaManager::Initialize() {
     questState_type["GetGlobalInt"] = &LuaQuestState::GetGlobalInt;
     questState_type["GetGlobalBool"] = &LuaQuestState::GetGlobalBool;
     questState_type["GetGlobalString"] = &LuaQuestState::GetGlobalString;
-    // --- END NEW ---
-
+    
+    // --- PERSISTANCE BINDINGS ---
     questState_type["GetMasterGameState"] = &LuaQuestState::GetMasterGameState;
     questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
     questState_type["PersistTransferInt"] = &LuaQuestState::PersistTransferInt;

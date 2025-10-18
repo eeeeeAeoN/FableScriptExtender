@@ -53,7 +53,7 @@ public:
     sol::object CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName, sol::this_state s);
     void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
     void CreateEffectAtPos(const std::string& effectName, sol::table position);
-
+    void SetQuestWorldMapOffset(const std::string& questName, int x, int y);
     void EntitySetAsKillable(CScriptThing* pThing, bool isKillable);
     void EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName);
     void SetThingHasInformation(CScriptThing* pThing, bool hasInfo);
@@ -67,6 +67,30 @@ public:
     void ClearThingHasInformation(CScriptThing* pThing);
     void FadeScreenOut(float fadeTime, float holdTime);
     void FadeScreenIn();
+    void HeroReceiveMessageFromGuildMaster(const std::string& messageKey, const std::string& graphicName, bool highPriority, bool alwaysPlay);
+    bool IsLevelLoaded(const std::string& levelName);
+    void OverrideMusic(int musicSetType, bool isCutscene, bool forcePlay);
+    int RegisterTimer();         
+    void SetTimer(int timerId, int timeValue);
+    int GetTimer(int timerId); 
+    bool GiveHeroTutorial(int category);
+    void SetQuestAsFailed(const std::string& questName, bool showScreen, const std::string& wideMessage, bool useWideMessage);
+    void StopOverrideMusic(bool isCutscene);
+    void ResetPlayerCreatureCombatMultiplier();
+    void SetQuestAsCompleted(const std::string& questName, bool showScreen, bool updateLogbook, bool showQuestCompleteScreen);
+    void DeactivateQuestLater(const std::string& questName, unsigned int delayFrames);
+    int EntityGetBossPhase(CScriptThing* pThing);
+    void AddRumourCategory(const std::string& categoryName);
+    void AddNewRumourToCategory(const std::string& categoryName, const std::string& rumourTextKey);
+    void AddGossipFactionToCategory(const std::string& categoryName, const std::string& factionName);
+    void EntitySetCutsceneBehaviour(CScriptThing* pThing, int behaviour); 
+    void CameraDefault();
+    sol::object GetNearestWithDefName(CScriptThing* pRelativeTo, const std::string& defName, sol::this_state s);
+    void EntitySetInFaction(CScriptThing* pThing, const std::string& factionName);
+    void DisplayQuestInfo(bool display);
+    sol::table GetAllThingsWithScriptName(const std::string& scriptName, sol::this_state s);
+    sol::object GetThingWithUID(unsigned __int64 uid, sol::this_state s);
+
     void SetStateBool(const std::string& key, bool value);
     void SetStateInt(const std::string& key, int value);
     void SetStateString(const std::string& key, const std::string& value);

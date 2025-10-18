@@ -11,7 +11,6 @@
 #include <map>
 #include <windows.h>
 
-
 inline void LogToFile(const std::string& message) {
     std::ofstream logfile("C:/Temp/FableQuestHook.log", std::ios_base::app);
     if (logfile.is_open()) {
