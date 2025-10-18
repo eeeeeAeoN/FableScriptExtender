@@ -74,6 +74,14 @@ public:
     bool GetStateBool(const std::string& key);
     std::string GetStateString(const std::string& key);
 
+    // --- NEW GLOBAL STATE FUNCTIONS ---
+    void SetGlobalBool(const std::string& key, bool value);
+    void SetGlobalInt(const std::string& key, int value);
+    void SetGlobalString(const std::string& key, const std::string& value);
+    int GetGlobalInt(const std::string& key);
+    bool GetGlobalBool(const std::string& key);
+    std::string GetGlobalString(const std::string& key);
+
     bool PersistTransferBool(void* pContext, const std::string& name, bool value);
     int PersistTransferInt(void* pContext, const std::string& name, int value);
     std::string PersistTransferString(void* pContext, const std::string& name, const std::string& value);

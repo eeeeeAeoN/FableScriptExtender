@@ -6,6 +6,7 @@
 #include "EntityScriptingAPI.h"
 #include "FableAPI.h"
 #include "MasterQuest.h"
+#include "LuaManager.h"
 
 LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface)
     : m_pParentHost(parent), m_pGameInterface(gameInterface) {
@@ -741,4 +742,28 @@ std::string LuaQuestState::GetStateString(const std::string& key) {
         return std::get<std::string>(it->second);
     }
     return "";
+}
+
+void LuaQuestState::SetGlobalBool(const std::string& key, bool value) {
+    LuaManager::GetInstance().SetGlobalStateBool(key, value);
+}
+
+void LuaQuestState::SetGlobalInt(const std::string& key, int value) {
+    LuaManager::GetInstance().SetGlobalStateInt(key, value);
+}
+
+void LuaQuestState::SetGlobalString(const std::string& key, const std::string& value) {
+    LuaManager::GetInstance().SetGlobalStateString(key, value);
+}
+
+int LuaQuestState::GetGlobalInt(const std::string& key) {
+    return LuaManager::GetInstance().GetGlobalStateInt(key);
+}
+
+bool LuaQuestState::GetGlobalBool(const std::string& key) {
+    return LuaManager::GetInstance().GetGlobalStateBool(key);
+}
+
+std::string LuaQuestState::GetGlobalString(const std::string& key) {
+    return LuaManager::GetInstance().GetGlobalStateString(key);
 }

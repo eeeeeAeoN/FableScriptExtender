@@ -4,6 +4,8 @@
 #include <string>
 #include <map>
 #include "LuaEntityAPI.h" 
+#include <variant>
+#include <mutex>
 
 class LuaQuestState;
 class LuaEntityHost;
@@ -26,6 +28,14 @@ public:
     void UnregisterEntityScriptData(LuaEntityHost* pHost);
     EntityScriptData* GetEntityScriptData(LuaEntityHost* pHost);
 
+    // --- NEW PUBLIC GLOBAL STATE FUNCTIONS ---
+    void SetGlobalStateBool(const std::string& key, bool value);
+    void SetGlobalStateInt(const std::string& key, int value);
+    void SetGlobalStateString(const std::string& key, const std::string& value);
+    int GetGlobalStateInt(const std::string& key);
+    bool GetGlobalStateBool(const std::string& key);
+    std::string GetGlobalStateString(const std::string& key);
+
 private:
     LuaManager();
     ~LuaManager() = default;
@@ -36,4 +46,7 @@ private:
     LuaEntityAPI m_entityAPI;
 
     std::map<LuaEntityHost*, EntityScriptData> m_entityScriptDataMap;
+
+    std::map<std::string, std::variant<bool, int, std::string>> m_globalState;
+    std::mutex m_globalStateMutex;
 };

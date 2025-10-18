@@ -107,6 +107,16 @@ void LuaManager::Initialize() {
     questState_type["GetStateInt"] = &LuaQuestState::GetStateInt;
     questState_type["GetStateBool"] = &LuaQuestState::GetStateBool;
     questState_type["GetStateString"] = &LuaQuestState::GetStateString;
+
+    // --- NEW GLOBAL BINDINGS ---
+    questState_type["SetGlobalBool"] = &LuaQuestState::SetGlobalBool;
+    questState_type["SetGlobalInt"] = &LuaQuestState::SetGlobalInt;
+    questState_type["SetGlobalString"] = &LuaQuestState::SetGlobalString;
+    questState_type["GetGlobalInt"] = &LuaQuestState::GetGlobalInt;
+    questState_type["GetGlobalBool"] = &LuaQuestState::GetGlobalBool;
+    questState_type["GetGlobalString"] = &LuaQuestState::GetGlobalString;
+    // --- END NEW ---
+
     questState_type["GetMasterGameState"] = &LuaQuestState::GetMasterGameState;
     questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
     questState_type["PersistTransferInt"] = &LuaQuestState::PersistTransferInt;
@@ -156,4 +166,55 @@ EntityScriptData* LuaManager::GetEntityScriptData(LuaEntityHost* pHost) {
         return &it->second;
     }
     return nullptr;
+}
+
+void LuaManager::SetGlobalStateBool(const std::string& key, bool value) {
+    std::lock_guard<std::mutex> lock(m_globalStateMutex);
+    m_globalState[key] = value;
+}
+
+void LuaManager::SetGlobalStateInt(const std::string& key, int value) {
+    std::lock_guard<std::mutex> lock(m_globalStateMutex);
+    m_globalState[key] = value;
+}
+
+void LuaManager::SetGlobalStateString(const std::string& key, const std::string& value) {
+    std::lock_guard<std::mutex> lock(m_globalStateMutex);
+    m_globalState[key] = value;
+}
+
+int LuaManager::GetGlobalStateInt(const std::string& key) {
+    std::lock_guard<std::mutex> lock(m_globalStateMutex);
+    auto it = m_globalState.find(key);
+    if (it == m_globalState.end()) {
+        return 0;
+    }
+    if (std::holds_alternative<int>(it->second)) {
+        return std::get<int>(it->second);
+    }
+    return 0;
+}
+
+bool LuaManager::GetGlobalStateBool(const std::string& key) {
+    std::lock_guard<std::mutex> lock(m_globalStateMutex);
+    auto it = m_globalState.find(key);
+    if (it == m_globalState.end()) {
+        return false;
+    }
+    if (std::holds_alternative<bool>(it->second)) {
+        return std::get<bool>(it->second);
+    }
+    return false;
+}
+
+std::string LuaManager::GetGlobalStateString(const std::string& key) {
+    std::lock_guard<std::mutex> lock(m_globalStateMutex);
+    auto it = m_globalState.find(key);
+    if (it == m_globalState.end()) {
+        return "";
+    }
+    if (std::holds_alternative<std::string>(it->second)) {
+        return std::get<std::string>(it->second);
+    }
+    return "";
 }
