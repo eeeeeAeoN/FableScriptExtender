@@ -47,28 +47,36 @@ void LuaEntityHost::Main() {
 }
 
 void LuaEntityHost::Init() {
+    EntityScriptData* pScriptData = nullptr; // Create the variable outside the 'try' block
     try {
-        EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
-        if (!pData) {
+        pScriptData = LuaManager::GetInstance().GetEntityScriptData(this);
+        if (!pScriptData) {
             return;
         }
 
-        std::string scriptPath = "C:/Temp/" + pData->scriptName + ".lua";
-        LuaManager::GetInstance().GetLuaState().script_file(scriptPath, pData->env);
+        // MODIFIED: Use pScriptData instead of pData
+        std::string scriptPath = GetScriptPath(pScriptData->scriptName);
+        LogToFile("    Loading entity script from: " + scriptPath);
 
-        sol::protected_function luaInit = pData->env["Init"];
-        pData->luaMain = pData->env["Main"];
+        LuaManager::GetInstance().GetLuaState().script_file(scriptPath, pScriptData->env);
+
+        sol::protected_function luaInit = pScriptData->env["Init"];
+        pScriptData->luaMain = pScriptData->env["Main"]; // MODIFIED: Use pScriptData
 
         if (luaInit.valid()) {
-            sol::protected_function_result result = luaInit(pData->pQuestState, &this->m_Me);
+            sol::protected_function_result result = luaInit(pScriptData->pQuestState, &this->m_Me); // MODIFIED: Use pScriptData
             if (!result.valid()) {
                 sol::error err = result;
-                LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + pData->scriptName + "': " + std::string(err.what()));
+                LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + pScriptData->scriptName + "': " + std::string(err.what())); // MODIFIED: Use pScriptData
             }
         }
     }
     catch (const std::exception& e) {
-        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Init: " + std::string(e.what()));
+        std::string errorMsg = "!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Init for entity '";
+        // MODIFIED: Use pScriptData
+        errorMsg += (pScriptData ? pScriptData->scriptName : "UNKNOWN") + "': " + e.what();
+        LogToFile(errorMsg);
+        MessageBoxA(NULL, errorMsg.c_str(), "FSE LUA ERROR", MB_OK | MB_ICONERROR);
     }
 }
 
@@ -76,7 +84,7 @@ CScriptBase_Retail* LuaEntityHost::GetParentScript_Stub() {
     return &this->m_pParentHost->base;
 }
 
-void LuaEntityHost::OnPersist(void* pCtx) {      
+void LuaEntityHost::OnPersist(void* pCtx) {
     EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
     if (!pData) {
         LogToFile("--- Entity <Unknown>: C++ OnPersist triggered (Could not get script data). ---");

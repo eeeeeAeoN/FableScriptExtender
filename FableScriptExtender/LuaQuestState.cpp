@@ -61,16 +61,6 @@ sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::
 
     if (!pMaster) { /* ... */ return sol::make_object(lua, sol::nil); }
 
-    if (flagName == "HeroMarriedLadyGrey") {
-        unsigned char* pMasterBytes = reinterpret_cast<unsigned char*>(pMaster);
-        unsigned char rawValue = pMasterBytes[0xD7];
-        std::stringstream ss;
-        ss << "[GetMasterGameState] RAW MEMORY READ for '" << flagName << "' at address 0x"
-            << std::hex << (unsigned int)(pMasterBytes + 0xD7)
-            << ". Raw value is: " << std::dec << (int)rawValue;
-        Log(ss.str());
-    }
-
     // --- Boolean Flags ---
     if (flagName == "HenchmanSacrificedBodge") return sol::make_object(lua, pMaster->HenchmanSacrificedBodge);
     if (flagName == "HauntedBarrowFieldsCompleted") return sol::make_object(lua, pMaster->HauntedBarrowFieldsCompleted);

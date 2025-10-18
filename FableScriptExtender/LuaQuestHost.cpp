@@ -12,7 +12,7 @@ tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
 };
 
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
-    : m_scriptName(scriptName),
+    : m_scriptName(scriptName), // m_scriptName is now "WASP_QUEST/WaspQuest"
     m_pQuestState(nullptr),
     m_env(LuaManager::GetInstance().GetLuaState(), sol::create, LuaManager::GetInstance().GetLuaState().globals())
 {
@@ -40,7 +40,8 @@ const std::string& LuaQuestHost::GetScriptName() const {
 void LuaQuestHost::Init() {
     LogToFile("--- Quest '" + m_scriptName + "': C++ Init() phase ---");
     try {
-        std::string scriptPath = "C:/Temp/" + this->m_scriptName + ".lua";
+        std::string scriptPath = GetScriptPath(m_scriptName);
+        LogToFile("    Loading quest script from: " + scriptPath);
         LuaManager::GetInstance().GetLuaState().script_file(scriptPath, m_env);
 
         sol::protected_function luaInit = m_env["Init"];
@@ -53,7 +54,10 @@ void LuaQuestHost::Init() {
         }
     }
     catch (const std::exception& e) {
-        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::Init for '" + m_scriptName + "': " + std::string(e.what()));
+        std::string errorMsg = "!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::Init for '";
+        errorMsg += m_scriptName + "': " + e.what();
+        LogToFile(errorMsg);
+        MessageBoxA(NULL, errorMsg.c_str(), "FSE LUA ERROR", MB_OK | MB_ICONERROR);
     }
 }
 

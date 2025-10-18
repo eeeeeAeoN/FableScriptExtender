@@ -9,6 +9,8 @@
 #include <list>
 #include <algorithm>
 #include <sstream>
+#include <Shlwapi.h> 
+#include <direct.h>  
 
 static bool g_bHookInitialized = false;
 static bool g_bScriptsRegisteredWithGame = false;
@@ -169,7 +171,12 @@ void InjectCustomScripts() {
 
         sol::state lua;
         lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table);
-        lua.script_file("C:/Temp/quests.lua");
+
+        // MODIFIED: Use dynamic path for quests.lua
+        std::string questsConfigPath = GetQuestsConfigPath();
+        LogToFile("    Loading config from: " + questsConfigPath);
+        lua.script_file(questsConfigPath);
+
         sol::table qTable = lua["Quests"];
         if (!qTable) {
             LogToFile("!!! ERROR: Could not find 'Quests' table in quests.lua");
@@ -204,8 +211,10 @@ void InjectCustomScripts() {
 
         // This is CRITICAL for GetEntityAllocatorForScript to work on Load 2+
         for (auto& q : g_questDefinitions) {
+            // 'q.file' is now the relative path, e.g., "WASP_QUEST/WaspQuest"
             g_questScriptFileNames.push_back(q.file);
             for (auto& es : q.entityScripts) {
+                // 'es.file' is also the relative path, e.g., "WASP_QUEST/Entities/WaspQueen"
                 g_entityScriptFileNames.push_back(es.file);
             }
         }
@@ -213,7 +222,9 @@ void InjectCustomScripts() {
 
     }
     catch (const std::exception& e) {
-        LogToFile("C++ EXCEPTION in InjectCustomScripts (reading quests.lua): " + std::string(e.what()));
+        std::string errorMsg = "C++ EXCEPTION in InjectCustomScripts (reading quests.lua): " + std::string(e.what());
+        LogToFile(errorMsg);
+        MessageBoxA(NULL, errorMsg.c_str(), "FSE LUA ERROR", MB_OK | MB_ICONERROR);
         return;
     }
 
@@ -224,8 +235,9 @@ void InjectCustomScripts() {
             g_scriptInfos.reserve(g_questScriptFileNames.size());
 
             size_t questIdx = 0;
-            for (auto& q : g_questDefinitions) { 
+            for (auto& q : g_questDefinitions) {
                 if (questIdx >= MAX_QUEST_SCRIPTS) break;
+                // 'q.name' is the CScriptInfo name (e.g., "WASP_QUEST")
                 LogToFile("    Registering quest '" + q.name + "'...");
 
                 // These FableStrings are stored in g_scriptStringRegistry (a list)
@@ -247,7 +259,7 @@ void InjectCustomScripts() {
                 AddScript(pMan, &newScriptInfoInVector, sectionStr);
                 SetScriptActiveStatus_Func(&newScriptInfoInVector.Name, ESAS_UNSTARTED);
             }
-            g_bScriptsRegisteredWithGame = true; 
+            g_bScriptsRegisteredWithGame = true;
             LogToFile("--- Custom scripts registered with the game. ---");
         }
         catch (const std::exception& e) {
@@ -259,7 +271,7 @@ void InjectCustomScripts() {
         LogToFile("--- Re-registering scripts (re-creating all strings)... ---");
         try {
             size_t questIdx = 0;
-            for (auto& scriptInfo : g_scriptInfos) { 
+            for (auto& scriptInfo : g_scriptInfos) {
 
                 const std::string& scriptName = g_questDefinitions[questIdx].name;
                 const std::string& sectionName = g_questDefinitions[questIdx].section;
@@ -318,7 +330,18 @@ void InstallHook() {
 
 BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
     if (r == DLL_PROCESS_ATTACH) {
-        std::ofstream("C:/Temp/FableQuestHook.log", std::ios::trunc);
+        // --- MODIFIED: Path initialization must happen FIRST ---
+        InitializeFSEPaths(h);
+
+        // Create the /FSE directory if it doesn't exist
+        if (!PathIsDirectoryA(g_fseBasePath.c_str())) {
+            _mkdir(g_fseBasePath.c_str());
+        }
+
+        // Now it's safe to create/truncate the log file
+        std::ofstream(GetLogFilePath(), std::ios::trunc);
+        // --- END MODIFICATION ---
+
         LogToFile("--- Fable Custom Quest DLL Attached ---");
 
         std::stringstream ss;

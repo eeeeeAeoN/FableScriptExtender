@@ -11,13 +11,24 @@
 #include <map>
 #include <windows.h>
 
+
+extern std::string g_fseBasePath;
+void InitializeFSEPaths(HMODULE hMod);
+std::string GetLogFilePath();
+std::string GetQuestsConfigPath();
+std::string GetScriptPath(const std::string& scriptFile);
+
+
 inline void LogToFile(const std::string& message) {
-    std::ofstream logfile("C:/Temp/FableQuestHook.log", std::ios_base::app);
+    // MODIFIED: Use the dynamic log file path
+    std::string logPath = GetLogFilePath();
+    if (logPath.empty()) return; // Failsafe if paths aren't initialized
+
+    std::ofstream logfile(logPath, std::ios_base::app);
     if (logfile.is_open()) {
         logfile << message << std::endl;
     }
 }
-
 extern DWORD g_fableBase;
 
 template<typename T>

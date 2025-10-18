@@ -1,5 +1,30 @@
 #include "FableAPI.h"
+#include <Shlwapi.h>
+#pragma comment(lib, "shlwapi.lib")
 
+std::string g_fseBasePath = "";
+
+void InitializeFSEPaths(HMODULE hMod) {
+    char dllPath[MAX_PATH] = { 0 };
+    GetModuleFileNameA(hMod, dllPath, MAX_PATH);
+    PathRemoveFileSpecA(dllPath);
+
+    g_fseBasePath = std::string(dllPath) + "/FSE";
+}
+
+std::string GetLogFilePath() {
+    if (g_fseBasePath.empty()) return "C:/Temp/FableQuestHook_fallback.log";
+    return g_fseBasePath + "/FableScriptExtender.log";
+}
+
+std::string GetQuestsConfigPath() {
+    return g_fseBasePath + "/quests.lua";
+}
+
+std::string GetScriptPath(const std::string& scriptFile) {
+    // e.g., C:/Games/Fable/FSE/WASP_QUEST/WaspQuest.lua
+    return g_fseBasePath + "/" + scriptFile + ".lua";
+}
 
 DWORD g_fableBase = 0;
 
