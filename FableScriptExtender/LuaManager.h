@@ -23,6 +23,10 @@ public:
     static LuaManager& GetInstance();
     void Initialize();
     sol::state& GetLuaState();
+    void Shutdown();
+    void Reinitialize(); // NEW: Full reinit with fresh Lua state
+    void ClearAllEntityData();
+    bool IsInitialized() const { return m_initialized; }
 
     void RegisterEntityScriptData(LuaEntityHost* pHost, const std::string& scriptName, LuaQuestState* pQuestState);
     void UnregisterEntityScriptData(LuaEntityHost* pHost);
@@ -37,7 +41,7 @@ public:
     std::string GetGlobalStateString(const std::string& key);
 
 private:
-    LuaManager();
+    LuaManager() : m_lua() {}
     ~LuaManager() = default;
     LuaManager(const LuaManager&) = delete;
     LuaManager& operator=(const LuaManager&) = delete;
@@ -49,4 +53,5 @@ private:
 
     std::map<std::string, std::variant<bool, int, std::string>> m_globalState;
     std::mutex m_globalStateMutex;
+    bool m_initialized = false;
 };

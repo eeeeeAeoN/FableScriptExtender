@@ -6,10 +6,16 @@
 #include "GameInterface.h"
 #include <sstream>
 
-LuaManager::LuaManager() {}
-
 void LuaManager::Initialize() {
+    if (m_initialized) {
+        LogToFile("--- LuaManager already initialized, skipping ---");
+        return;
+    }
+
     LogToFile("--- Initializing LuaManager ---");
+
+    // IMPORTANT: Create a FRESH state
+    // m_lua = sol::state(); // <-- REMOVE THIS LINE
 
     m_lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
 
@@ -126,8 +132,48 @@ void LuaManager::Initialize() {
 
     m_lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 
+    m_initialized = true; // Set this at the END
+
     LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
     LogToFile("    'CPersistContext' usertype created and bound in Lua.");
+}
+
+void LuaManager::Shutdown() {
+    LogToFile("--- Shutting down LuaManager ---");
+
+    ClearAllEntityData();
+
+    // Clear global state
+    {
+        std::lock_guard<std::mutex> lock(m_globalStateMutex);
+        m_globalState.clear();
+    }
+
+    m_entityAPI.SetGameInterface(nullptr);
+    m_initialized = false;
+
+    LogToFile("--- LuaManager shutdown complete ---");
+}
+
+void LuaManager::Reinitialize() {
+    LogToFile("--- Reinitializing LuaManager (full reset) ---");
+
+    Shutdown();
+
+    // This is key: create a completely new Lua state
+    m_lua = sol::state(); // <-- This is now the only place a new state is made (besides constructor)
+
+    m_initialized = false;
+    Initialize(); // This will now use the new state we just created
+
+    LogToFile("--- LuaManager reinitialization complete ---");
+}
+
+void LuaManager::ClearAllEntityData() {
+    LogToFile("--- Clearing all entity script data ---");
+    size_t count = m_entityScriptDataMap.size();
+    m_entityScriptDataMap.clear();
+    LogToFile("--- Entity data cleared (" + std::to_string(count) + " entries removed) ---");
 }
 
 LuaManager& LuaManager::GetInstance() {

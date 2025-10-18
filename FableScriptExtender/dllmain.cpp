@@ -11,7 +11,8 @@
 #include <sstream>
 
 static bool g_bHookInitialized = false;
-void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, void* allocFunc);
+static bool g_bScriptsRegisteredWithGame = false;
+static int g_loadCount = 0;
 struct EntityScriptDefinition { std::string name, file; int id; };
 struct QuestDefinition { std::string name, file, section; int id; bool master; std::vector<EntityScriptDefinition> entityScripts; };
 std::vector<QuestDefinition> g_questDefinitions;
@@ -119,81 +120,150 @@ void* g_LuaEntityHostVTable[] = {
     GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub) 
 };
 
-void RegisterNewScript(void* pScriptInfoManager, const char* sectionName, const char* scriptName, int scriptId, bool isMaster, void* allocFunc) {
-    FableString& sectionStr = g_scriptStringRegistry.emplace_back(sectionName);
-    FableString& scriptNameStr = g_scriptStringRegistry.emplace_back(scriptName);
-    CheckSection(pScriptInfoManager, sectionStr);
-    g_scriptInfos.emplace_back();
-    CScriptInfo& newScriptInfo = g_scriptInfos.back();
-    newScriptInfo.pAllocFunc = allocFunc;
-    newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
-    newScriptInfo.ID = scriptId;
-    newScriptInfo.MasterScript = isMaster;
-    CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
-    AddScript(pScriptInfoManager, &newScriptInfo, sectionStr);
-    SetScriptActiveStatus_Func(&newScriptInfo.Name, ESAS_UNSTARTED);
-}
-
 void InjectCustomScripts() {
     void* pMan;
     __asm { mov pMan, esi }
 
-    if (!g_bHookInitialized) {
-        LogToFile("--- Hook triggered for the first time. Initializing systems... ---");
-        InitializeFableAPI();
-        if (g_pDSTGame && *g_pDSTGame) {
-            InitializeGameInterface(*g_pDSTGame);
-            LuaManager::GetInstance().Initialize();
-            g_bHookInitialized = true;
-            LogToFile("--- All systems initialized successfully. ---");
-        }
-        else { LogToFile("!!! CRITICAL: Could not initialize systems. g_pDSTGame is null. !!!"); return; }
+    g_loadCount++;
+    LogToFile("--- Load count: " + std::to_string(g_loadCount) + " ---");
+
+    InitializeFableAPI();
+
+    if (!g_pDSTGame || !*g_pDSTGame) {
+        LogToFile("!!! CRITICAL: Could not initialize systems. g_pDSTGame is null. !!!");
+        return;
     }
 
+    InitializeGameInterface(*g_pDSTGame);
+
+    if (g_loadCount == 1) {
+        LuaManager::GetInstance().Initialize();
+    }
+    else {
+        LuaManager::GetInstance().Reinitialize();
+    }
+
+    LogToFile("--- Lua systems initialized successfully. ---");
+
+    // We MUST re-read quests.lua every time to re-populate our
+    // filename lists, which are needed for GetEntityAllocatorForScript on Load 2+.
     try {
+        LogToFile("--- Reading quests.lua definitions... ---");
+
         sol::state lua;
         lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table);
         lua.script_file("C:/Temp/quests.lua");
         sol::table qTable = lua["Quests"];
-        if (!qTable) { LogToFile("!!! ERROR: Could not find 'Quests' table in quests.lua"); return; }
+        if (!qTable) {
+            LogToFile("!!! ERROR: Could not find 'Quests' table in quests.lua");
+            return;
+        }
 
-        g_scriptStringRegistry.clear();
         g_questDefinitions.clear();
         g_questScriptFileNames.clear();
         g_entityScriptFileNames.clear();
-        g_scriptInfos.clear();
 
         for (auto kvp : qTable) {
             sol::table qd = kvp.second;
-            g_questDefinitions.emplace_back(QuestDefinition{ qd["name"], qd["file"], qd["section"], qd["id"], qd["master"] });
+            g_questDefinitions.emplace_back(QuestDefinition{
+                qd["name"], qd["file"], qd["section"], qd["id"], qd["master"]
+                });
             sol::table es = qd["entity_scripts"];
             if (es) {
                 for (auto es_kvp : es) {
                     sol::table ed = es_kvp.second;
-                    g_questDefinitions.back().entityScripts.emplace_back(EntityScriptDefinition{ ed["name"], ed["file"], ed["id"] });
+                    g_questDefinitions.back().entityScripts.emplace_back(
+                        EntityScriptDefinition{ ed["name"], ed["file"], ed["id"] }
+                    );
                 }
             }
         }
 
+        // This guarantees g_questAllocatorPool[0] always maps to the same script.
+        std::sort(g_questDefinitions.begin(), g_questDefinitions.end(),
+            [](const QuestDefinition& a, const QuestDefinition& b) {
+                return a.id < b.id;
+            });
+
+        // This is CRITICAL for GetEntityAllocatorForScript to work on Load 2+
         for (auto& q : g_questDefinitions) {
             g_questScriptFileNames.push_back(q.file);
             for (auto& es : q.entityScripts) {
                 g_entityScriptFileNames.push_back(es.file);
             }
         }
+        LogToFile("--- Quests.lua definitions read and sorted. ---");
 
-        g_scriptInfos.reserve(g_questScriptFileNames.size());
-
-        size_t questIdx = 0;
-        for (auto& q : g_questDefinitions) {
-            if (questIdx >= MAX_QUEST_SCRIPTS) break;
-
-            RegisterNewScript(pMan, q.section.c_str(), q.name.c_str(), q.id, q.master, g_questAllocatorPool[questIdx++]);
-        }
-        LogToFile("--- Custom scripts registered with the game. ---");
     }
     catch (const std::exception& e) {
-        LogToFile("C++ EXCEPTION in InjectCustomScripts: " + std::string(e.what()));
+        LogToFile("C++ EXCEPTION in InjectCustomScripts (reading quests.lua): " + std::string(e.what()));
+        return;
+    }
+
+    if (!g_bScriptsRegisteredWithGame)
+    {
+        LogToFile("--- First-time script registration (populating g_scriptInfos)... ---");
+        try {
+            g_scriptInfos.reserve(g_questScriptFileNames.size());
+
+            size_t questIdx = 0;
+            for (auto& q : g_questDefinitions) { 
+                if (questIdx >= MAX_QUEST_SCRIPTS) break;
+                LogToFile("    Registering quest '" + q.name + "'...");
+
+                // These FableStrings are stored in g_scriptStringRegistry (a list)
+                // so their memory address is stable and safe to point to.
+                FableString& sectionStr = g_scriptStringRegistry.emplace_back(q.section.c_str());
+                FableString& scriptNameStr = g_scriptStringRegistry.emplace_back(q.name.c_str());
+
+                CScriptInfo newScriptInfo = { 0 };
+                newScriptInfo.pAllocFunc = g_questAllocatorPool[questIdx++];
+                newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
+                newScriptInfo.ID = q.id;
+                newScriptInfo.MasterScript = q.master;
+                CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
+
+                g_scriptInfos.push_back(newScriptInfo);
+                CScriptInfo& newScriptInfoInVector = g_scriptInfos.back();
+
+                CheckSection(pMan, sectionStr);
+                AddScript(pMan, &newScriptInfoInVector, sectionStr);
+                SetScriptActiveStatus_Func(&newScriptInfoInVector.Name, ESAS_UNSTARTED);
+            }
+            g_bScriptsRegisteredWithGame = true; 
+            LogToFile("--- Custom scripts registered with the game. ---");
+        }
+        catch (const std::exception& e) {
+            LogToFile("C++ EXCEPTION in InjectCustomScripts (First-time registration): " + std::string(e.what()));
+        }
+    }
+    else
+    {
+        LogToFile("--- Re-registering scripts (re-creating all strings)... ---");
+        try {
+            size_t questIdx = 0;
+            for (auto& scriptInfo : g_scriptInfos) { 
+
+                const std::string& scriptName = g_questDefinitions[questIdx].name;
+                const std::string& sectionName = g_questDefinitions[questIdx].section;
+
+                CCharString_Destroy(&scriptInfo.Name);
+                CCharString_Construct_Literal(&scriptInfo.Name, scriptName.c_str(), -1);
+
+                //    This new stack object is guaranteed to be valid.
+                FableString tempSectionStr(sectionName.c_str());
+
+                //    Skip CheckSection to prevent the original crash.
+                AddScript(pMan, &scriptInfo, tempSectionStr);
+                SetScriptActiveStatus_Func(&scriptInfo.Name, ESAS_UNSTARTED);
+
+                questIdx++;
+            }
+            LogToFile("--- Scripts re-added to manager. Activation should now work. ---");
+        }
+        catch (const std::exception& e) {
+            LogToFile("C++ EXCEPTION in InjectCustomScripts (Re-registering): " + std::string(e.what()));
+        }
     }
 }
 
