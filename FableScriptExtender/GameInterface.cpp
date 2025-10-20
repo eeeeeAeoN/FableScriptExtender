@@ -315,7 +315,7 @@ tCreateRumble         CreateRumble_API = nullptr;
 tClearAllRumbles      ClearAllRumbles_API = nullptr;
 tRemoveThing          RemoveThing_API = nullptr;
 tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API = nullptr;
-tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API = nullptr;
+tShowMessageWithButtons ShowMessageWithButtons_API = nullptr;
 tShowOnScreenMessage3 ShowMessageAndSuspend_API = nullptr;
 tModifyThingHealth ModifyThingHealth_API = nullptr;
 tEntitySetMaxHealth EntitySetMaxHealth_API = nullptr;
@@ -1039,7 +1039,7 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     ClearAllRumbles_API = (tClearAllRumbles)pVTable[107]; // 0x1AC
     RemoveThing_API = (tRemoveThing)pVTable[108]; // 0x1B0
     ShowOnScreenMessage_WithFont_API = (tShowOnScreenMessage1)pVTable[109]; // 0x1B4
-    ShowOnScreenMessage_WithTexture_API = (tShowOnScreenMessage2)pVTable[110]; // 0x1B8
+    ShowMessageWithButtons_API = (tShowMessageWithButtons)pVTable[110]; // 0x1B8
     ShowMessageAndSuspend_API = (tShowOnScreenMessage3)pVTable[111]; // 0x1BC
     AddScreenMessage_API = (tAddScreenMessage)pVTable[112]; // 0x1C0
     AddScreenTitleMessage_API = (tAddScreenTitleMessage)pVTable[113]; // 0x1C4

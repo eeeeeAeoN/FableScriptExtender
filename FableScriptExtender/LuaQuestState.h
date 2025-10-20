@@ -24,7 +24,8 @@ public:
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
     bool IsRegionLoaded(const std::string& regionName);
     void ActivateQuest(const std::string& questName);
-    void AddQuestCard(const std::string& questName, const std::string& questDescription, bool b1, bool b2);
+    void AddQuestCard(const std::string& questCardObjectName, const std::string& questScriptName, bool replayable, bool skip_GM_message);
+    void SetHeroGuideShowsQuestCards(bool show);
     void GiveQuestCardDirectly(const std::string& textDBEntry, const std::string& questName, bool flag);
     void SetQuestGoldReward(const std::string& questName, int amount);
     void SetQuestRenownReward(const std::string& questName, int amount);
@@ -40,8 +41,22 @@ public:
     void FinalizeEntityBindings();
     void SetCreatureGeneratorsEnabled(const std::string& regionName, bool enabled);
     bool IsObjectInHeroPossession(const std::string& objectDefName);
-    sol::object GetThing(const std::string& scriptName, sol::this_state s);
+    int EntityGetStockItemPrice(CScriptThing* pThing);
+    void EntitySetStockItemPrice(CScriptThing* pThing, int price);
+    void EntitySetAsForSale(CScriptThing* pThing, bool bForSale);
+    sol::object GetThingWithScriptName(const std::string& scriptName, sol::this_state s);
     sol::object CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
+    sol::object CreateObjectWithRotation(const std::string& defName, sol::table position, float rotation, const std::string& scriptName, sol::this_state s);
+    sol::object CreateObject(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
+    void GiveHeroItem(CScriptThing* pItemThing);
+    unsigned int PlaySoundOnThing(CScriptThing* pThing, const std::string& soundName);
+    float GetHeroAge();
+    void EntitySetAppearanceSeed(CScriptThing* pThing, unsigned int seed);
+    int GetWorldFrame();
+    void ShowOnScreenMessageWithFont(sol::table position, const std::string& message, sol::table color, const std::string& fontName);
+    unsigned int Play2DSound(const std::string& soundName);
+    unsigned int PlaySoundAtPos(sol::table position, const std::string& soundName);
+    void ShowMessageWithButtons(const std::string& message, const std::string& button1Response, const std::string& button2Response, float displayTime);
 
     void EntitySetTargetable(CScriptThing* pThing, bool isTargetable);
     void EntityTeleportToThing(CScriptThing* pThingToMove, CScriptThing* pTargetThing);

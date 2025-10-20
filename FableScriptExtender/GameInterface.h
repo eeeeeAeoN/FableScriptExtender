@@ -12,7 +12,9 @@ struct CScriptGameResourceObjectScriptedThingBase;
 struct CRGBFloatColour; 
 struct CScreenFilterSThingByPass; 
 struct C3DVector;
-struct C2DVector;
+struct C2DVector {
+    float x, y;
+};
 struct CThing;
 struct CRGBColour;
 struct CScriptGameResourceObjectMovieBase;
@@ -359,7 +361,7 @@ typedef CScriptThing* (__thiscall* tCreateRumble)(CGameScriptInterfaceBase* This
 typedef void(__thiscall* tClearAllRumbles)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tRemoveThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool b1, bool b2);
 typedef void(__thiscall* tShowOnScreenMessage1)(CGameScriptInterfaceBase* This, const C2DVector* pPosition, const CCharString* pMessage, const CRGBColour* pColour, const CCharString* pFontName);
-typedef void(__thiscall* tShowOnScreenMessage2)(CGameScriptInterfaceBase* This, const CCharString* pMessage, const CCharString* pTexture, const CCharString* pSound, float duration);
+typedef void(__thiscall* tShowMessageWithButtons)(CGameScriptInterfaceBase* This, const CCharString* pMessage, const CCharString* pButton1Response, const CCharString* pButton2Response, float displayTime);
 typedef void(__thiscall* tShowOnScreenMessage3)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
 typedef void(__thiscall* tModifyThingHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, float amount, bool bUnknown);
 typedef void(__thiscall* tEntitySetMaxHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, float maxHealth, bool bSetCurrentToMax);
@@ -1544,7 +1546,7 @@ extern tCreateRumble         CreateRumble_API;
 extern tClearAllRumbles      ClearAllRumbles_API;
 extern tRemoveThing          RemoveThing_API;
 extern tShowOnScreenMessage1 ShowOnScreenMessage_WithFont_API;
-extern tShowOnScreenMessage2 ShowOnScreenMessage_WithTexture_API;
+extern tShowMessageWithButtons ShowMessageWithButtons_API;
 extern tShowOnScreenMessage3 ShowMessageAndSuspend_API;
 extern tEntityResetAsPureAINarrator EntityResetAsPureAINarrator_API;
 extern tAddNewConversation AddNewConversation_API;
