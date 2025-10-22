@@ -1,5 +1,6 @@
 #include "FableAPI.h"
 #include <Shlwapi.h>
+#include <sstream>
 #pragma comment(lib, "shlwapi.lib")
 
 std::string g_fseBasePath = "";
@@ -24,6 +25,40 @@ std::string GetQuestsConfigPath() {
 std::string GetScriptPath(const std::string& scriptFile) {
     // e.g., C:/Games/Fable/FSE/WASP_QUEST/WaspQuest.lua
     return g_fseBasePath + "/" + scriptFile + ".lua";
+}
+
+void LogCScriptThingDetails(const std::string& context, CScriptThing* pThing) {
+    std::stringstream ss;
+    ss << context << ": CScriptThing* = 0x" << std::hex << reinterpret_cast<uintptr_t>(pThing);
+    if (!pThing) {
+        ss << " (NULL)";
+        LogToFile(ss.str());
+        return;
+    }
+
+    ss << ", pVTable = 0x" << std::hex << reinterpret_cast<uintptr_t>(pThing->pVTable);
+    if (pThing->pVTable == g_pCScriptThingVTable) {
+        ss << " (Matches Known VTable)";
+    }
+    else {
+        ss << " (!!! MISMATCH !!! Expected: 0x" << std::hex << reinterpret_cast<uintptr_t>(g_pCScriptThingVTable) << ")";
+    }
+
+    ss << ", pImp.Data = 0x" << std::hex << reinterpret_cast<uintptr_t>(pThing->pImp.Data);
+    ss << ", pImp.Info = 0x" << std::hex << reinterpret_cast<uintptr_t>(pThing->pImp.Info);
+
+    if (pThing->pImp.Info) {
+        ss << ", Info->RefCount = " << std::dec << pThing->pImp.Info->RefCount;
+        ss << ", Info->DeleteFunc = 0x" << std::hex << reinterpret_cast<uintptr_t>(pThing->pImp.Info->DeleteFunc);
+        ss << ", Info->Data = 0x" << std::hex << reinterpret_cast<uintptr_t>(pThing->pImp.Info->Data);
+        if (pThing->pImp.Info->Data != pThing->pImp.Data) {
+            ss << " (!!! Info->Data != pImp.Data !!!)";
+        }
+    }
+    else {
+        ss << ", Info = NULL";
+    }
+    LogToFile(ss.str());
 }
 
 DWORD g_fableBase = 0;

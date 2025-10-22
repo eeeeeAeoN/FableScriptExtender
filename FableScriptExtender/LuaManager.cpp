@@ -54,11 +54,28 @@ void LuaManager::Initialize() {
     m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
 
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing",
-        sol::no_constructor, // Keep no_constructor if Lua shouldn't create them directly
-        sol::meta_function::garbage_collect, // Use Lua's __gc metamethod for cleanup
-        [](CScriptThing& thing) { // Sol2 passes by reference to __gc metamethod
-            // LogToFile("GC triggered for CScriptThing"); // Optional debug log
-            ReleaseScriptThing(&thing); // Call our release function
+        sol::no_constructor,
+        // Tell Sol2 to call this destructor when Lua GCs the pointer
+        sol::meta_function::garbage_collect, [](CScriptThing* pThing) {
+            if (!pThing) return;
+
+            LogToFile("===== Lua GC: Cleaning up CScriptThing* =====");
+            LogCScriptThingDetails("    Pointer being GC'd", pThing);
+
+            // Decrement the ref count (the game manages the actual object)
+            if (pThing->pImp.Info && pThing->pImp.Info->RefCount > 0) {
+                pThing->pImp.Info->RefCount--;
+                LogToFile("    Decremented RefCount. New value: " +
+                    std::to_string(pThing->pImp.Info->RefCount));
+            }
+
+            // Free the heap allocation we made in GetThingWithScriptName
+            if (Game_free) {
+                Game_free(pThing);
+                LogToFile("    Freed heap allocation.");
+            }
+
+            LogToFile("===== Lua GC: Cleanup complete =====");
         }
     );
 
@@ -189,6 +206,7 @@ void LuaManager::Initialize() {
     questState_type["ShowOnScreenMessageWithFont"] = &LuaQuestState::ShowOnScreenMessageWithFont;
     questState_type["Play2DSound"] = &LuaQuestState::Play2DSound;
     questState_type["PlaySoundAtPos"] = &LuaQuestState::PlaySoundAtPos;
+    questState_type["GetThingWithScriptNameAtRegion"] = &LuaQuestState::GetThingWithScriptNameAtRegion;
 
     // --- SHARED STATE BINDINGS ---
     questState_type["SetStateBool"] = &LuaQuestState::SetStateBool;
@@ -214,6 +232,11 @@ void LuaManager::Initialize() {
     questState_type["PersistTransferString"] = &LuaQuestState::PersistTransferString;
     questState_type["PersistTransferFloat"] = &LuaQuestState::PersistTransferFloat;
     questState_type["PersistTransferUInt"] = &LuaQuestState::PersistTransferUInt;
+
+    questState_type["GetThingDebugInfo"] = &LuaQuestState::GetThingDebugInfo;
+    questState_type["ReleaseThing"] = &LuaQuestState::ReleaseThing;
+    questState_type["LogReceivedPointer"] = &LuaQuestState::LogReceivedPointer;
+
 
     m_lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 

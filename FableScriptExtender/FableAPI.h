@@ -97,7 +97,7 @@ struct CScriptThing {
 };
 
 extern void** g_pCScriptThingVTable;
-
+void LogCScriptThingDetails(const std::string& context, CScriptThing* pThing);
 
 class CGameScriptInterfaceBase {
 public:

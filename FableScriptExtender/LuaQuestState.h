@@ -17,7 +17,7 @@ public:
     void CreateThread(const std::string& luaFunctionName, sol::table args);
     bool Wait(float seconds);
     void* GetHero();
-    void CreateEffectOnThing(const std::string& effectName, void* pTarget, const std::string& boneName);
+    void CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName);
     void ShowMessage(const std::string& message, float duration);
     CGameScriptInterfaceBase* GetGameInterface() { return m_pGameInterface; }
     sol::object GetMasterGameState(const std::string& flagName, sol::this_state s);
@@ -44,7 +44,7 @@ public:
     int EntityGetStockItemPrice(CScriptThing* pThing);
     void EntitySetStockItemPrice(CScriptThing* pThing, int price);
     void EntitySetAsForSale(CScriptThing* pThing, bool bForSale);
-    sol::object GetThingWithScriptName(const std::string& scriptName, sol::this_state s);
+    CScriptThing* GetThingWithScriptName(const std::string& scriptName);
     sol::object CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
     sol::object CreateObjectWithRotation(const std::string& defName, sol::table position, float rotation, const std::string& scriptName, sol::this_state s);
     sol::object CreateObject(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
@@ -105,6 +105,7 @@ public:
     void DisplayQuestInfo(bool display);
     sol::table GetAllThingsWithScriptName(const std::string& scriptName, sol::this_state s);
     sol::object GetThingWithUID(unsigned __int64 uid, sol::this_state s);
+    sol::object GetThingWithScriptNameAtRegion(const std::string& scriptName, const std::string& regionName, sol::this_state s);
 
     void SetStateBool(const std::string& key, bool value);
     void SetStateInt(const std::string& key, int value);
@@ -126,6 +127,11 @@ public:
     std::string PersistTransferString(void* pContext, const std::string& name, const std::string& value);
     float PersistTransferFloat(void* pContext, const std::string& name, float value);
     unsigned int PersistTransferUInt(void* pContext, const std::string& name, unsigned int value);
+
+
+    sol::table GetThingDebugInfo(CScriptThing* pThing, sol::this_state s);
+    void ReleaseThing(CScriptThing* pThing);
+    void LogReceivedPointer(CScriptThing* pThing, const std::string& context);
 
 private:
     LuaQuestHost* m_pParentHost;

@@ -9,6 +9,18 @@
 #include "LuaManager.h"
 #include <string>
 #include <set>
+#include <sstream>
+
+void LuaQuestState::LogReceivedPointer(CScriptThing* pThing, const std::string& context) {
+    LogToFile("===== LogReceivedPointer START =====");
+
+    std::stringstream ss;
+    ss << "    Context: " << context;
+    ss << ", RECEIVED pThing address: 0x" << std::hex << reinterpret_cast<uintptr_t>(pThing);
+    LogToFile(ss.str());
+
+    LogToFile("===== LogReceivedPointer END =====");
+}
 
 struct CWideStringData {
     std::wstring Data;
@@ -231,17 +243,60 @@ void* LuaQuestState::GetHero() {
 }
 
 //WORKS
-void LuaQuestState::CreateEffectOnThing(const std::string& effectName, void* pTarget, const std::string& boneName) {
-    if (!m_pGameInterface || !pTarget) return;
-    CScriptThing* pRealTarget = static_cast<CScriptThing*>(pTarget);
+void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName) {
+    LogToFile("===== CreateEffectOnThing START =====");
+
+    // Remove the cast - pTarget is already the correct type
+    std::stringstream ss;
+    ss << "    RECEIVED pTarget address: 0x" << std::hex << reinterpret_cast<uintptr_t>(pTarget);
+    LogToFile(ss.str());
+    LogCScriptThingDetails("    pTarget Details", pTarget);
+
+    // Pre-flight checks
+    if (!m_pGameInterface) {
+        LogToFile("!!! FATAL ERROR: m_pGameInterface is NULL!");
+        LogToFile("===== CreateEffectOnThing END (Failure) =====");
+        return;
+    }
+    if (!CreateEffect_OnThing_API) {
+        LogToFile("!!! FATAL ERROR: CreateEffect_OnThing_API function pointer is NULL!");
+        LogToFile("===== CreateEffectOnThing END (Failure) =====");
+        return;
+    }
+    if (!pTarget) {
+        LogToFile("!!! ERROR: pTarget CScriptThing pointer is NULL.");
+        LogToFile("===== CreateEffectOnThing END (Failure) =====");
+        return;
+    }
+
     FableString fsEffect(effectName.c_str());
     FableString fsBone(boneName.c_str());
-    FableString fsScript("");
-    CScriptThing* pResultEffect = (CScriptThing*)Game_malloc(256);
-    if (pResultEffect) {
-        memset(pResultEffect, 0, 256);
-        CreateEffect_OnThing_API(m_pGameInterface, pResultEffect, fsEffect, pRealTarget, fsBone, fsScript, false, false);
+    FableString fsScript(""); // Empty script name for one-shot effects
+
+    CScriptThing* pResultEffect = (CScriptThing*)Game_malloc(sizeof(CScriptThing));
+    if (!pResultEffect) {
+        LogToFile("!!! ERROR: Failed to allocate memory for result effect buffer!");
+        LogToFile("===== CreateEffectOnThing END (Failure) =====");
+        return;
     }
+    memset(pResultEffect, 0, sizeof(CScriptThing));
+
+    LogToFile("    Calling CreateEffect_OnThing_API...");
+    try {
+        CreateEffect_OnThing_API(m_pGameInterface, pResultEffect, fsEffect, pTarget, fsBone, fsScript, false, false);
+        LogToFile("    API call completed successfully.");
+    }
+    catch (...) {
+        LogToFile("!!! CATASTROPHIC FAILURE: Exception caught during CreateEffect_OnThing_API call!");
+    }
+
+    // Clean up the temporary result buffer
+    if (pResultEffect->pImp.Info && pResultEffect->pImp.Info->RefCount > 0) {
+        pResultEffect->pImp.Info->RefCount--;
+    }
+    Game_free(pResultEffect);
+
+    LogToFile("===== CreateEffectOnThing END (Success) =====");
 }
 
 //WORKS
@@ -1113,60 +1168,252 @@ bool LuaQuestState::IsObjectInHeroPossession(const std::string& objectDefName) {
     return false;
 }
 
-//DOESN'T WORK FOR THE MOMENT
-sol::object LuaQuestState::GetThingWithScriptName(const std::string& scriptName, sol::this_state s) {
-    sol::state_view lua(s);
+//ONLY FOR CREATED OBJECT/CREATURES IN THE SCRIPT
+std::string SafeGetDefName(CScriptThing* pThing) {
+    if (!pThing || !pThing->pVTable || !CCharString_ToConstChar_API || !CCharString_Destroy) {
+        return "INVALID_THING_PTR";
+    }
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+    if (!pVTable->GetDefName) {
+        return "NO_GETDEFNAME_FUNC";
+    }
+    CCharString defNameResult = { 0 };
+    pVTable->GetDefName(pThing, &defNameResult);
+    if (defNameResult.pStringData) {
+        const char* nameCStr = CCharString_ToConstChar_API(&defNameResult);
+        if (nameCStr) {
+            std::string name(nameCStr);
+            CCharString_Destroy(&defNameResult);
+            return name;
+        }
+        CCharString_Destroy(&defNameResult); // Destroy even if ToConstChar fails
+    }
+    return "GETDEFNAME_FAILED";
+}
+
+// --- Modified GetThingWithScriptName ---
+CScriptThing* LuaQuestState::GetThingWithScriptName(const std::string& scriptName) {
+    LogToFile("===== GetThingWithScriptName START: '" + scriptName + "' =====");
+
     if (!m_pGameInterface || !GetThingWithScriptName_ByName_API || !Game_malloc || !Game_free) {
-        Log("!!! ERROR: GetThingWithScriptName - API function or memory allocator not available!");
-        return sol::make_object(lua, sol::nil);
+        Log("!!! ERROR: Prerequisites not available!");
+        return nullptr; // Return nullptr instead of sol::nil
+    }
+    if (!g_pCScriptThingVTable) {
+        Log("!!! ERROR: g_pCScriptThingVTable is null!");
+        return nullptr;
     }
 
     FableString fsScriptName(scriptName.c_str());
-    CScriptThing* pResultHeap = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-    if (!pResultHeap) { /* ... error log ... */ return sol::make_object(lua, sol::nil); }
-    memset(pResultHeap, 0, sizeof(CScriptThing));
 
-    Log("GetThingWithScriptName: Looking for script name '" + scriptName + "'. Calling API...");
-    CScriptThing* pFoundThingPointer = GetThingWithScriptName_ByName_API(m_pGameInterface, pResultHeap, fsScriptName);
-    Log("GetThingWithScriptName: API call returned. pFoundThingPointer=0x" + std::to_string(reinterpret_cast<uintptr_t>(pFoundThingPointer)) + ", pResultHeap=0x" + std::to_string(reinterpret_cast<uintptr_t>(pResultHeap)));
+    CScriptThing* pHeapResult = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+    if (!pHeapResult) {
+        Log("!!! ERROR: Failed to allocate heap memory!");
+        return nullptr;
+    }
+    memset(pHeapResult, 0, sizeof(CScriptThing));
 
-    // Check if Info block exists FIRST
-    if (pResultHeap->pImp.Info) {
-        Log("    Incrementing RefCount. Current: " + std::to_string(pResultHeap->pImp.Info->RefCount));
-        pResultHeap->pImp.Info->RefCount++; // Manually increment!
-        Log("    New RefCount: " + std::to_string(pResultHeap->pImp.Info->RefCount));
+    LogToFile("    Calling GetThingWithScriptName_ByName_API with heap buffer...");
+    CScriptThing* pApiReturn = GetThingWithScriptName_ByName_API(m_pGameInterface, pHeapResult, fsScriptName);
+    LogToFile("    API call returned.");
+
+    LogCScriptThingDetails("    Heap Buffer After API", pHeapResult);
+
+    bool isNull = true;
+    if (pHeapResult->pVTable == g_pCScriptThingVTable) {
+        CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pHeapResult->pVTable);
+        if (pVTable->IsNull) {
+            isNull = pVTable->IsNull(pHeapResult);
+        }
+    }
+
+    if (!isNull && pHeapResult->pImp.Info) {
+        LogToFile("    Object is valid. Incrementing RefCount...");
+        pHeapResult->pImp.Info->RefCount++;
+        LogToFile("    New RefCount: " + std::to_string(pHeapResult->pImp.Info->RefCount));
+        LogToFile("===== GetThingWithScriptName END (Success) =====");
+        return pHeapResult; // Return raw pointer
     }
     else {
-        // If no Info block, it's invalid anyway. Log and prepare to return nil.
-        Log("!!! CRITICAL WARNING: pImp.Info block is NULL after API call! Cannot increment RefCount.");
-        Game_free(pResultHeap);
+        LogToFile("    Object not found or is null.");
+        Game_free(pHeapResult);
+        LogToFile("===== GetThingWithScriptName END (Not Found) =====");
+        return nullptr;
+    }
+}
+
+// --- Add Diagnostic Function for Lua ---
+sol::table LuaQuestState::GetThingDebugInfo(CScriptThing* pThing, sol::this_state s) {
+    sol::state_view lua(s);
+    sol::table info = lua.create_table();
+    LogToFile("===== GetThingDebugInfo START =====");
+    LogCScriptThingDetails("    Input Thing", pThing); // Reuse the detailed logger
+
+    if (!pThing) {
+        info["valid"] = false;
+        info["error"] = "Input CScriptThing* is NULL";
+        LogToFile("    Input Thing is NULL.");
+        LogToFile("===== GetThingDebugInfo END =====");
+        return info;
+    }
+
+    info["address"] = reinterpret_cast<uintptr_t>(pThing);
+    info["vtable_address"] = reinterpret_cast<uintptr_t>(pThing->pVTable);
+    info["imp_data_address"] = reinterpret_cast<uintptr_t>(pThing->pImp.Data);
+    info["imp_info_address"] = reinterpret_cast<uintptr_t>(pThing->pImp.Info);
+    info["vtable_matches_known"] = (pThing->pVTable == g_pCScriptThingVTable);
+
+    if (pThing->pImp.Info) {
+        info["ref_count"] = pThing->pImp.Info->RefCount;
+        info["deleter_func_address"] = reinterpret_cast<uintptr_t>(pThing->pImp.Info->DeleteFunc);
+        info["info_data_address"] = reinterpret_cast<uintptr_t>(pThing->pImp.Info->Data);
+        info["info_data_matches_imp_data"] = (pThing->pImp.Info->Data == pThing->pImp.Data);
+    }
+    else {
+        info["ref_count"] = "N/A (Info NULL)";
+    }
+
+    // Attempt IsNull check
+    bool isNull = true;
+    std::string isNullError = "OK";
+    if (pThing->pVTable == g_pCScriptThingVTable) {
+        CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+        if (pVTable->IsNull) {
+            try {
+                isNull = pVTable->IsNull(pThing);
+            }
+            catch (...) {
+                isNull = true; // Assume null on exception
+                isNullError = "Exception during IsNull call";
+                LogToFile("!!! EXCEPTION during IsNull call in GetThingDebugInfo !!!");
+            }
+        }
+        else {
+            isNullError = "IsNull function pointer in VTable is NULL";
+            isNull = true;
+        }
+    }
+    else {
+        isNullError = "VTable mismatch or NULL";
+        isNull = true;
+    }
+    info["is_null_check"] = isNull;
+    info["is_null_error"] = isNullError;
+
+
+    // Attempt SafeGetDefName
+    std::string defName = SafeGetDefName(pThing);
+    info["def_name"] = defName;
+
+    info["valid"] = !isNull && (pThing->pVTable == g_pCScriptThingVTable) && pThing->pImp.Info; // Basic validity check
+
+    LogToFile("===== GetThingDebugInfo END =====");
+    return info;
+}
+
+// --- Add ReleaseThing (from previous suggestion, now with more logging) ---
+void LuaQuestState::ReleaseThing(CScriptThing* pThing) {
+    LogToFile("===== ReleaseThing (Direct Pointer - No Free) START =====");
+    LogCScriptThingDetails("    Input Handle", pThing);
+
+    if (!pThing) {
+        LogToFile("!!! WARNING: ReleaseThing called with NULL pointer!");
+        LogToFile("===== ReleaseThing (Direct Pointer - No Free) END =====");
+        return;
+    }
+
+    // Crucially, only decrement the reference count
+    if (pThing->pImp.Info) {
+        LogToFile("    Current RefCount: " + std::to_string(pThing->pImp.Info->RefCount));
+        if (pThing->pImp.Info->RefCount > 0) {
+            pThing->pImp.Info->RefCount--; // DECREMENT REF COUNT
+            LogToFile("    Decremented RefCount. New RefCount: " + std::to_string(pThing->pImp.Info->RefCount));
+        }
+        else {
+            LogToFile("!!! WARNING: ReleaseThing - RefCount was already 0 or negative!");
+        }
+    }
+    else {
+        LogToFile("!!! WARNING: ReleaseThing - pImp.Info is NULL! Cannot decrement RefCount.");
+    }
+
+    // DO NOT FREE pThing HERE - it points to game memory or a game-managed object
+    LogToFile("    (Skipping Game_free as pointer is assumed to be game-managed)");
+    LogToFile("===== ReleaseThing (Direct Pointer - No Free) END =====");
+}
+
+sol::object LuaQuestState::GetThingWithScriptNameAtRegion(
+    const std::string& scriptName,
+    const std::string& regionName,
+    sol::this_state s)
+{
+    sol::state_view lua(s);
+
+    if (!m_pGameInterface || !GetThingWithScriptName_ByNameAndRegion_API) {
+        Log("!!! ERROR: API not available!");
         return sol::make_object(lua, sol::nil);
     }
 
-    // NOW perform the IsNull check
-    bool isNull = true;
-    if (pResultHeap->pVTable != nullptr) {
-        CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pResultHeap->pVTable);
-        if (pVTable->IsNull) {
-            isNull = pVTable->IsNull(pResultHeap);
-        }
-        else { /* ... log warning ... */ }
-    }
-    else { /* ... log warning ... */ }
+    FableString fsScript(scriptName.c_str());
+    FableString fsRegion(regionName.c_str());
 
-    // Final return logic
-    if (!isNull) {
-        Log("Found valid object [...]. Returning heap pointer ...");
-        return sol::make_object(lua, pResultHeap); // Return pointer, GC will call simple decrementer later
+    // Allocate heap memory for the result that Lua will own
+    CScriptThing* pHeapResult = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+    if (!pHeapResult) {
+        Log("!!! ERROR: Failed to allocate memory!");
+        return sol::make_object(lua, sol::nil);
+    }
+
+    memset(pHeapResult, 0, sizeof(CScriptThing));
+
+    Log("GetThingWithScriptNameAtRegion: Looking for '" + scriptName + "' in region '" + regionName + "'. Calling API...");
+
+    // Call the API - it fills pHeapResult
+    CScriptThing* pReturned = GetThingWithScriptName_ByNameAndRegion_API(
+        m_pGameInterface,
+        pHeapResult,  // API fills this
+        fsRegion,     // Region parameter
+        fsScript      // Script name parameter
+    );
+
+    // The API returns a pointer (might be pHeapResult or a different pointer)
+    CScriptThing* pActualThing = pReturned ? pReturned : pHeapResult;
+
+    std::stringstream ss;
+    ss << "GetThingWithScriptNameAtRegion: API call returned. pActualThingPointer=0x"
+        << std::hex << (DWORD)pActualThing;
+    Log(ss.str());
+
+    // Validate
+    bool isNull = true;
+    if (pActualThing->pVTable && pActualThing->pImp.Data && pActualThing->pImp.Data->pVTable) {
+        CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pActualThing->pImp.Data->pVTable);
+        if (pVTable->IsNull) {
+            isNull = pVTable->IsNull(reinterpret_cast<CGameScriptThing*>(pActualThing->pImp.Data));
+        }
+    }
+
+    if (!isNull && pActualThing->pImp.Info) {
+        // If API returned a different pointer than our heap allocation, we need to copy
+        if (pActualThing != pHeapResult) {
+            memcpy(pHeapResult, pActualThing, sizeof(CScriptThing));
+            // Increment ref count for our copy
+            if (pHeapResult->pImp.Info) {
+                pHeapResult->pImp.Info->RefCount++;
+            }
+        }
+
+        ss.str("");
+        ss << "GetThingWithScriptNameAtRegion: Found valid object '" << scriptName
+            << "'. Returning heap pointer 0x" << std::hex << (DWORD)pHeapResult
+            << " (RefCount: " << std::dec << pHeapResult->pImp.Info->RefCount << ")";
+        Log(ss.str());
+
+        return sol::make_object(lua, pHeapResult);
     }
     else {
-        Log("Object [...] not found or is null after API call ...");
-        // Decrement the count we *just* added because the object is invalid
-        if (pResultHeap->pImp.Info && pResultHeap->pImp.Info->RefCount > 0) { // Check Info again just in case
-            pResultHeap->pImp.Info->RefCount--;
-            Log("    Decremented RefCount back due to IsNull failure.");
-        }
-        Game_free(pResultHeap);
+        Log("GetThingWithScriptNameAtRegion: Object '" + scriptName + "' not found or is null in region '" + regionName + "'.");
+        Game_free(pHeapResult);
         return sol::make_object(lua, sol::nil);
     }
 }
@@ -1220,11 +1467,28 @@ void LuaQuestState::GiveHeroObject(const std::string& objectDefName, int amount)
 }
 
 bool LuaQuestState::IsDistanceBetweenThingsUnder(CScriptThing* pThing1, CScriptThing* pThing2, float distance) {
-    if (IsDistanceBetweenThingsUnder_API && pThing1 && pThing2) {
-        return IsDistanceBetweenThingsUnder_API(pThing1, pThing2, distance);
+    LogToFile("===== IsDistanceBetweenThingsUnder START =====");
+
+    if (!IsDistanceBetweenThingsUnder_API) {
+        LogToFile("!!! FATAL ERROR: IsDistanceBetweenThingsUnder_API is NULL!");
+        return false;
     }
-    return false;
+
+    if (!pThing1 || !pThing2) {
+        LogToFile("!!! ERROR: One or both pointers are NULL.");
+        return false;
+    }
+
+    LogCScriptThingDetails("    pThing1", pThing1);
+    LogCScriptThingDetails("    pThing2", pThing2);
+
+    LogToFile("    Calling API...");
+    bool result = IsDistanceBetweenThingsUnder_API(pThing1, pThing2, distance);
+    LogToFile(std::string("    Result: ") + (result ? "true" : "false"));
+    LogToFile("===== IsDistanceBetweenThingsUnder END =====");
+    return result;
 }
+
 
 void LuaQuestState::RemoveThing(CScriptThing* pThing) {
     if (m_pGameInterface && RemoveThing_API && pThing) {
