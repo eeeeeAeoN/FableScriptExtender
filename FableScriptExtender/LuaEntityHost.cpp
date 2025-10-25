@@ -7,8 +7,18 @@
 
 void LuaEntityHost::Destructor(bool bDelete) {
     if (bDelete) {
+        // --- START FIX ---
+        // REMOVED the RefCount-- block.
+        // We no longer own a reference, so we don't decrement.
+        // --- END FIX ---
+
+        std::stringstream ss;
+        ss << "    [LuaEntityHost::Destructor] Cleaning up host 0x" << std::hex << (DWORD)this;
+        LogToFile(ss.str());
+
         LuaManager::GetInstance().UnregisterEntityScriptData(this);
-        delete this;
+        // 'delete this' is NOT called here. It's handled by CustomEntityHostDeleter.
+        // We're just in the vtable destructor.
     }
 }
 
@@ -17,17 +27,22 @@ void LuaEntityHost::Main() {
         return;
     }
 
+    // --- MODIFY THIS SECTION ---
+    EntityScriptData* pData = nullptr;
+    std::string scriptNameForLog = "UNKNOWN";
+
     try {
-        EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
+        pData = LuaManager::GetInstance().GetEntityScriptData(this);
         if (!pData || !pData->luaMain.valid()) {
             return;
         }
 
-        LogToFile("    [DEBUG] LuaEntityHost::Main: ENTERING call to Lua script '" + pData->scriptName + "'.");
+        scriptNameForLog = pData->scriptName; // Get the name for logging
+        LogToFile("    [LuaEntityHost::Main] >>>>> ENTERING LUA CALL for '" + scriptNameForLog + "' <<<<<");
 
         sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
 
-        LogToFile("    [DEBUG] LuaEntityHost::Main: EXITED call to Lua script '" + pData->scriptName + "'.");
+        LogToFile("    [LuaEntityHost::Main] >>>>> EXITED LUA CALL for '" + scriptNameForLog + "' <<<<<");
 
         if (!result.valid()) {
             if (!pData->errorLogged) {
@@ -40,7 +55,7 @@ void LuaEntityHost::Main() {
         LogToFile("    [DEBUG] LuaEntityHost::Main: About to return from C++ Main function.");
     }
     catch (const std::exception& e) {
-        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Main: " + std::string(e.what()));
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Main for '" + scriptNameForLog + "': " + std::string(e.what()));
     }
 
     LogToFile("    [DEBUG] LuaEntityHost::Main: FINAL EXIT POINT.");
@@ -114,10 +129,13 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParent
     : pInterface(pParentQuest->pInterface), m_pParentHost(pParentQuest), pData(pMasterData), unknown_1C(0)
 {
     this->pVTable = g_LuaEntityHostVTable;
-    memcpy(&this->m_Me, thing, sizeof(CScriptThing));
-    if (this->m_Me.pImp.Info) {
-        this->m_Me.pImp.Info->RefCount++;
-    }
+    memcpy(&this->m_Me, thing, sizeof(CScriptThing)); // This is the aliasing copy
+
+    // --- THIS IS THE FIX ---
+    // This stops the destructor from corrupting the game's handle.
+    // Functions like IsTalkedToByHero will still work because they use pImp.Data.
+    //this->m_Me.pImp.Info = nullptr;
+    // --- END OF FIX ---
 
     LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest->GetQuestState());
 }

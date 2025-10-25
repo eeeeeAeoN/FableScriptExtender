@@ -22,6 +22,54 @@ void LuaQuestState::LogReceivedPointer(CScriptThing* pThing, const std::string& 
     LogToFile("===== LogReceivedPointer END =====");
 }
 
+sol::object LuaQuestState::CallParentFunction(const std::string& functionName, sol::variadic_args args, sol::this_state s) {
+    sol::state_view lua(s);
+    if (!m_pParentHost) {
+        Log("!!! ERROR: CallParentFunction - Entity script has no parent host!");
+        return sol::make_object(lua, sol::nil);
+    }
+
+    // Get the parent host's Lua environment
+    sol::environment& parentEnv = m_pParentHost->GetEnvironment(); // Need to add GetEnvironment() to LuaQuestHost
+
+    // Find the function in the parent environment
+    sol::protected_function parentFunc = parentEnv[functionName];
+
+    if (parentFunc.valid()) {
+        Log("Calling parent function: " + functionName);
+
+        // Prepare arguments: Pass the parent's QuestState object first, then the entity's arguments
+        std::vector<sol::object> finalArgs;
+        finalArgs.push_back(sol::make_object(lua, m_pParentHost->GetQuestState())); // Pass parent's Quest state object
+        finalArgs.insert(finalArgs.end(), args.begin(), args.end()); // Append args passed from entity script
+
+        sol::protected_function_result result = parentFunc(sol::as_args(finalArgs));
+
+        if (!result.valid()) {
+            sol::error err = result;
+            Log("!!! LUA RUNTIME ERROR in parent function '" + functionName + "' called from entity: " + std::string(err.what()));
+            return sol::make_object(lua, sol::nil); // Return nil on error
+        }
+
+        // Return the result(s) from the parent function call
+        // Need to handle multiple return values if necessary
+        if (result.return_count() == 0) {
+            return sol::make_object(lua, sol::nil);
+        }
+        else if (result.return_count() == 1) {
+            return result[0]; // Return the single result
+        }
+        else {
+            // If multiple results, return them as a tuple or table
+            return sol::make_object(lua, std::vector<sol::object>(result.begin(), result.end()));
+        }
+    }
+    else {
+        Log("!!! ERROR: CallParentFunction - Parent quest does not have function named '" + functionName + "'");
+        return sol::make_object(lua, sol::nil);
+    }
+}
+
 struct CWideStringData {
     std::wstring Data;
     int NoRefs;
@@ -36,7 +84,7 @@ LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gam
     LogToFile("    LuaQuestState object created.");
 }
 
-//WORKS
+//----------------------------------------------100%-WORKING-FUNCTIONS----------------------------------------------
 void LuaQuestState::Log(const std::string& message) {
     if (m_pParentHost) {
         std::string full_message = "[" + m_pParentHost->GetScriptName() + "] " + message;
@@ -44,7 +92,6 @@ void LuaQuestState::Log(const std::string& message) {
     }
 }
 
-//WORKS
 void LuaQuestState::CreateThread(const std::string& luaFunctionName, sol::table args) {
     if (!m_pParentHost) return;
 
@@ -54,195 +101,6 @@ void LuaQuestState::CreateThread(const std::string& luaFunctionName, sol::table 
     m_pParentHost->CreateThread(luaFunctionName, regionName, lua_args);
 }
 
-//WORKS - careful with this
-bool LuaQuestState::Wait(float seconds) {
-    if (m_pGameInterface && NewScriptFrame_API) {
-        NewScriptFrame_API(m_pGameInterface);
-    }
-
-    if (IsActiveThreadTerminating_Quest_API) {
-        return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
-    }
-
-    return true;
-}
-
-//WORKS - decouple from event handles always
-sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::this_state s) {
-    sol::state_view lua(s);
-
-    if (!m_pParentHost) { /* ... */ return sol::make_object(lua, sol::nil); }
-
-    CQ_SunnyvaleMasterData* pMaster = m_pParentHost->GetMasterData();
-
-    if (!pMaster) { /* ... */ return sol::make_object(lua, sol::nil); }
-
-    // --- Boolean Flags ---
-    if (flagName == "HenchmanSacrificedBodge") return sol::make_object(lua, pMaster->HenchmanSacrificedBodge);
-    if (flagName == "HauntedBarrowFieldsCompleted") return sol::make_object(lua, pMaster->HauntedBarrowFieldsCompleted);
-    if (flagName == "RandomEntitySheriffAlive") return sol::make_object(lua, pMaster->RandomEntitySheriffAlive);
-    if (flagName == "RandomEntityLieutenantAlive") return sol::make_object(lua, pMaster->RandomEntityLieutenantAlive);
-    if (flagName == "BanditCampTwinbladeKilled") return sol::make_object(lua, pMaster->BanditCampTwinbladeKilled);
-    if (flagName == "FriendOfForeman") return sol::make_object(lua, pMaster->FriendOfForeman);
-    if (flagName == "BridgeOpened") return sol::make_object(lua, pMaster->BridgeOpened);
-    if (flagName == "GrannyMemoryReturned") return sol::make_object(lua, pMaster->GrannyMemoryReturned);
-    if (flagName == "IsLunaHuman") return sol::make_object(lua, pMaster->IsLunaHuman);
-    if (flagName == "CondemnedManDead") return sol::make_object(lua, pMaster->CondemnedManDead);
-    if (flagName == "CondemnedManForgiven") return sol::make_object(lua, pMaster->CondemnedManForgiven);
-    if (flagName == "CondemnedManMeetsBodyGuard") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuard);
-    if (flagName == "CondemnedManMeetsBodyGuardCutSceneStart") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuardCutSceneStart);
-    if (flagName == "CondemnedManMeetsBodyGuardCutSceneFinished") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuardCutSceneFinished);
-    if (flagName == "SeenAbbeyMotherAtGuild") return sol::make_object(lua, pMaster->SeenAbbeyMotherAtGuild);
-    if (flagName == "DefeatedThunder") return sol::make_object(lua, pMaster->DefeatedThunder);
-    if (flagName == "LostToThunder") return sol::make_object(lua, pMaster->LostToThunder);
-    if (flagName == "KilledThunder") return sol::make_object(lua, pMaster->KilledThunder);
-    if (flagName == "CollectedSoulFromArena") return sol::make_object(lua, pMaster->CollectedSoulFromArena);
-    if (flagName == "KilledBriar") return sol::make_object(lua, pMaster->KilledBriar);
-    if (flagName == "CollectedSoulFromMother") return sol::make_object(lua, pMaster->CollectedSoulFromMother);
-    if (flagName == "KilledGM") return sol::make_object(lua, pMaster->KilledGM);
-    if (flagName == "CollectedSoulFromNostro") return sol::make_object(lua, pMaster->CollectedSoulFromNostro);
-    if (flagName == "WhisperKilledByHero") return sol::make_object(lua, pMaster->WhisperKilledByHero);
-    if (flagName == "ArenaFinished") return sol::make_object(lua, pMaster->ArenaFinished);
-    if (flagName == "GatesRequireClosing") return sol::make_object(lua, pMaster->GatesRequireClosing);
-    if (flagName == "GatesRequireOpening") return sol::make_object(lua, pMaster->GatesRequireOpening);
-    if (flagName == "TrophyDealerHeroSpokenToDemonDoors") return sol::make_object(lua, pMaster->TrophyDealerHeroSpokenToDemonDoors);
-    if (flagName == "MotherDodgingKraken") return sol::make_object(lua, pMaster->MotherDodgingKraken);
-    if (flagName == "JackBossBattleHeroGoodAtEnd") return sol::make_object(lua, pMaster->JackBossBattleHeroGoodAtEnd);
-    if (flagName == "WifeLeavingYou") return sol::make_object(lua, pMaster->WifeLeavingYou);
-    if (flagName == "WifeLeftYou") return sol::make_object(lua, pMaster->WifeLeftYou);
-    if (flagName == "StartNextScene") return sol::make_object(lua, pMaster->StartNextScene);
-    if (flagName == "ScorpionsDestroyed") return sol::make_object(lua, pMaster->ScorpionsDestroyed);
-    if (flagName == "ScorpionsDestroyedCutscenePlayed") return sol::make_object(lua, pMaster->ScorpionsDestroyedCutscenePlayed);
-    if (flagName == "SkillTrainingStarted") return sol::make_object(lua, pMaster->SkillTrainingStarted);
-    if (flagName == "WillTrainingStarted") return sol::make_object(lua, pMaster->WillTrainingStarted);
-    if (flagName == "MovingDummiesNeeded") return sol::make_object(lua, pMaster->MovingDummiesNeeded);
-    if (flagName == "MeleeApprenticeNeededForCutscene") return sol::make_object(lua, pMaster->MeleeApprenticeNeededForCutscene);
-    if (flagName == "GuildWarningOccuring") return sol::make_object(lua, pMaster->GuildWarningOccuring);
-    if (flagName == "SkillTestOccuring") return sol::make_object(lua, pMaster->SkillTestOccuring);
-    if (flagName == "WillTestOccuring") return sol::make_object(lua, pMaster->WillTestOccuring);
-    if (flagName == "SkillRepeating") return sol::make_object(lua, pMaster->SkillRepeating);
-    if (flagName == "SkillRepeatKnown") return sol::make_object(lua, pMaster->SkillRepeatKnown);
-    if (flagName == "SkillDummyReset") return sol::make_object(lua, pMaster->SkillDummyReset);
-    if (flagName == "HeroTakingGuildTest") return sol::make_object(lua, pMaster->HeroTakingGuildTest);
-    if (flagName == "SwordInTheStoneComplete") return sol::make_object(lua, pMaster->SwordInTheStoneComplete);
-    if (flagName == "AmbushTradersAllGuardsDead") return sol::make_object(lua, pMaster->AmbushTradersAllGuardsDead);
-    if (flagName == "AmbushTradersAllTradersDead") return sol::make_object(lua, pMaster->AmbushTradersAllTradersDead);
-    if (flagName == "AmbushTradersSpyDead") return sol::make_object(lua, pMaster->AmbushTradersSpyDead);
-    if (flagName == "StruckDealWithLadyGrey") return sol::make_object(lua, pMaster->StruckDealWithLadyGrey);
-    if (flagName == "HeroExposedLadyGrey") return sol::make_object(lua, pMaster->HeroExposedLadyGrey);
-    if (flagName == "HeroMarriedLadyGrey") return sol::make_object(lua, pMaster->HeroMarriedLadyGrey);
-    if (flagName == "BountyHuntWithinTimeLimit") return sol::make_object(lua, pMaster->BountyHuntWithinTimeLimit);
-    if (flagName == "BountyHuntDecapitation") return sol::make_object(lua, pMaster->BountyHuntDecapitation);
-    if (flagName == "BountyHuntTimeLimitExceeded") return sol::make_object(lua, pMaster->BountyHuntTimeLimitExceeded);
-    if (flagName == "BreakSiegeFinished") return sol::make_object(lua, pMaster->BreakSiegeFinished);
-    if (flagName == "WhiteBalverineFinished") return sol::make_object(lua, pMaster->WhiteBalverineFinished);
-    if (flagName == "MadBomberFinished") return sol::make_object(lua, pMaster->MadBomberFinished);
-    if (flagName == "BodyGuardsMustStandAndWait") return sol::make_object(lua, pMaster->BodyGuardsMustStandAndWait);
-    if (flagName == "BodyGuardsInLimbo") return sol::make_object(lua, pMaster->BodyGuardsInLimbo);
-    if (flagName == "WifeHeroFlirting") return sol::make_object(lua, pMaster->WifeHeroFlirting);
-    if (flagName == "PrisonRaceWonByHero") return sol::make_object(lua, pMaster->PrisonRaceWonByHero);
-    if (flagName == "WasPrisonRaceEverWonByHero") return sol::make_object(lua, pMaster->WasPrisonRaceEverWonByHero);
-    if (flagName == "PrisonKeyStolenByHero") return sol::make_object(lua, pMaster->PrisonKeyStolenByHero);
-    if (flagName == "BooksPreviouslyOpened1") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[0]);
-    if (flagName == "BooksPreviouslyOpened2") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[1]);
-    if (flagName == "BooksPreviouslyOpened3") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[2]);
-    if (flagName == "PrisonTorturedBefore") return sol::make_object(lua, pMaster->PrisonTorturedBefore);
-    if (flagName == "PrisonGameDoneBefore") return sol::make_object(lua, pMaster->PrisonGameDoneBefore);
-    if (flagName == "HeroDollsScriptUsingTeacher") return sol::make_object(lua, pMaster->HeroDollsScriptUsingTeacher);
-    if (flagName == "TimeAdvancePointTriggered") return sol::make_object(lua, pMaster->TimeAdvancePointTriggered);
-    if (flagName == "OFBRCratesStolen") return sol::make_object(lua, pMaster->OFBRCratesStolen);
-    if (flagName == "OFBR_NoCratesWereStolen") return sol::make_object(lua, pMaster->OFBR_NoCratesWereStolen);
-    if (flagName == "DarkwoodAllTradersAlive") return sol::make_object(lua, pMaster->DarkwoodAllTradersAlive);
-    if (flagName == "MadBomberNoBombsExplode") return sol::make_object(lua, pMaster->MadBomberNoBombsExplode);
-    if (flagName == "HobbeCavePerpertratorKilled") return sol::make_object(lua, pMaster->HobbeCavePerpertratorKilled);
-    if (flagName == "HobbeCaveBoyUnharmed") return sol::make_object(lua, pMaster->HobbeCaveBoyUnharmed);
-    if (flagName == "BanditCampKillNoBandits") return sol::make_object(lua, pMaster->BanditCampKillNoBandits);
-    if (flagName == "BreakSiegeNoAssistance") return sol::make_object(lua, pMaster->BreakSiegeNoAssistance);
-    if (flagName == "BreakSiegeKilledLeader") return sol::make_object(lua, pMaster->BreakSiegeKilledLeader);
-    if (flagName == "OrchardFarmBanditKilled") return sol::make_object(lua, pMaster->OrchardFarmBanditKilled);
-    if (flagName == "OrchardFarmGuardKilled") return sol::make_object(lua, pMaster->OrchardFarmGuardKilled);
-    if (flagName == "BanditCampKillManyBandits") return sol::make_object(lua, pMaster->BanditCampKillManyBandits);
-    if (flagName == "HobbeContestKillMoreHobbes") return sol::make_object(lua, pMaster->HobbeContestKillMoreHobbes);
-    if (flagName == "GraveyardKillAllInnocents") return sol::make_object(lua, pMaster->GraveyardKillAllInnocents);
-    if (flagName == "HangingTreeBanditKilled") return sol::make_object(lua, pMaster->HangingTreeBanditKilled);
-    if (flagName == "HangingTreeGuardKilled") return sol::make_object(lua, pMaster->HangingTreeGuardKilled);
-    if (flagName == "TCGKillNoBandits") return sol::make_object(lua, pMaster->TCGKillNoBandits);
-    if (flagName == "TCGMadeTimeLimit") return sol::make_object(lua, pMaster->TCGMadeTimeLimit);
-    if (flagName == "TCEKeepBanditFollowerAlive") return sol::make_object(lua, pMaster->TCEKeepBanditFollowerAlive);
-    if (flagName == "TCEMadeTimeLimit") return sol::make_object(lua, pMaster->TCEMadeTimeLimit);
-    if (flagName == "RansomVictimVictimNoDamage") return sol::make_object(lua, pMaster->RansomVictimVictimNoDamage);
-    if (flagName == "RansomVictimKidnappersKilled") return sol::make_object(lua, pMaster->RansomVictimKidnappersKilled);
-    if (flagName == "RansomVictimSaveVictim") return sol::make_object(lua, pMaster->RansomVictimSaveVictim);
-    if (flagName == "RansomVictimHaveVictimKilled") return sol::make_object(lua, pMaster->RansomVictimHaveVictimKilled);
-    if (flagName == "MinionCampBriarNoDamage") return sol::make_object(lua, pMaster->MinionCampBriarNoDamage);
-    if (flagName == "FireHeartFreeAllPrisoners") return sol::make_object(lua, pMaster->FireHeartFreeAllPrisoners);
-    if (flagName == "FireHeartKillAllPrisoners") return sol::make_object(lua, pMaster->FireHeartKillAllPrisoners);
-    if (flagName == "TCETimeLimitBoastTaken") return sol::make_object(lua, pMaster->TCETimeLimitBoastTaken);
-    if (flagName == "TCGTimeLimitBoastTaken") return sol::make_object(lua, pMaster->TCGTimeLimitBoastTaken);
-    if (flagName == "HeroWoreMask") return sol::make_object(lua, pMaster->HeroWoreMask);
-    if (flagName == "SingingStonesInSync") return sol::make_object(lua, pMaster->SingingStonesInSync);
-
-    // --- Integer Flags ---
-    if (flagName == "HenchmanCommentaryState") return sol::make_object(lua, pMaster->HenchmanCommentaryState);
-    if (flagName == "HenchmanOverrideState") return sol::make_object(lua, pMaster->HenchmanOverrideState);
-    if (flagName == "RandomEntityVillagerMax") return sol::make_object(lua, pMaster->RandomEntityVillagerMax);
-    if (flagName == "RandomEntityGuardMax") return sol::make_object(lua, pMaster->RandomEntityGuardMax);
-    if (flagName == "RandomEntityBanditMax") return sol::make_object(lua, pMaster->RandomEntityBanditMax);
-    if (flagName == "RandomEntityVillagerCount") return sol::make_object(lua, pMaster->RandomEntityVillagerCount);
-    if (flagName == "RandomEntityGuardCount") return sol::make_object(lua, pMaster->RandomEntityGuardCount);
-    if (flagName == "RandomEntityBanditCount") return sol::make_object(lua, pMaster->RandomEntityBanditCount);
-    if (flagName == "ArcheryStateCurrent") return sol::make_object(lua, pMaster->ArcheryStateCurrent);
-    if (flagName == "ArcheryStateRequired") return sol::make_object(lua, pMaster->ArcheryStateRequired);
-    if (flagName == "ArcheryHighScore") return sol::make_object(lua, pMaster->ArcheryHighScore);
-    if (flagName == "OrchardFarmRaidLastCompleted") return sol::make_object(lua, pMaster->OrchardFarmRaidLastCompleted);
-    if (flagName == "OrchardFarmTraderEscortCounter") return sol::make_object(lua, pMaster->OrchardFarmTraderEscortCounter);
-    if (flagName == "DeliveredSoul") return sol::make_object(lua, pMaster->DeliveredSoul);
-    if (flagName == "HeroDrunkness") return sol::make_object(lua, pMaster->HeroDrunkness);
-    if (flagName == "JackBossBattleResult") return sol::make_object(lua, pMaster->JackBossBattleResult);
-    if (flagName == "CurrentScene") return sol::make_object(lua, pMaster->CurrentScene);
-    if (flagName == "CurrentChapter") return sol::make_object(lua, pMaster->CurrentChapter);
-    if (flagName == "SkillScore") return sol::make_object(lua, pMaster->SkillScore);
-    if (flagName == "HighestSkillScore") return sol::make_object(lua, pMaster->HighestSkillScore);
-    if (flagName == "WillScore") return sol::make_object(lua, pMaster->WillScore);
-    if (flagName == "GlobalMeleeGrade") return sol::make_object(lua, pMaster->GlobalMeleeGrade);
-    if (flagName == "GlobalSkillGrade") return sol::make_object(lua, pMaster->GlobalSkillGrade);
-    if (flagName == "GlobalWillGrade") return sol::make_object(lua, pMaster->GlobalWillGrade);
-    if (flagName == "AmbushTradersKillCount") return sol::make_object(lua, pMaster->AmbushTradersKillCount);
-    if (flagName == "AmbushTradersBanditHireCount") return sol::make_object(lua, pMaster->AmbushTradersBanditHireCount);
-    if (flagName == "AchievementsWorthyOfSong") return sol::make_object(lua, pMaster->AchievementsWorthyOfSong);
-    if (flagName == "PrisonRaceNumber") return sol::make_object(lua, pMaster->PrisonRaceNumber);
-    if (flagName == "MaxChickenKickingScore") return sol::make_object(lua, pMaster->MaxChickenKickingScore);
-    if (flagName == "StoryTellerSpecialStories") return sol::make_object(lua, pMaster->StoryTellerSpecialStories);
-    if (flagName == "StoryTellerToldSpecialStories") return sol::make_object(lua, pMaster->StoryTellerToldSpecialStories);
-    if (flagName == "HobbeCaveInnocentSacrificed") return sol::make_object(lua, pMaster->HobbeCaveInnocentSacrificed);
-    if (flagName == "DarkwoodPickpocketedAllTraders") return sol::make_object(lua, pMaster->DarkwoodPickpocketedAllTraders);
-
-    // --- Float Flags ---
-    if (flagName == "RandomEntityVillagerPercentage") return sol::make_object(lua, pMaster->RandomEntityVillagerPercentage);
-    if (flagName == "RandomEntityGuardPercentage") return sol::make_object(lua, pMaster->RandomEntityGuardPercentage);
-    if (flagName == "RandomEntityBanditPercentage") return sol::make_object(lua, pMaster->RandomEntityBanditPercentage);
-    if (flagName == "VillagerAngryRating") return sol::make_object(lua, pMaster->VillagerAngryRating);
-
-    Log("! GetMasterGameState WARNING: Unknown flag requested: '" + flagName + "'");
-    return sol::make_object(lua, sol::nil);
-}
-
-void LuaQuestState::DeactivateQuest(const std::string& questName, unsigned int delay) {
-    if (m_pGameInterface && DeactivateQuest_API) {
-        FableString fq(questName.c_str());
-        DeactivateQuest_API(m_pGameInterface, fq, delay);
-    }
-}
-
-//WORKS
-void* LuaQuestState::GetHero() {
-    if (m_pGameInterface && GetHero_API) {
-        return static_cast<void*>(GetHero_API(m_pGameInterface));
-    }
-    return nullptr;
-}
-
-//WORKS
 void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName) {
     LogToFile("===== CreateEffectOnThing START =====");
 
@@ -299,7 +157,6 @@ void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptTh
     LogToFile("===== CreateEffectOnThing END (Success) =====");
 }
 
-//WORKS
 void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     if (m_pGameInterface && ShowMessageAndSuspend_API) {
         FableString fsMessage(message.c_str());
@@ -307,15 +164,6 @@ void LuaQuestState::ShowMessage(const std::string& message, float duration) {
     }
 }
 
-//WORKS
-void LuaQuestState::AddQuestRegion(const std::string& questName, const std::string& regionName) { if (m_pGameInterface && AddQuestRegion_API) { FableString fq(questName.c_str()), fr(regionName.c_str()); AddQuestRegion_API(m_pGameInterface, fq, fr); } }
-
-//WORKS
-bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameInterface && IsRegionLoaded_API) { FableString fr(regionName.c_str()); return IsRegionLoaded_API(m_pGameInterface, fr); } return false; }
-
-void LuaQuestState::ActivateQuest(const std::string& questName) { if (m_pGameInterface && ActivateQuest_API) { FableString fq(questName.c_str()); ActivateQuest_API(m_pGameInterface, fq); } }
-
-//WORKS
 void LuaQuestState::AddQuestCard(const std::string& questCardObjectName, const std::string& questScriptName, bool replayable, bool skip_GM_message) {
     if (m_pGameInterface && AddQuestCard_API) {
         FableString fqn(questCardObjectName.c_str());
@@ -325,8 +173,94 @@ void LuaQuestState::AddQuestCard(const std::string& questCardObjectName, const s
     }
 }
 
-//WORKS
 void LuaQuestState::GiveQuestCardDirectly(const std::string& te, const std::string& qn, bool f) { if (m_pGameInterface && GiveHeroQuestCardDirectly_API) { FableString fte(te.c_str()), fqn(qn.c_str()); GiveHeroQuestCardDirectly_API(m_pGameInterface, fte, fqn, f); } }
+
+void LuaQuestState::ShowMessageWithButtons(const std::string& message, const std::string& button1Response, const std::string& button2Response, float displayTime) {
+    if (m_pGameInterface && ShowMessageWithButtons_API) {
+        FableString fsMessage(message.c_str());
+        FableString fsButton1(button1Response.c_str());
+        FableString fsButton2(button2Response.c_str());
+
+        // Add logging
+        Log("Showing message with buttons: Msg='" + message + "', Btn1='" + button1Response + "', Btn2='" + button2Response + "', Time=" + std::to_string(displayTime));
+
+        ShowMessageWithButtons_API(m_pGameInterface, fsMessage, fsButton1, fsButton2, displayTime);
+    }
+    else {
+        Log("!!! ERROR: ShowMessageWithButtons - API function not available!");
+    }
+}
+
+//------------------------------------------------------------------------------------------------------------------------
+
+void LuaQuestState::DeactivateQuest(const std::string& questName, unsigned int delay) {
+    if (m_pGameInterface && DeactivateQuest_API) {
+        FableString fq(questName.c_str());
+        DeactivateQuest_API(m_pGameInterface, fq, delay);
+    }
+}
+
+std::shared_ptr<CScriptThing> LuaQuestState::GetHero() {
+    LogToFile("===== GetHero START =====");
+
+    if (!m_pGameInterface || !GetHero_API) {
+        LogToFile("!!! ERROR: GetHero - API not available!");
+        return nullptr;
+    }
+
+    // 1. Get the game's actual, internal hero handle pointer
+    CScriptThing* pGameHero = GetHero_API(m_pGameInterface);
+    if (!pGameHero) {
+        LogToFile("!!! ERROR: GetHero - API returned null!");
+        return nullptr;
+    }
+
+    LogCScriptThingDetails("    Game Hero Pointer", pGameHero);
+
+    // --- START FIX ---
+    // DO NOT MALLOC AND MEMCPY. We must use the exact pointer the game gave us.
+
+    // 2. Increment the ref count on the game's handle,
+    //    because our shared_ptr is now a new owner.
+    if (pGameHero->pImp.Info) {
+        LogToFile("    Current RefCount: " + std::to_string(pGameHero->pImp.Info->RefCount));
+        pGameHero->pImp.Info->RefCount++;
+        LogToFile("    Incremented RefCount to: " + std::to_string(pGameHero->pImp.Info->RefCount));
+    }
+    else {
+        LogToFile("!!! WARNING: GetHero - pGameHero->pImp.Info is null! Cannot increment ref count.");
+    }
+
+    LogToFile("===== GetHero END (Success) =====");
+
+    // 3. Return a shared_ptr that wraps the ORIGINAL pGameHero pointer.
+    //    The custom deleter ONLY decrements the ref count.
+    //    It MUST NOT call Game_free, as the game owns this handle.
+    return std::shared_ptr<CScriptThing>(pGameHero, [](CScriptThing* p) {
+        LogToFile("===== shared_ptr Deleter Called (Hero) =====");
+        LogCScriptThingDetails("    Cleaning up Hero Handle", p);
+        if (p && p->pImp.Info && p->pImp.Info->RefCount > 0) {
+            LogToFile("    Decrementing Hero RefCount from " + std::to_string(p->pImp.Info->RefCount));
+            p->pImp.Info->RefCount--;
+            LogToFile("    New RefCount: " + std::to_string(p->pImp.Info->RefCount));
+        }
+        else if (p && p->pImp.Info) {
+            LogToFile("    RefCount is already 0, not decrementing.");
+        }
+
+        // DO NOT FREE THE POINTER
+        LogToFile("    (Skipping Game_free; handle is game-managed)");
+        LogToFile("===== shared_ptr Deleter Complete (Hero) =====");
+        });
+    // --- END FIX ---
+}
+
+void LuaQuestState::AddQuestRegion(const std::string& questName, const std::string& regionName) { if (m_pGameInterface && AddQuestRegion_API) { FableString fq(questName.c_str()), fr(regionName.c_str()); AddQuestRegion_API(m_pGameInterface, fq, fr); } }
+
+//WORKS
+bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameInterface && IsRegionLoaded_API) { FableString fr(regionName.c_str()); return IsRegionLoaded_API(m_pGameInterface, fr); } return false; }
+
+void LuaQuestState::ActivateQuest(const std::string& questName) { if (m_pGameInterface && ActivateQuest_API) { FableString fq(questName.c_str()); ActivateQuest_API(m_pGameInterface, fq); } }
 
 void LuaQuestState::SetQuestGoldReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardGoldReward_API) { FableString fq(questName.c_str()); SetQuestCardGoldReward_API(m_pGameInterface, fq, amount); } }
 
@@ -464,23 +398,6 @@ void LuaQuestState::AddRumourCategory(const std::string& categoryName) {
     }
     else {
         Log("!!! ERROR: AddRumourCategory - API function not available!");
-    }
-}
-
-//WORKS
-void LuaQuestState::ShowMessageWithButtons(const std::string& message, const std::string& button1Response, const std::string& button2Response, float displayTime) {
-    if (m_pGameInterface && ShowMessageWithButtons_API) {
-        FableString fsMessage(message.c_str());
-        FableString fsButton1(button1Response.c_str());
-        FableString fsButton2(button2Response.c_str());
-
-        // Add logging
-        Log("Showing message with buttons: Msg='" + message + "', Btn1='" + button1Response + "', Btn2='" + button2Response + "', Time=" + std::to_string(displayTime));
-
-        ShowMessageWithButtons_API(m_pGameInterface, fsMessage, fsButton1, fsButton2, displayTime);
-    }
-    else {
-        Log("!!! ERROR: ShowMessageWithButtons - API function not available!");
     }
 }
 
@@ -868,21 +785,25 @@ sol::object LuaQuestState::CreateObject(const std::string& defName, sol::table p
     return sol::make_object(lua, sol::nil);
 }
 
-//DOES NOT WORK
-unsigned int LuaQuestState::PlaySoundOnThing(CScriptThing* pThing, const std::string& soundName) {
-    if (m_pGameInterface && PlaySoundOnThing_API && pThing) {
+//WORKS only on Parent Quest!
+unsigned int LuaQuestState::PlaySoundOnThing(std::shared_ptr<CScriptThing> pThing, const std::string& soundName) {
+    // Use .get() to get the raw pointer from the shared_ptr
+    CScriptThing* pRawThing = pThing.get();
+
+    if (m_pGameInterface && PlaySoundOnThing_API && pRawThing) {
         FableString fsSound(soundName.c_str());
         // Basic null check for the thing
         bool isNull = true;
-        if (pThing->pImp.Data && pThing->pImp.Data->pVTable) {
-            CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pThing->pImp.Data->pVTable);
+        if (pRawThing->pImp.Data && pRawThing->pImp.Data->pVTable) {
+            CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pRawThing->pImp.Data->pVTable);
             if (pVTable->IsNull) {
-                isNull = pVTable->IsNull(reinterpret_cast<CGameScriptThing*>(pThing->pImp.Data));
+                isNull = pVTable->IsNull(reinterpret_cast<CGameScriptThing*>(pRawThing->pImp.Data));
             }
         }
         Log("Attempting to call PlaySoundOnThing_API for sound: " + soundName);
         if (!isNull) {
-            return PlaySoundOnThing_API(m_pGameInterface, pThing, fsSound);
+            // Pass the raw pointer to the game's API
+            return PlaySoundOnThing_API(m_pGameInterface, pRawThing, fsSound);
         }
         else {
             Log("!!! ERROR: PlaySoundOnThing - pThing is null or invalid!");
@@ -890,13 +811,13 @@ unsigned int LuaQuestState::PlaySoundOnThing(CScriptThing* pThing, const std::st
         }
     }
     else {
-        if (!pThing) Log("!!! ERROR: PlaySoundOnThing - pThing is null!");
+        if (!pRawThing) Log("!!! ERROR: PlaySoundOnThing - pThing is null!");
         else Log("!!! ERROR: PlaySoundOnThing - API function not available!");
         return 0; // Return an invalid sound handle ID
     }
 }
 
-//WORKS only on Parent Quest, doesn't work on event handle
+//WORKS only on Parent Quest!
 unsigned int LuaQuestState::Play2DSound(const std::string& soundName) {
     if (m_pGameInterface && Play2DSound_API) {
         FableString fsSound(soundName.c_str());
@@ -909,7 +830,7 @@ unsigned int LuaQuestState::Play2DSound(const std::string& soundName) {
     }
 }
 
-//DOES NOT WORK
+//WORKS only on Parent Quest!
 unsigned int LuaQuestState::PlaySoundAtPos(sol::table position, const std::string& soundName) {
     if (m_pGameInterface && PlaySoundAtPos_API) {
         FableString fsSound(soundName.c_str());
@@ -1084,61 +1005,84 @@ bool LuaQuestState::GiveHeroTutorial(int category) {
 
 //WORKS - needs decoupling from even handles though
 void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors) {
+    // Check if the quest thread should terminate right at the start
+    if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
+        Log("!!! PlayCutscene aborted - Thread is terminating.");
+        return; // Exit early if the quest thread is stopping
+    }
+
+    // Check prerequisites
     if (!m_pGameInterface || !RunCutsceneMacro_Func || !StdMap_Construct_API ||
-        !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API
-        || !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free) {
+        !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API ||
+        !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free || !StartMovieSequence_API ||
+        !PauseAllNonScriptedEntities_API || !CBaseObject_Destroy_API /* Added missing check */) {
         Log("!!! ERROR: PlayCutscene failed - one or more required API functions are not initialized!");
         return;
     }
 
     Log("--- Playing Cutscene: " + cutsceneName + " ---");
 
-    void* pMapBuffer = Game_malloc(0x24);
+    // Allocate map buffer
+    void* pMapBuffer = Game_malloc(0x24); // Size based on original code
     if (!pMapBuffer) {
         Log("!!! ERROR: Failed to allocate map buffer!");
         return;
     }
-    StdMap_Construct_API(pMapBuffer);
+    StdMap_Construct_API(pMapBuffer); // Construct the map
 
+    // Populate the actor map
     for (auto kvp : actors) {
         std::string actorName = kvp.first.as<std::string>();
         CScriptThing* actorThing = kvp.second.as<CScriptThing*>();
 
-        char tempObjectBuffer[sizeof(CScriptGameResourceObjectScriptedThingBase)];
-        auto* pTempObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(tempObjectBuffer);
+        if (!actorThing) {
+            Log("!!! ERROR: PlayCutscene received a nil actor for name: " + actorName);
+            continue; // Skip nil actors
+        }
 
-        CBaseObject_Construct_API(pTempObject);
+        FableString fsActorName(actorName.c_str()); // Create FableString
+        // Get map entry and assign actor
+        CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName); // Get map entry
+        CBaseObject_Assign_API(pMapEntry, actorThing); // Assign actor
 
-        FableString fsActorName(actorName.c_str());
-        CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName);
-        CBaseObject_Assign_API(pMapEntry, pTempObject);
+        Log("    [PlayCutscene] Actor '" + actorName + "' assigned to map.");
     }
 
-    char movieObjectBuffer[16];
+    // Set up the movie object
+    char movieObjectBuffer[16]; // Buffer size based on original code
     memset(movieObjectBuffer, 0, 16);
     auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(movieObjectBuffer);
-    CBaseObject_Construct_API(pMovieObject);
-    pMovieObject->pVTable = g_pMovieObjectVTable;
+    CBaseObject_Construct_API(pMovieObject); // Construct movie object base
+    pMovieObject->pVTable = g_pMovieObjectVTable; // Assign vtable
 
-    FableString classString("Class");
-    StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject));
-    PauseAllNonScriptedEntities_API(m_pGameInterface, true);
-    FableString cutsceneNameStr(cutsceneName.c_str());
-    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, nullptr, nullptr, false, true);
-    PauseAllNonScriptedEntities_API(m_pGameInterface, false);
+    FableString classString("Class"); // Class string needed for API
+    Log("    Starting movie sequence...");
+    StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject)); // Start the sequence
 
+    // *** REMOVED NewScriptFrame_API call here ***
+
+    Log("    [PlayCutscene] Pausing all non-scripted entities...");
+    PauseAllNonScriptedEntities_API(m_pGameInterface, true); // Pause entities
+
+    // Run the cutscene (blocking call)
+    Log("    [PlayCutscene] >>>>> ENTERING BLOCKING RunCutsceneMacro_Func for '" + cutsceneName + "' <<<<<");
+    FableString cutsceneNameStr(cutsceneName.c_str()); // Create FableString
+    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, nullptr, nullptr, false, true); // Run the cutscene
+    Log("    [PlayCutscene] >>>>> EXITED BLOCKING RunCutsceneMacro_Func <<<<<");
+
+    // Cleanup
+    Log("    [PlayCutscene] Unpausing all non-scripted entities...");
+    PauseAllNonScriptedEntities_API(m_pGameInterface, false); // Unpause entities
+
+    // Destruct movie object via vtable
     typedef void(__thiscall* tMovieObject_Destructor)(void* This);
-    tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0];
-    pfnMovieDtor(pMovieObject);
-    Log("    [DEBUG] Movie object destructed. Cinematic mode should now end.");
+    tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0]; // Get destructor from vtable
+    Log("    Destructing movie object...");
+    pfnMovieDtor(pMovieObject); // Call destructor
 
-    Log("    [DEBUG] Destructing map object...");
-    StdMap_Destroy_API(pMapBuffer);
-    Log("    [DEBUG] Map object destructed.");
-
-    Log("    [DEBUG] Freeing map heap allocation...");
-    Game_free(pMapBuffer);
-    Log("    [DEBUG] Map freed.");
+    Log("    Destructing map object...");
+    StdMap_Destroy_API(pMapBuffer); // Destruct map
+    Game_free(pMapBuffer); // Free map memory
 
     Log("--- Cutscene Finished ---");
 }
@@ -1192,12 +1136,12 @@ std::string SafeGetDefName(CScriptThing* pThing) {
 }
 
 // --- Modified GetThingWithScriptName ---
-CScriptThing* LuaQuestState::GetThingWithScriptName(const std::string& scriptName) {
+std::shared_ptr<CScriptThing> LuaQuestState::GetThingWithScriptName(const std::string& scriptName) {
     LogToFile("===== GetThingWithScriptName START: '" + scriptName + "' =====");
 
     if (!m_pGameInterface || !GetThingWithScriptName_ByName_API || !Game_malloc || !Game_free) {
         Log("!!! ERROR: Prerequisites not available!");
-        return nullptr; // Return nullptr instead of sol::nil
+        return nullptr;
     }
     if (!g_pCScriptThingVTable) {
         Log("!!! ERROR: g_pCScriptThingVTable is null!");
@@ -1232,7 +1176,26 @@ CScriptThing* LuaQuestState::GetThingWithScriptName(const std::string& scriptNam
         pHeapResult->pImp.Info->RefCount++;
         LogToFile("    New RefCount: " + std::to_string(pHeapResult->pImp.Info->RefCount));
         LogToFile("===== GetThingWithScriptName END (Success) =====");
-        return pHeapResult; // Return raw pointer
+
+        // Return shared_ptr with custom deleter
+        return std::shared_ptr<CScriptThing>(pHeapResult, [](CScriptThing* p) {
+            LogToFile("===== shared_ptr Deleter Called =====");
+            std::stringstream ss;
+            ss << "    Cleaning up CScriptThing* = 0x" << std::hex << reinterpret_cast<uintptr_t>(p);
+            LogToFile(ss.str());
+
+            if (p && p->pImp.Info && p->pImp.Info->RefCount > 0) {
+                LogToFile("    Current RefCount: " + std::to_string(p->pImp.Info->RefCount));
+                p->pImp.Info->RefCount--;
+                LogToFile("    Decremented to: " + std::to_string(p->pImp.Info->RefCount));
+            }
+
+            if (p && Game_free) {
+                Game_free(p);
+                LogToFile("    Freed heap allocation.");
+            }
+            LogToFile("===== shared_ptr Deleter Complete =====");
+            });
     }
     else {
         LogToFile("    Object not found or is null.");
@@ -1342,10 +1305,7 @@ void LuaQuestState::ReleaseThing(CScriptThing* pThing) {
     LogToFile("===== ReleaseThing (Direct Pointer - No Free) END =====");
 }
 
-sol::object LuaQuestState::GetThingWithScriptNameAtRegion(
-    const std::string& scriptName,
-    const std::string& regionName,
-    sol::this_state s)
+sol::object LuaQuestState::GetThingWithScriptNameAtRegion(const std::string& scriptName, const std::string& regionName, sol::this_state s)
 {
     sol::state_view lua(s);
 
@@ -1466,29 +1426,30 @@ void LuaQuestState::GiveHeroObject(const std::string& objectDefName, int amount)
     }
 }
 
-bool LuaQuestState::IsDistanceBetweenThingsUnder(CScriptThing* pThing1, CScriptThing* pThing2, float distance) {
-    LogToFile("===== IsDistanceBetweenThingsUnder START =====");
-
+bool LuaQuestState::IsDistanceBetweenThingsUnder(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2, float distance) {
+    // Check if the API function pointer is valid
     if (!IsDistanceBetweenThingsUnder_API) {
-        LogToFile("!!! FATAL ERROR: IsDistanceBetweenThingsUnder_API is NULL!");
         return false;
     }
 
+    // Get raw pointers from shared_ptrs
+    CScriptThing* pThing1 = spThing1.get();
+    CScriptThing* pThing2 = spThing2.get();
+
+    // Check if the raw pointers are valid
     if (!pThing1 || !pThing2) {
-        LogToFile("!!! ERROR: One or both pointers are NULL.");
+        // Raw pointer is null even though shared_ptr might exist (shouldn't happen with valid shared_ptrs, but good check)
         return false;
     }
 
-    LogCScriptThingDetails("    pThing1", pThing1);
-    LogCScriptThingDetails("    pThing2", pThing2);
-
-    LogToFile("    Calling API...");
-    bool result = IsDistanceBetweenThingsUnder_API(pThing1, pThing2, distance);
-    LogToFile(std::string("    Result: ") + (result ? "true" : "false"));
-    LogToFile("===== IsDistanceBetweenThingsUnder END =====");
-    return result;
+    // Call the game's API function directly using the raw pointers
+    try {
+        return IsDistanceBetweenThingsUnder_API(pThing1, pThing2, distance);
+    }
+    catch (...) {
+        return false; // Return false if the API call throws an exception
+    }
 }
-
 
 void LuaQuestState::RemoveThing(CScriptThing* pThing) {
     if (m_pGameInterface && RemoveThing_API && pThing) {
@@ -1577,6 +1538,7 @@ sol::object LuaQuestState::CreateCreatureNearby(const std::string& defName, sol:
     return sol::make_object(lua, sol::nil);
 }
 
+//WORKS only on parent quest
 void LuaQuestState::CreateEffectAtPos(const std::string& effectName, sol::table position) {
     if (m_pGameInterface && CreateEffect_AtPosition_API) {
         FableString fsEffect(effectName.c_str());
@@ -1832,4 +1794,338 @@ bool LuaQuestState::GetGlobalBool(const std::string& key) {
 
 std::string LuaQuestState::GetGlobalString(const std::string& key) {
     return LuaManager::GetInstance().GetGlobalStateString(key);
+}
+
+//WORKS - careful with this
+bool LuaQuestState::NewScriptFrame() { // Renamed from Wait, removed unused parameter
+    std::string scriptName = "UNKNOWN_SCRIPT";
+    if (m_pParentHost) {
+        scriptName = m_pParentHost->GetScriptName();
+    }
+    // Log updated to reflect new name
+    //Log("    [NextFrame] Called by script '" + scriptName + "'. Calling YieldFrameAndWait_API...");
+
+    if (m_pGameInterface && NewScriptFrame_API) { // Use the renamed API pointer
+        NewScriptFrame_API(m_pGameInterface); // Call the renamed API pointer
+    }
+
+    // Log updated to reflect new name
+    //Log("    [NextFrame] YieldFrameAndWait_API returned.");
+
+    if (IsActiveThreadTerminating_Quest_API) {
+        // Check if the current quest thread is terminating
+        return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
+    }
+
+    // Return true if the thread should continue, false if terminating
+    return true;
+}
+
+//WORKS - decouple from event handles always
+sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::this_state s) {
+    sol::state_view lua(s);
+
+    if (!m_pParentHost) { /* ... */ return sol::make_object(lua, sol::nil); }
+
+    CQ_SunnyvaleMasterData* pMaster = m_pParentHost->GetMasterData();
+
+    if (!pMaster) { /* ... */ return sol::make_object(lua, sol::nil); }
+
+    // --- Boolean Flags ---
+    if (flagName == "HenchmanSacrificedBodge") return sol::make_object(lua, pMaster->HenchmanSacrificedBodge);
+    if (flagName == "HauntedBarrowFieldsCompleted") return sol::make_object(lua, pMaster->HauntedBarrowFieldsCompleted);
+    if (flagName == "RandomEntitySheriffAlive") return sol::make_object(lua, pMaster->RandomEntitySheriffAlive);
+    if (flagName == "RandomEntityLieutenantAlive") return sol::make_object(lua, pMaster->RandomEntityLieutenantAlive);
+    if (flagName == "BanditCampTwinbladeKilled") return sol::make_object(lua, pMaster->BanditCampTwinbladeKilled);
+    if (flagName == "FriendOfForeman") return sol::make_object(lua, pMaster->FriendOfForeman);
+    if (flagName == "BridgeOpened") return sol::make_object(lua, pMaster->BridgeOpened);
+    if (flagName == "GrannyMemoryReturned") return sol::make_object(lua, pMaster->GrannyMemoryReturned);
+    if (flagName == "IsLunaHuman") return sol::make_object(lua, pMaster->IsLunaHuman);
+    if (flagName == "CondemnedManDead") return sol::make_object(lua, pMaster->CondemnedManDead);
+    if (flagName == "CondemnedManForgiven") return sol::make_object(lua, pMaster->CondemnedManForgiven);
+    if (flagName == "CondemnedManMeetsBodyGuard") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuard);
+    if (flagName == "CondemnedManMeetsBodyGuardCutSceneStart") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuardCutSceneStart);
+    if (flagName == "CondemnedManMeetsBodyGuardCutSceneFinished") return sol::make_object(lua, pMaster->CondemnedManMeetsBodyGuardCutSceneFinished);
+    if (flagName == "SeenAbbeyMotherAtGuild") return sol::make_object(lua, pMaster->SeenAbbeyMotherAtGuild);
+    if (flagName == "DefeatedThunder") return sol::make_object(lua, pMaster->DefeatedThunder);
+    if (flagName == "LostToThunder") return sol::make_object(lua, pMaster->LostToThunder);
+    if (flagName == "KilledThunder") return sol::make_object(lua, pMaster->KilledThunder);
+    if (flagName == "CollectedSoulFromArena") return sol::make_object(lua, pMaster->CollectedSoulFromArena);
+    if (flagName == "KilledBriar") return sol::make_object(lua, pMaster->KilledBriar);
+    if (flagName == "CollectedSoulFromMother") return sol::make_object(lua, pMaster->CollectedSoulFromMother);
+    if (flagName == "KilledGM") return sol::make_object(lua, pMaster->KilledGM);
+    if (flagName == "CollectedSoulFromNostro") return sol::make_object(lua, pMaster->CollectedSoulFromNostro);
+    if (flagName == "WhisperKilledByHero") return sol::make_object(lua, pMaster->WhisperKilledByHero);
+    if (flagName == "ArenaFinished") return sol::make_object(lua, pMaster->ArenaFinished);
+    if (flagName == "GatesRequireClosing") return sol::make_object(lua, pMaster->GatesRequireClosing);
+    if (flagName == "GatesRequireOpening") return sol::make_object(lua, pMaster->GatesRequireOpening);
+    if (flagName == "TrophyDealerHeroSpokenToDemonDoors") return sol::make_object(lua, pMaster->TrophyDealerHeroSpokenToDemonDoors);
+    if (flagName == "MotherDodgingKraken") return sol::make_object(lua, pMaster->MotherDodgingKraken);
+    if (flagName == "JackBossBattleHeroGoodAtEnd") return sol::make_object(lua, pMaster->JackBossBattleHeroGoodAtEnd);
+    if (flagName == "WifeLeavingYou") return sol::make_object(lua, pMaster->WifeLeavingYou);
+    if (flagName == "WifeLeftYou") return sol::make_object(lua, pMaster->WifeLeftYou);
+    if (flagName == "StartNextScene") return sol::make_object(lua, pMaster->StartNextScene);
+    if (flagName == "ScorpionsDestroyed") return sol::make_object(lua, pMaster->ScorpionsDestroyed);
+    if (flagName == "ScorpionsDestroyedCutscenePlayed") return sol::make_object(lua, pMaster->ScorpionsDestroyedCutscenePlayed);
+    if (flagName == "SkillTrainingStarted") return sol::make_object(lua, pMaster->SkillTrainingStarted);
+    if (flagName == "WillTrainingStarted") return sol::make_object(lua, pMaster->WillTrainingStarted);
+    if (flagName == "MovingDummiesNeeded") return sol::make_object(lua, pMaster->MovingDummiesNeeded);
+    if (flagName == "MeleeApprenticeNeededForCutscene") return sol::make_object(lua, pMaster->MeleeApprenticeNeededForCutscene);
+    if (flagName == "GuildWarningOccuring") return sol::make_object(lua, pMaster->GuildWarningOccuring);
+    if (flagName == "SkillTestOccuring") return sol::make_object(lua, pMaster->SkillTestOccuring);
+    if (flagName == "WillTestOccuring") return sol::make_object(lua, pMaster->WillTestOccuring);
+    if (flagName == "SkillRepeating") return sol::make_object(lua, pMaster->SkillRepeating);
+    if (flagName == "SkillRepeatKnown") return sol::make_object(lua, pMaster->SkillRepeatKnown);
+    if (flagName == "SkillDummyReset") return sol::make_object(lua, pMaster->SkillDummyReset);
+    if (flagName == "HeroTakingGuildTest") return sol::make_object(lua, pMaster->HeroTakingGuildTest);
+    if (flagName == "SwordInTheStoneComplete") return sol::make_object(lua, pMaster->SwordInTheStoneComplete);
+    if (flagName == "AmbushTradersAllGuardsDead") return sol::make_object(lua, pMaster->AmbushTradersAllGuardsDead);
+    if (flagName == "AmbushTradersAllTradersDead") return sol::make_object(lua, pMaster->AmbushTradersAllTradersDead);
+    if (flagName == "AmbushTradersSpyDead") return sol::make_object(lua, pMaster->AmbushTradersSpyDead);
+    if (flagName == "StruckDealWithLadyGrey") return sol::make_object(lua, pMaster->StruckDealWithLadyGrey);
+    if (flagName == "HeroExposedLadyGrey") return sol::make_object(lua, pMaster->HeroExposedLadyGrey);
+    if (flagName == "HeroMarriedLadyGrey") return sol::make_object(lua, pMaster->HeroMarriedLadyGrey);
+    if (flagName == "BountyHuntWithinTimeLimit") return sol::make_object(lua, pMaster->BountyHuntWithinTimeLimit);
+    if (flagName == "BountyHuntDecapitation") return sol::make_object(lua, pMaster->BountyHuntDecapitation);
+    if (flagName == "BountyHuntTimeLimitExceeded") return sol::make_object(lua, pMaster->BountyHuntTimeLimitExceeded);
+    if (flagName == "BreakSiegeFinished") return sol::make_object(lua, pMaster->BreakSiegeFinished);
+    if (flagName == "WhiteBalverineFinished") return sol::make_object(lua, pMaster->WhiteBalverineFinished);
+    if (flagName == "MadBomberFinished") return sol::make_object(lua, pMaster->MadBomberFinished);
+    if (flagName == "BodyGuardsMustStandAndWait") return sol::make_object(lua, pMaster->BodyGuardsMustStandAndWait);
+    if (flagName == "BodyGuardsInLimbo") return sol::make_object(lua, pMaster->BodyGuardsInLimbo);
+    if (flagName == "WifeHeroFlirting") return sol::make_object(lua, pMaster->WifeHeroFlirting);
+    if (flagName == "PrisonRaceWonByHero") return sol::make_object(lua, pMaster->PrisonRaceWonByHero);
+    if (flagName == "WasPrisonRaceEverWonByHero") return sol::make_object(lua, pMaster->WasPrisonRaceEverWonByHero);
+    if (flagName == "PrisonKeyStolenByHero") return sol::make_object(lua, pMaster->PrisonKeyStolenByHero);
+    if (flagName == "BooksPreviouslyOpened1") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[0]);
+    if (flagName == "BooksPreviouslyOpened2") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[1]);
+    if (flagName == "BooksPreviouslyOpened3") return sol::make_object(lua, pMaster->BooksPreviouslyOpened[2]);
+    if (flagName == "PrisonTorturedBefore") return sol::make_object(lua, pMaster->PrisonTorturedBefore);
+    if (flagName == "PrisonGameDoneBefore") return sol::make_object(lua, pMaster->PrisonGameDoneBefore);
+    if (flagName == "HeroDollsScriptUsingTeacher") return sol::make_object(lua, pMaster->HeroDollsScriptUsingTeacher);
+    if (flagName == "TimeAdvancePointTriggered") return sol::make_object(lua, pMaster->TimeAdvancePointTriggered);
+    if (flagName == "OFBRCratesStolen") return sol::make_object(lua, pMaster->OFBRCratesStolen);
+    if (flagName == "OFBR_NoCratesWereStolen") return sol::make_object(lua, pMaster->OFBR_NoCratesWereStolen);
+    if (flagName == "DarkwoodAllTradersAlive") return sol::make_object(lua, pMaster->DarkwoodAllTradersAlive);
+    if (flagName == "MadBomberNoBombsExplode") return sol::make_object(lua, pMaster->MadBomberNoBombsExplode);
+    if (flagName == "HobbeCavePerpertratorKilled") return sol::make_object(lua, pMaster->HobbeCavePerpertratorKilled);
+    if (flagName == "HobbeCaveBoyUnharmed") return sol::make_object(lua, pMaster->HobbeCaveBoyUnharmed);
+    if (flagName == "BanditCampKillNoBandits") return sol::make_object(lua, pMaster->BanditCampKillNoBandits);
+    if (flagName == "BreakSiegeNoAssistance") return sol::make_object(lua, pMaster->BreakSiegeNoAssistance);
+    if (flagName == "BreakSiegeKilledLeader") return sol::make_object(lua, pMaster->BreakSiegeKilledLeader);
+    if (flagName == "OrchardFarmBanditKilled") return sol::make_object(lua, pMaster->OrchardFarmBanditKilled);
+    if (flagName == "OrchardFarmGuardKilled") return sol::make_object(lua, pMaster->OrchardFarmGuardKilled);
+    if (flagName == "BanditCampKillManyBandits") return sol::make_object(lua, pMaster->BanditCampKillManyBandits);
+    if (flagName == "HobbeContestKillMoreHobbes") return sol::make_object(lua, pMaster->HobbeContestKillMoreHobbes);
+    if (flagName == "GraveyardKillAllInnocents") return sol::make_object(lua, pMaster->GraveyardKillAllInnocents);
+    if (flagName == "HangingTreeBanditKilled") return sol::make_object(lua, pMaster->HangingTreeBanditKilled);
+    if (flagName == "HangingTreeGuardKilled") return sol::make_object(lua, pMaster->HangingTreeGuardKilled);
+    if (flagName == "TCGKillNoBandits") return sol::make_object(lua, pMaster->TCGKillNoBandits);
+    if (flagName == "TCGMadeTimeLimit") return sol::make_object(lua, pMaster->TCGMadeTimeLimit);
+    if (flagName == "TCEKeepBanditFollowerAlive") return sol::make_object(lua, pMaster->TCEKeepBanditFollowerAlive);
+    if (flagName == "TCEMadeTimeLimit") return sol::make_object(lua, pMaster->TCEMadeTimeLimit);
+    if (flagName == "RansomVictimVictimNoDamage") return sol::make_object(lua, pMaster->RansomVictimVictimNoDamage);
+    if (flagName == "RansomVictimKidnappersKilled") return sol::make_object(lua, pMaster->RansomVictimKidnappersKilled);
+    if (flagName == "RansomVictimSaveVictim") return sol::make_object(lua, pMaster->RansomVictimSaveVictim);
+    if (flagName == "RansomVictimHaveVictimKilled") return sol::make_object(lua, pMaster->RansomVictimHaveVictimKilled);
+    if (flagName == "MinionCampBriarNoDamage") return sol::make_object(lua, pMaster->MinionCampBriarNoDamage);
+    if (flagName == "FireHeartFreeAllPrisoners") return sol::make_object(lua, pMaster->FireHeartFreeAllPrisoners);
+    if (flagName == "FireHeartKillAllPrisoners") return sol::make_object(lua, pMaster->FireHeartKillAllPrisoners);
+    if (flagName == "TCETimeLimitBoastTaken") return sol::make_object(lua, pMaster->TCETimeLimitBoastTaken);
+    if (flagName == "TCGTimeLimitBoastTaken") return sol::make_object(lua, pMaster->TCGTimeLimitBoastTaken);
+    if (flagName == "HeroWoreMask") return sol::make_object(lua, pMaster->HeroWoreMask);
+    if (flagName == "SingingStonesInSync") return sol::make_object(lua, pMaster->SingingStonesInSync);
+
+    // --- Integer Flags ---
+    if (flagName == "HenchmanCommentaryState") return sol::make_object(lua, pMaster->HenchmanCommentaryState);
+    if (flagName == "HenchmanOverrideState") return sol::make_object(lua, pMaster->HenchmanOverrideState);
+    if (flagName == "RandomEntityVillagerMax") return sol::make_object(lua, pMaster->RandomEntityVillagerMax);
+    if (flagName == "RandomEntityGuardMax") return sol::make_object(lua, pMaster->RandomEntityGuardMax);
+    if (flagName == "RandomEntityBanditMax") return sol::make_object(lua, pMaster->RandomEntityBanditMax);
+    if (flagName == "RandomEntityVillagerCount") return sol::make_object(lua, pMaster->RandomEntityVillagerCount);
+    if (flagName == "RandomEntityGuardCount") return sol::make_object(lua, pMaster->RandomEntityGuardCount);
+    if (flagName == "RandomEntityBanditCount") return sol::make_object(lua, pMaster->RandomEntityBanditCount);
+    if (flagName == "ArcheryStateCurrent") return sol::make_object(lua, pMaster->ArcheryStateCurrent);
+    if (flagName == "ArcheryStateRequired") return sol::make_object(lua, pMaster->ArcheryStateRequired);
+    if (flagName == "ArcheryHighScore") return sol::make_object(lua, pMaster->ArcheryHighScore);
+    if (flagName == "OrchardFarmRaidLastCompleted") return sol::make_object(lua, pMaster->OrchardFarmRaidLastCompleted);
+    if (flagName == "OrchardFarmTraderEscortCounter") return sol::make_object(lua, pMaster->OrchardFarmTraderEscortCounter);
+    if (flagName == "DeliveredSoul") return sol::make_object(lua, pMaster->DeliveredSoul);
+    if (flagName == "HeroDrunkness") return sol::make_object(lua, pMaster->HeroDrunkness);
+    if (flagName == "JackBossBattleResult") return sol::make_object(lua, pMaster->JackBossBattleResult);
+    if (flagName == "CurrentScene") return sol::make_object(lua, pMaster->CurrentScene);
+    if (flagName == "CurrentChapter") return sol::make_object(lua, pMaster->CurrentChapter);
+    if (flagName == "SkillScore") return sol::make_object(lua, pMaster->SkillScore);
+    if (flagName == "HighestSkillScore") return sol::make_object(lua, pMaster->HighestSkillScore);
+    if (flagName == "WillScore") return sol::make_object(lua, pMaster->WillScore);
+    if (flagName == "GlobalMeleeGrade") return sol::make_object(lua, pMaster->GlobalMeleeGrade);
+    if (flagName == "GlobalSkillGrade") return sol::make_object(lua, pMaster->GlobalSkillGrade);
+    if (flagName == "GlobalWillGrade") return sol::make_object(lua, pMaster->GlobalWillGrade);
+    if (flagName == "AmbushTradersKillCount") return sol::make_object(lua, pMaster->AmbushTradersKillCount);
+    if (flagName == "AmbushTradersBanditHireCount") return sol::make_object(lua, pMaster->AmbushTradersBanditHireCount);
+    if (flagName == "AchievementsWorthyOfSong") return sol::make_object(lua, pMaster->AchievementsWorthyOfSong);
+    if (flagName == "PrisonRaceNumber") return sol::make_object(lua, pMaster->PrisonRaceNumber);
+    if (flagName == "MaxChickenKickingScore") return sol::make_object(lua, pMaster->MaxChickenKickingScore);
+    if (flagName == "StoryTellerSpecialStories") return sol::make_object(lua, pMaster->StoryTellerSpecialStories);
+    if (flagName == "StoryTellerToldSpecialStories") return sol::make_object(lua, pMaster->StoryTellerToldSpecialStories);
+    if (flagName == "HobbeCaveInnocentSacrificed") return sol::make_object(lua, pMaster->HobbeCaveInnocentSacrificed);
+    if (flagName == "DarkwoodPickpocketedAllTraders") return sol::make_object(lua, pMaster->DarkwoodPickpocketedAllTraders);
+
+    // --- Float Flags ---
+    if (flagName == "RandomEntityVillagerPercentage") return sol::make_object(lua, pMaster->RandomEntityVillagerPercentage);
+    if (flagName == "RandomEntityGuardPercentage") return sol::make_object(lua, pMaster->RandomEntityGuardPercentage);
+    if (flagName == "RandomEntityBanditPercentage") return sol::make_object(lua, pMaster->RandomEntityBanditPercentage);
+    if (flagName == "VillagerAngryRating") return sol::make_object(lua, pMaster->VillagerAngryRating);
+
+    Log("! GetMasterGameState WARNING: Unknown flag requested: '" + flagName + "'");
+    return sol::make_object(lua, sol::nil);
+}
+
+void LuaQuestState::SetThingPersistent(CScriptThing* pThing, bool isPersistent) {
+    // Note: CScriptThing* is passed directly to the API
+    if (m_pGameInterface && SetThingPersistent_API && pThing) {
+        // Basic IsNull check before calling API
+        bool isNull = true;
+        if (pThing->pVTable) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+            if (pVTable->IsNull) isNull = pVTable->IsNull(pThing);
+        }
+        if (!isNull) {
+            SetThingPersistent_API(m_pGameInterface, pThing, isPersistent);
+        }
+        else {
+            Log("!!! ERROR: SetThingPersistent - pThing is null or invalid!");
+        }
+    }
+    else {
+        if (!pThing) Log("!!! ERROR: SetThingPersistent - pThing is null!");
+        else Log("!!! ERROR: SetThingPersistent - API function not available!");
+    }
+}
+
+void LuaQuestState::EntitySetAsDamageable(CScriptThing* pThing, bool isDamageable) {
+    // Note: CScriptThing* is passed directly to the API
+    if (m_pGameInterface && EntitySetAsDamageable_API && pThing) {
+        bool isNull = true;
+        if (pThing->pVTable) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+            if (pVTable->IsNull) isNull = pVTable->IsNull(pThing);
+        }
+        if (!isNull) {
+            EntitySetAsDamageable_API(m_pGameInterface, pThing, isDamageable);
+        }
+        else {
+            Log("!!! ERROR: EntitySetAsDamageable - pThing is null or invalid!");
+        }
+    }
+    else {
+        if (!pThing) Log("!!! ERROR: EntitySetAsDamageable - pThing is null!");
+        else Log("!!! ERROR: EntitySetAsDamageable - API function not available!");
+    }
+}
+
+void LuaQuestState::EntitySetAsToAddToComboMultiplierWhenHit(CScriptThing* pThing, bool doesAddToCombo) {
+    // Note: CScriptThing* is passed directly to the API
+    if (m_pGameInterface && EntitySetAsToAddToComboMultiplierWhenHit_API && pThing) {
+        bool isNull = true;
+        if (pThing->pVTable) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+            if (pVTable->IsNull) isNull = pVTable->IsNull(pThing);
+        }
+        if (!isNull) {
+            EntitySetAsToAddToComboMultiplierWhenHit_API(m_pGameInterface, pThing, doesAddToCombo);
+        }
+        else {
+            Log("!!! ERROR: EntitySetAsToAddToComboMultiplierWhenHit - pThing is null or invalid!");
+        }
+    }
+    else {
+        if (!pThing) Log("!!! ERROR: EntitySetAsToAddToComboMultiplierWhenHit - pThing is null!");
+        else Log("!!! ERROR: EntitySetAsToAddToComboMultiplierWhenHit - API function not available!");
+    }
+}
+
+void LuaQuestState::SetRegionExitAsActive(CScriptThing* pThing, bool isActive) {
+    // Note: CScriptThing* is passed directly to the API
+    if (m_pGameInterface && SetRegionExitAsActive_API && pThing) {
+        bool isNull = true;
+        if (pThing->pVTable) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+            if (pVTable->IsNull) isNull = pVTable->IsNull(pThing);
+        }
+        if (!isNull) {
+            // Assuming pThing points to a valid Region Exit Thing
+            SetRegionExitAsActive_API(m_pGameInterface, pThing, isActive);
+        }
+        else {
+            Log("!!! ERROR: SetRegionExitAsActive - pThing is null or invalid!");
+        }
+    }
+    else {
+        if (!pThing) Log("!!! ERROR: SetRegionExitAsActive - pThing is null!");
+        else Log("!!! ERROR: SetRegionExitAsActive - API function not available!");
+    }
+}
+
+float LuaQuestState::GetHeroFatness() {
+    if (m_pGameInterface && GetHeroFatness_API) {
+        return GetHeroFatness_API(m_pGameInterface);
+    }
+    else {
+        Log("!!! ERROR: GetHeroFatness - API function not available!");
+        return 0.0f; // Return a default value
+    }
+}
+
+void LuaQuestState::EntityFadeOut(CScriptThing* pThing, float duration) {
+    // Note: CScriptThing* is passed directly to the API
+    if (m_pGameInterface && EntityFadeOut_API && pThing) {
+        bool isNull = true;
+        if (pThing->pVTable) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+            if (pVTable->IsNull) isNull = pVTable->IsNull(pThing);
+        }
+        if (!isNull) {
+            EntityFadeOut_API(m_pGameInterface, pThing, duration);
+        }
+        else {
+            Log("!!! ERROR: EntityFadeOut - pThing is null or invalid!");
+        }
+    }
+    else {
+        if (!pThing) Log("!!! ERROR: EntityFadeOut - pThing is null!");
+        else Log("!!! ERROR: EntityFadeOut - API function not available!");
+    }
+}
+
+void LuaQuestState::OpenDoor(CScriptThing* pThing) {
+    // Note: CScriptThing* is passed directly to the API
+    if (m_pGameInterface && OpenDoor_API && pThing) {
+        bool isNull = true;
+        if (pThing->pVTable) {
+            CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
+            if (pVTable->IsNull) isNull = pVTable->IsNull(pThing);
+        }
+        if (!isNull) {
+            // Assuming pThing points to a valid Door Thing
+            OpenDoor_API(m_pGameInterface, pThing);
+        }
+        else {
+            Log("!!! ERROR: OpenDoor - pThing is null or invalid!");
+        }
+    }
+    else {
+        if (!pThing) Log("!!! ERROR: OpenDoor - pThing is null!");
+        else Log("!!! ERROR: OpenDoor - API function not available!");
+    }
+}
+
+int LuaQuestState::GetHeroGold() {
+    if (m_pGameInterface && GetHeroGold_API) {
+        return GetHeroGold_API(m_pGameInterface);
+    }
+    else {
+        Log("!!! ERROR: GetHeroGold - API function not available!");
+        return -1; // Return an error indicator
+    }
 }

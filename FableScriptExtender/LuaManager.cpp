@@ -54,29 +54,8 @@ void LuaManager::Initialize() {
     m_entityAPI.SetGameInterface(g_pDSTGame ? *g_pDSTGame : nullptr);
 
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing",
-        sol::no_constructor,
-        // Tell Sol2 to call this destructor when Lua GCs the pointer
-        sol::meta_function::garbage_collect, [](CScriptThing* pThing) {
-            if (!pThing) return;
-
-            LogToFile("===== Lua GC: Cleaning up CScriptThing* =====");
-            LogCScriptThingDetails("    Pointer being GC'd", pThing);
-
-            // Decrement the ref count (the game manages the actual object)
-            if (pThing->pImp.Info && pThing->pImp.Info->RefCount > 0) {
-                pThing->pImp.Info->RefCount--;
-                LogToFile("    Decremented RefCount. New value: " +
-                    std::to_string(pThing->pImp.Info->RefCount));
-            }
-
-            // Free the heap allocation we made in GetThingWithScriptName
-            if (Game_free) {
-                Game_free(pThing);
-                LogToFile("    Freed heap allocation.");
-            }
-
-            LogToFile("===== Lua GC: Cleanup complete =====");
-        }
+        sol::no_constructor
+        // NO garbage_collect needed - shared_ptr handles it automatically
     );
 
     cscriptThing_type["SpeakAndWait"] = sol::overload(
@@ -118,7 +97,7 @@ void LuaManager::Initialize() {
         }
     );
 
-    questState_type["Wait"] = &LuaQuestState::Wait;
+    questState_type["NewScriptFrame"] = &LuaQuestState::NewScriptFrame;
     questState_type["GetHero"] = &LuaQuestState::GetHero;
     questState_type["CreateEffectOnThing"] = &LuaQuestState::CreateEffectOnThing;
     questState_type["ShowMessage"] = &LuaQuestState::ShowMessage;
@@ -237,6 +216,15 @@ void LuaManager::Initialize() {
     questState_type["ReleaseThing"] = &LuaQuestState::ReleaseThing;
     questState_type["LogReceivedPointer"] = &LuaQuestState::LogReceivedPointer;
 
+    questState_type["SetThingPersistent"] = &LuaQuestState::SetThingPersistent;
+    questState_type["EntitySetAsDamageable"] = &LuaQuestState::EntitySetAsDamageable;
+    questState_type["EntitySetAsToAddToComboMultiplierWhenHit"] = &LuaQuestState::EntitySetAsToAddToComboMultiplierWhenHit;
+    questState_type["SetRegionExitAsActive"] = &LuaQuestState::SetRegionExitAsActive;
+    questState_type["GetHeroFatness"] = &LuaQuestState::GetHeroFatness;
+    questState_type["EntityFadeOut"] = &LuaQuestState::EntityFadeOut;
+    questState_type["OpenDoor"] = &LuaQuestState::OpenDoor;
+    questState_type["GetHeroGold"] = &LuaQuestState::GetHeroGold;
+    questState_type["CallParentFunction"] = &LuaQuestState::CallParentFunction;
 
     m_lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 

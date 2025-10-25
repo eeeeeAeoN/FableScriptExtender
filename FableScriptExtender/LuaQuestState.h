@@ -15,8 +15,10 @@ public:
 
     void Log(const std::string& message);
     void CreateThread(const std::string& luaFunctionName, sol::table args);
-    bool Wait(float seconds);
-    void* GetHero();
+
+
+    bool NewScriptFrame();
+
     void CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName);
     void ShowMessage(const std::string& message, float duration);
     CGameScriptInterfaceBase* GetGameInterface() { return m_pGameInterface; }
@@ -44,12 +46,11 @@ public:
     int EntityGetStockItemPrice(CScriptThing* pThing);
     void EntitySetStockItemPrice(CScriptThing* pThing, int price);
     void EntitySetAsForSale(CScriptThing* pThing, bool bForSale);
-    CScriptThing* GetThingWithScriptName(const std::string& scriptName);
     sol::object CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
     sol::object CreateObjectWithRotation(const std::string& defName, sol::table position, float rotation, const std::string& scriptName, sol::this_state s);
     sol::object CreateObject(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s);
     void GiveHeroItem(CScriptThing* pItemThing);
-    unsigned int PlaySoundOnThing(CScriptThing* pThing, const std::string& soundName);
+    unsigned int PlaySoundOnThing(std::shared_ptr<CScriptThing> pThing, const std::string& soundName);
     float GetHeroAge();
     void EntitySetAppearanceSeed(CScriptThing* pThing, unsigned int seed);
     int GetWorldFrame();
@@ -63,7 +64,7 @@ public:
     float GetHealth(CScriptThing* pThing);
     void EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable);
     void GiveHeroObject(const std::string& objectDefName, int amount);
-    bool IsDistanceBetweenThingsUnder(CScriptThing* pThing1, CScriptThing* pThing2, float distance);
+    bool IsDistanceBetweenThingsUnder(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2, float distance);
     void RemoveThing(CScriptThing* pThing);
     sol::object CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName, sol::this_state s);
     void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
@@ -103,6 +104,18 @@ public:
     sol::object GetNearestWithDefName(CScriptThing* pRelativeTo, const std::string& defName, sol::this_state s);
     void EntitySetInFaction(CScriptThing* pThing, const std::string& factionName);
     void DisplayQuestInfo(bool display);
+
+    void SetThingPersistent(CScriptThing* pThing, bool isPersistent);
+    void EntitySetAsDamageable(CScriptThing* pThing, bool isDamageable);
+    void EntitySetAsToAddToComboMultiplierWhenHit(CScriptThing* pThing, bool doesAddToCombo);
+    void SetRegionExitAsActive(CScriptThing* pThing, bool isActive);
+    float GetHeroFatness();
+    void EntityFadeOut(CScriptThing* pThing, float duration);
+    void OpenDoor(CScriptThing* pThing);
+    int GetHeroGold();
+
+    std::shared_ptr<CScriptThing> GetHero();
+    std::shared_ptr<CScriptThing> GetThingWithScriptName(const std::string& scriptName);
     sol::table GetAllThingsWithScriptName(const std::string& scriptName, sol::this_state s);
     sol::object GetThingWithUID(unsigned __int64 uid, sol::this_state s);
     sol::object GetThingWithScriptNameAtRegion(const std::string& scriptName, const std::string& regionName, sol::this_state s);
@@ -128,10 +141,10 @@ public:
     float PersistTransferFloat(void* pContext, const std::string& name, float value);
     unsigned int PersistTransferUInt(void* pContext, const std::string& name, unsigned int value);
 
-
     sol::table GetThingDebugInfo(CScriptThing* pThing, sol::this_state s);
     void ReleaseThing(CScriptThing* pThing);
     void LogReceivedPointer(CScriptThing* pThing, const std::string& context);
+    sol::object CallParentFunction(const std::string& functionName, sol::variadic_args args, sol::this_state s);
 
 private:
     LuaQuestHost* m_pParentHost;

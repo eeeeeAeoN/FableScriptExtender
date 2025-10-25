@@ -16,7 +16,7 @@ static bool g_bHookInitialized = false;
 static bool g_bScriptsRegisteredWithGame = false;
 static int g_loadCount = 0;
 struct EntityScriptDefinition { std::string name, file; int id; };
-struct QuestDefinition { std::string name, file, section; int id; bool master; std::vector<EntityScriptDefinition> entityScripts; };
+struct QuestDefinition { std::string name, file; int id; std::vector<EntityScriptDefinition> entityScripts; };
 std::vector<QuestDefinition> g_questDefinitions;
 std::vector<std::string> g_questScriptFileNames;
 std::vector<std::string> g_entityScriptFileNames;
@@ -25,6 +25,20 @@ std::list<FableString> g_scriptStringRegistry;
 constexpr int MAX_TOTAL_SCRIPTS = 100;
 constexpr int MAX_QUEST_SCRIPTS = 50;
 constexpr int MAX_ENTITY_SCRIPTS = 50;
+
+void __fastcall CustomEntityHostDeleter(void* pHostRaw) {
+    if (pHostRaw) {
+        LuaEntityHost* pHost = static_cast<LuaEntityHost*>(pHostRaw);
+
+        // Log before deleting, so we can confirm it's being called
+        LogToFile("    [CustomEntityHostDeleter] Deleting LuaEntityHost at 0x" + std::to_string(reinterpret_cast<uintptr_t>(pHost)));
+
+        // Calling 'delete' will properly invoke the C++ destructor (~LuaEntityHost),
+        // which in turn calls our vtable Destructor(true),
+        // which contains the RefCount-- fix and the LuaManager unregister.
+        delete pHost;
+    }
+}
 
 template<int N>
 void* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScriptInterfaceBase* pInterface) {
@@ -49,6 +63,7 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
 
     LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Creating LuaEntityHost...");
 
+    // We create the object using 'new'
     LuaEntityHost* pNewEntityHost = new LuaEntityHost(pdata, pParentHost, thing, scriptName);
 
     std::stringstream ss;
@@ -71,9 +86,13 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
             // initial handoff with a final ref count of 1, correctly owned by the engine.
             *pMgmtBlock = 2;
 
-            pMgmtBlock[1] = ASLR<DWORD>(0x992B20); // Deleter function pointer
+            // --- THIS IS THE FIX ---
+            // Instead of the original game deleter, we provide our own.
+            pMgmtBlock[1] = (DWORD)&CustomEntityHostDeleter;
+            // --- END FIX ---
+
             pMgmtBlock[2] = (DWORD)pNewEntityHost;
-            LogToFile("[EntityAllocator<" + std::to_string(N) + ">] RefCount block created successfully.");
+            LogToFile("[EntityAllocator<" + std::to_string(N) + ">] RefCount block created successfully (using CustomEntityHostDeleter).");
         }
         else {
             LogToFile("[EntityAllocator<" + std::to_string(N) + ">] ERROR: RefCount malloc failed!");
@@ -89,26 +108,26 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
     return a1;
 }
 
-tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>,    &QuestAllocator<1>,  &QuestAllocator<2>, 
-&QuestAllocator<3>,  &QuestAllocator<4>,  &QuestAllocator<5>,  &QuestAllocator<6>,  &QuestAllocator<7>,  &QuestAllocator<8>, 
+tScriptAllocFunc g_questAllocatorPool[MAX_QUEST_SCRIPTS] = { &QuestAllocator<0>,    &QuestAllocator<1>,  &QuestAllocator<2>,
+&QuestAllocator<3>,  &QuestAllocator<4>,  &QuestAllocator<5>,  &QuestAllocator<6>,  &QuestAllocator<7>,  &QuestAllocator<8>,
 &QuestAllocator<9>,  &QuestAllocator<10>, &QuestAllocator<11>, &QuestAllocator<12>, &QuestAllocator<13>, &QuestAllocator<14>,
 &QuestAllocator<15>, &QuestAllocator<16>, &QuestAllocator<17>, &QuestAllocator<18>, &QuestAllocator<19>, &QuestAllocator<20>,
 &QuestAllocator<21>, &QuestAllocator<22>, &QuestAllocator<23>, &QuestAllocator<24>, &QuestAllocator<25>, &QuestAllocator<26>,
 &QuestAllocator<27>, &QuestAllocator<28>, &QuestAllocator<29>, &QuestAllocator<30>, &QuestAllocator<31>, &QuestAllocator<32>,
 &QuestAllocator<33>, &QuestAllocator<34>, &QuestAllocator<35>, &QuestAllocator<36>, &QuestAllocator<37>, &QuestAllocator<38>,
 &QuestAllocator<39>, &QuestAllocator<40>, &QuestAllocator<41>, &QuestAllocator<42>, &QuestAllocator<43>, &QuestAllocator<44>,
-&QuestAllocator<45>, &QuestAllocator<46>, &QuestAllocator<47>, &QuestAllocator<48>, &QuestAllocator<49>};
+&QuestAllocator<45>, &QuestAllocator<46>, &QuestAllocator<47>, &QuestAllocator<48>, &QuestAllocator<49> };
 
-tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = { 
-    &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3>, &EntityAllocator<4>, &EntityAllocator<5>, 
-    &EntityAllocator<6>, &EntityAllocator<7>, &EntityAllocator<8>, &EntityAllocator<9>, &EntityAllocator<10>, &EntityAllocator<11>, 
+tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = {
+    &EntityAllocator<0>, &EntityAllocator<1>, &EntityAllocator<2>, &EntityAllocator<3>, &EntityAllocator<4>, &EntityAllocator<5>,
+    &EntityAllocator<6>, &EntityAllocator<7>, &EntityAllocator<8>, &EntityAllocator<9>, &EntityAllocator<10>, &EntityAllocator<11>,
     &EntityAllocator<12>,&EntityAllocator<13>,&EntityAllocator<14>,&EntityAllocator<15>,&EntityAllocator<16>, &EntityAllocator<17>,
     &EntityAllocator<18>,&EntityAllocator<19>,&EntityAllocator<20>,&EntityAllocator<21>,&EntityAllocator<22>, &EntityAllocator<23>,
     &EntityAllocator<24>,&EntityAllocator<25>,&EntityAllocator<26>,&EntityAllocator<27>,&EntityAllocator<28>, &EntityAllocator<29>,
     &EntityAllocator<30>,&EntityAllocator<31>,&EntityAllocator<32>,&EntityAllocator<33>,&EntityAllocator<34>, &EntityAllocator<35>,
     &EntityAllocator<36>,&EntityAllocator<37>,&EntityAllocator<38>,&EntityAllocator<39>,&EntityAllocator<40>, &EntityAllocator<41>,
     &EntityAllocator<42>,&EntityAllocator<43>,&EntityAllocator<44>,&EntityAllocator<45>,&EntityAllocator<46>, &EntityAllocator<47>,
-    &EntityAllocator<48>,&EntityAllocator<49>};
+    &EntityAllocator<48>,&EntityAllocator<49> };
 
 tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName) {
     auto it = std::find(g_entityScriptFileNames.begin(), g_entityScriptFileNames.end(), scriptName);
@@ -130,13 +149,13 @@ void* g_LuaQuestHostVTable[] = {
 };
 
 void* g_LuaEntityHostVTable[] = {
-    GetMemberFunctionAddress(&LuaEntityHost::Destructor),        
-    GetMemberFunctionAddress(&LuaEntityHost::Main),              
-    GetMemberFunctionAddress(&LuaEntityHost::Init),              
+    GetMemberFunctionAddress(&LuaEntityHost::Destructor),
+    GetMemberFunctionAddress(&LuaEntityHost::Main),
+    GetMemberFunctionAddress(&LuaEntityHost::Init),
     GetMemberFunctionAddress(&LuaEntityHost::GetParentScript_Stub),
-    GetMemberFunctionAddress(&LuaEntityHost::OnPersist),      
+    GetMemberFunctionAddress(&LuaEntityHost::OnPersist),
     GetMemberFunctionAddress(&LuaEntityHost::OnPredicateFail_Stub),
-    GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub) 
+    GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub)
 };
 
 void InjectCustomScripts() {
@@ -164,15 +183,12 @@ void InjectCustomScripts() {
 
     LogToFile("--- Lua systems initialized successfully. ---");
 
-    // We MUST re-read quests.lua every time to re-populate our
-    // filename lists, which are needed for GetEntityAllocatorForScript on Load 2+.
     try {
         LogToFile("--- Reading quests.lua definitions... ---");
 
         sol::state lua;
         lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table);
 
-        // MODIFIED: Use dynamic path for quests.lua
         std::string questsConfigPath = GetQuestsConfigPath();
         LogToFile("    Loading config from: " + questsConfigPath);
         lua.script_file(questsConfigPath);
@@ -189,8 +205,9 @@ void InjectCustomScripts() {
 
         for (auto kvp : qTable) {
             sol::table qd = kvp.second;
+            // MODIFIED: Read only 'name', 'file', 'id'. Ignore 'master' and 'section'.
             g_questDefinitions.emplace_back(QuestDefinition{
-                qd["name"], qd["file"], qd["section"], qd["id"], qd["master"]
+                qd["name"], qd["file"], qd["id"]
                 });
             sol::table es = qd["entity_scripts"];
             if (es) {
@@ -203,18 +220,14 @@ void InjectCustomScripts() {
             }
         }
 
-        // This guarantees g_questAllocatorPool[0] always maps to the same script.
         std::sort(g_questDefinitions.begin(), g_questDefinitions.end(),
             [](const QuestDefinition& a, const QuestDefinition& b) {
                 return a.id < b.id;
             });
 
-        // This is CRITICAL for GetEntityAllocatorForScript to work on Load 2+
         for (auto& q : g_questDefinitions) {
-            // 'q.file' is now the relative path, e.g., "WASP_QUEST/WaspQuest"
             g_questScriptFileNames.push_back(q.file);
             for (auto& es : q.entityScripts) {
-                // 'es.file' is also the relative path, e.g., "WASP_QUEST/Entities/WaspQueen"
                 g_entityScriptFileNames.push_back(es.file);
             }
         }
@@ -237,19 +250,19 @@ void InjectCustomScripts() {
             size_t questIdx = 0;
             for (auto& q : g_questDefinitions) {
                 if (questIdx >= MAX_QUEST_SCRIPTS) break;
-                // 'q.name' is the CScriptInfo name (e.g., "WASP_QUEST")
                 LogToFile("    Registering quest '" + q.name + "'...");
 
-                // These FableStrings are stored in g_scriptStringRegistry (a list)
-                // so their memory address is stable and safe to point to.
-                FableString& sectionStr = g_scriptStringRegistry.emplace_back(q.section.c_str());
+                // MODIFIED: Dynamically generate section name
+                std::string sectionName = "S_" + q.name;
+                FableString& sectionStr = g_scriptStringRegistry.emplace_back(sectionName.c_str());
                 FableString& scriptNameStr = g_scriptStringRegistry.emplace_back(q.name.c_str());
 
                 CScriptInfo newScriptInfo = { 0 };
                 newScriptInfo.pAllocFunc = g_questAllocatorPool[questIdx++];
                 newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
                 newScriptInfo.ID = q.id;
-                newScriptInfo.MasterScript = q.master;
+                // MODIFIED: Hardcode MasterScript to false
+                newScriptInfo.MasterScript = false;
                 CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
 
                 g_scriptInfos.push_back(newScriptInfo);
@@ -274,15 +287,14 @@ void InjectCustomScripts() {
             for (auto& scriptInfo : g_scriptInfos) {
 
                 const std::string& scriptName = g_questDefinitions[questIdx].name;
-                const std::string& sectionName = g_questDefinitions[questIdx].section;
+                // MODIFIED: Dynamically generate section name
+                const std::string sectionName = "S_" + scriptName;
 
                 CCharString_Destroy(&scriptInfo.Name);
                 CCharString_Construct_Literal(&scriptInfo.Name, scriptName.c_str(), -1);
 
-                //    This new stack object is guaranteed to be valid.
                 FableString tempSectionStr(sectionName.c_str());
 
-                //    Skip CheckSection to prevent the original crash.
                 AddScript(pMan, &scriptInfo, tempSectionStr);
                 SetScriptActiveStatus_Func(&scriptInfo.Name, ESAS_UNSTARTED);
 

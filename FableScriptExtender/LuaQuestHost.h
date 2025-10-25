@@ -30,6 +30,7 @@ public:
 
     const std::string& GetScriptName() const;
     LuaQuestState* GetQuestState() { return m_pQuestState.get(); }
+    sol::environment& GetEnvironment() { return m_env; }
 
     CQ_SunnyvaleMasterData* GetMasterData() { return m_pMasterData; }
 
