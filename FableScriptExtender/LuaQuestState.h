@@ -19,7 +19,10 @@ public:
 
     bool NewScriptFrame();
 
-    void CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName);
+    void CreateEffectAtPos(const std::string& effectName, sol::table position,
+        sol::optional<float> angle, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate);
+    void CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName,
+        sol::optional<bool> independent, sol::optional<bool> alwaysUpdate);
     void ShowMessage(const std::string& message, float duration);
     CGameScriptInterfaceBase* GetGameInterface() { return m_pGameInterface; }
     sol::object GetMasterGameState(const std::string& flagName, sol::this_state s);
@@ -68,7 +71,6 @@ public:
     void RemoveThing(CScriptThing* pThing);
     sol::object CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName, sol::this_state s);
     void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
-    void CreateEffectAtPos(const std::string& effectName, sol::table position);
     void SetQuestWorldMapOffset(const std::string& questName, int x, int y);
     void EntitySetAsKillable(CScriptThing* pThing, bool isKillable);
     void EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName);
@@ -113,6 +115,15 @@ public:
     void EntityFadeOut(CScriptThing* pThing, float duration);
     void OpenDoor(CScriptThing* pThing);
     int GetHeroGold();
+    void EntitySetThingAsEnemyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
+    void ChangeHeroHealthBy(float amount, bool canKill, bool showChange);
+    void CameraShake(float intensity, float duration);
+    bool GetHeroHasMarried();
+    bool GetHeroHasMurderedWife();
+    int GetHeroRenownLevel();
+    int GetHeroTitle(); // Returns int (enum value)
+    sol::object MsgOnHeroCastSpell(sol::this_state s); // Returns ability ID or nil
+    void GiveHeroAbility(int abilityId, bool give); // Use int for ability ID
 
     std::shared_ptr<CScriptThing> GetHero();
     std::shared_ptr<CScriptThing> GetThingWithScriptName(const std::string& scriptName);

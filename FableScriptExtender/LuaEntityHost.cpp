@@ -7,18 +7,12 @@
 
 void LuaEntityHost::Destructor(bool bDelete) {
     if (bDelete) {
-        // --- START FIX ---
-        // REMOVED the RefCount-- block.
-        // We no longer own a reference, so we don't decrement.
-        // --- END FIX ---
 
         std::stringstream ss;
         ss << "    [LuaEntityHost::Destructor] Cleaning up host 0x" << std::hex << (DWORD)this;
         LogToFile(ss.str());
 
         LuaManager::GetInstance().UnregisterEntityScriptData(this);
-        // 'delete this' is NOT called here. It's handled by CustomEntityHostDeleter.
-        // We're just in the vtable destructor.
     }
 }
 
@@ -27,7 +21,6 @@ void LuaEntityHost::Main() {
         return;
     }
 
-    // --- MODIFY THIS SECTION ---
     EntityScriptData* pData = nullptr;
     std::string scriptNameForLog = "UNKNOWN";
 
@@ -37,7 +30,7 @@ void LuaEntityHost::Main() {
             return;
         }
 
-        scriptNameForLog = pData->scriptName; // Get the name for logging
+        scriptNameForLog = pData->scriptName;
         LogToFile("    [LuaEntityHost::Main] >>>>> ENTERING LUA CALL for '" + scriptNameForLog + "' <<<<<");
 
         sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
@@ -62,33 +55,31 @@ void LuaEntityHost::Main() {
 }
 
 void LuaEntityHost::Init() {
-    EntityScriptData* pScriptData = nullptr; // Create the variable outside the 'try' block
+    EntityScriptData* pScriptData = nullptr;
     try {
         pScriptData = LuaManager::GetInstance().GetEntityScriptData(this);
         if (!pScriptData) {
             return;
         }
 
-        // MODIFIED: Use pScriptData instead of pData
         std::string scriptPath = GetScriptPath(pScriptData->scriptName);
         LogToFile("    Loading entity script from: " + scriptPath);
 
         LuaManager::GetInstance().GetLuaState().script_file(scriptPath, pScriptData->env);
 
         sol::protected_function luaInit = pScriptData->env["Init"];
-        pScriptData->luaMain = pScriptData->env["Main"]; // MODIFIED: Use pScriptData
+        pScriptData->luaMain = pScriptData->env["Main"];
 
         if (luaInit.valid()) {
-            sol::protected_function_result result = luaInit(pScriptData->pQuestState, &this->m_Me); // MODIFIED: Use pScriptData
+            sol::protected_function_result result = luaInit(pScriptData->pQuestState, &this->m_Me);
             if (!result.valid()) {
                 sol::error err = result;
-                LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + pScriptData->scriptName + "': " + std::string(err.what())); // MODIFIED: Use pScriptData
+                LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + pScriptData->scriptName + "': " + std::string(err.what()));
             }
         }
     }
     catch (const std::exception& e) {
         std::string errorMsg = "!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Init for entity '";
-        // MODIFIED: Use pScriptData
         errorMsg += (pScriptData ? pScriptData->scriptName : "UNKNOWN") + "': " + e.what();
         LogToFile(errorMsg);
         MessageBoxA(NULL, errorMsg.c_str(), "FSE LUA ERROR", MB_OK | MB_ICONERROR);
@@ -129,13 +120,7 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParent
     : pInterface(pParentQuest->pInterface), m_pParentHost(pParentQuest), pData(pMasterData), unknown_1C(0)
 {
     this->pVTable = g_LuaEntityHostVTable;
-    memcpy(&this->m_Me, thing, sizeof(CScriptThing)); // This is the aliasing copy
-
-    // --- THIS IS THE FIX ---
-    // This stops the destructor from corrupting the game's handle.
-    // Functions like IsTalkedToByHero will still work because they use pImp.Data.
-    //this->m_Me.pImp.Info = nullptr;
-    // --- END OF FIX ---
+    memcpy(&this->m_Me, thing, sizeof(CScriptThing));
 
     LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest->GetQuestState());
 }

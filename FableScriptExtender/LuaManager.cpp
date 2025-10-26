@@ -10,34 +10,20 @@ void ReleaseScriptThing(CScriptThing* thing) {
     if (!thing) return;
 
     if (thing->pImp.Info) {
-        // Only log and decrement if the count is positive
         if (thing->pImp.Info->RefCount > 0) {
-            // Optional: Log before decrementing
-            // LogToFile("Decrementing RefCount for CScriptThing* 0x"
-            //    + std::to_string(reinterpret_cast<uintptr_t>(thing))
-            //    + ". Current: " + std::to_string(thing->pImp.Info->RefCount));
-
-            thing->pImp.Info->RefCount--; // Just decrement
-
-            // Optional: Log after decrementing
-            // LogToFile("  New RefCount: " + std::to_string(thing->pImp.Info->RefCount));
+            thing->pImp.Info->RefCount--;
 
         }
         else {
-            // This case should ideally not happen if everything is balanced
             LogToFile("!!! WARNING: Tried to decrement RefCount for CScriptThing* 0x"
                 + std::to_string(reinterpret_cast<uintptr_t>(thing))
                 + " but it was already 0 during GC!");
         }
-        // --- DO NOT CALL DeleteFunc ---
-        // --- DO NOT CALL Game_free ---
     }
     else {
-        // If there's no Info block, we can't decrement anything. Log it.
         LogToFile("!!! WARNING: Releasing CScriptThing* 0x"
             + std::to_string(reinterpret_cast<uintptr_t>(thing))
             + " with no pImp.Info block during GC. Cannot decrement ref count.");
-        // --- Definitely DO NOT CALL Game_free here ---
     }
 }
 
@@ -55,7 +41,6 @@ void LuaManager::Initialize() {
 
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing",
         sol::no_constructor
-        // NO garbage_collect needed - shared_ptr handles it automatically
     );
 
     cscriptThing_type["SpeakAndWait"] = sol::overload(
@@ -99,7 +84,14 @@ void LuaManager::Initialize() {
 
     questState_type["NewScriptFrame"] = &LuaQuestState::NewScriptFrame;
     questState_type["GetHero"] = &LuaQuestState::GetHero;
-    questState_type["CreateEffectOnThing"] = &LuaQuestState::CreateEffectOnThing;
+    questState_type["CreateEffectAtPos"] = [](LuaQuestState& self, const std::string& effectName, sol::table position,
+        sol::optional<float> angle, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) {
+            self.CreateEffectAtPos(effectName, position, angle, independent, alwaysUpdate);
+        };
+    questState_type["CreateEffectOnThing"] = [](LuaQuestState& self, const std::string& effectName, CScriptThing* pTarget, const std::string& boneName,
+        sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) {
+            self.CreateEffectOnThing(effectName, pTarget, boneName, independent, alwaysUpdate);
+        };
     questState_type["ShowMessage"] = &LuaQuestState::ShowMessage;
     questState_type["ShowMessageWithButtons"] = &LuaQuestState::ShowMessageWithButtons;
     questState_type["AddQuestRegion"] = &LuaQuestState::AddQuestRegion;
@@ -133,7 +125,6 @@ void LuaManager::Initialize() {
     questState_type["RemoveThing"] = &LuaQuestState::RemoveThing;
     questState_type["CreateCreatureNearby"] = &LuaQuestState::CreateCreatureNearby;
     questState_type["EntitySetAllStategroupsEnabled"] = &LuaQuestState::EntitySetAllStategroupsEnabled;
-    questState_type["CreateEffectAtPos"] = &LuaQuestState::CreateEffectAtPos;
     questState_type["EntitySetAsKillable"] = &LuaQuestState::EntitySetAsKillable;
     questState_type["EntitySetOpinionReactionMask"] = &LuaQuestState::EntitySetOpinionReactionMask;
     questState_type["SetThingHasInformation"] = &LuaQuestState::SetThingHasInformation;
@@ -187,7 +178,6 @@ void LuaManager::Initialize() {
     questState_type["PlaySoundAtPos"] = &LuaQuestState::PlaySoundAtPos;
     questState_type["GetThingWithScriptNameAtRegion"] = &LuaQuestState::GetThingWithScriptNameAtRegion;
 
-    // --- SHARED STATE BINDINGS ---
     questState_type["SetStateBool"] = &LuaQuestState::SetStateBool;
     questState_type["SetStateInt"] = &LuaQuestState::SetStateInt;
     questState_type["SetStateString"] = &LuaQuestState::SetStateString;
@@ -196,15 +186,13 @@ void LuaManager::Initialize() {
     questState_type["GetStateString"] = &LuaQuestState::GetStateString;
     questState_type["SetHeroGuideShowsQuestCards"] = &LuaQuestState::SetHeroGuideShowsQuestCards;
 
-    // --- NEW GLOBAL BINDINGS ---
     questState_type["SetGlobalBool"] = &LuaQuestState::SetGlobalBool;
     questState_type["SetGlobalInt"] = &LuaQuestState::SetGlobalInt;
     questState_type["SetGlobalString"] = &LuaQuestState::SetGlobalString;
     questState_type["GetGlobalInt"] = &LuaQuestState::GetGlobalInt;
     questState_type["GetGlobalBool"] = &LuaQuestState::GetGlobalBool;
     questState_type["GetGlobalString"] = &LuaQuestState::GetGlobalString;
-    
-    // --- PERSISTANCE BINDINGS ---
+ 
     questState_type["GetMasterGameState"] = &LuaQuestState::GetMasterGameState;
     questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
     questState_type["PersistTransferInt"] = &LuaQuestState::PersistTransferInt;
@@ -225,13 +213,21 @@ void LuaManager::Initialize() {
     questState_type["OpenDoor"] = &LuaQuestState::OpenDoor;
     questState_type["GetHeroGold"] = &LuaQuestState::GetHeroGold;
     questState_type["CallParentFunction"] = &LuaQuestState::CallParentFunction;
+    questState_type["EntitySetThingAsEnemyOfThing"] = &LuaQuestState::EntitySetThingAsEnemyOfThing;
+    questState_type["ChangeHeroHealthBy"] = &LuaQuestState::ChangeHeroHealthBy;
+    questState_type["CameraShake"] = &LuaQuestState::CameraShake;
+    questState_type["GetHeroHasMarried"] = &LuaQuestState::GetHeroHasMarried;
+    questState_type["GetHeroHasMurderedWife"] = &LuaQuestState::GetHeroHasMurderedWife;
+    questState_type["GetHeroRenownLevel"] = &LuaQuestState::GetHeroRenownLevel;
+    questState_type["GetHeroTitle"] = &LuaQuestState::GetHeroTitle;
+    questState_type["MsgOnHeroCastSpell"] = &LuaQuestState::MsgOnHeroCastSpell;
+    questState_type["GiveHeroAbility"] = &LuaQuestState::GiveHeroAbility;
 
     m_lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 
-    m_initialized = true; // Set this at the END
+    m_initialized = true;
 
-    LogToFile("    'Quest' and 'CScriptThing' usertypes created and bound in Lua.");
-    LogToFile("    'CPersistContext' usertype created and bound in Lua.");
+    LogToFile("    'Quest','CScriptThing' and 'CPersistContext' usertypes created and bound in Lua.");
 }
 
 void LuaManager::Shutdown() {
@@ -239,7 +235,6 @@ void LuaManager::Shutdown() {
 
     ClearAllEntityData();
 
-    // Clear global state
     {
         std::lock_guard<std::mutex> lock(m_globalStateMutex);
         m_globalState.clear();
@@ -256,11 +251,10 @@ void LuaManager::Reinitialize() {
 
     Shutdown();
 
-    // This is key: create a completely new Lua state
-    m_lua = sol::state(); // <-- This is now the only place a new state is made (besides constructor)
+    m_lua = sol::state();
 
     m_initialized = false;
-    Initialize(); // This will now use the new state we just created
+    Initialize(); 
 
     LogToFile("--- LuaManager reinitialization complete ---");
 }

@@ -23,7 +23,6 @@ std::string GetQuestsConfigPath() {
 }
 
 std::string GetScriptPath(const std::string& scriptFile) {
-    // e.g., C:/Games/Fable/FSE/WASP_QUEST/WaspQuest.lua
     return g_fseBasePath + "/" + scriptFile + ".lua";
 }
 

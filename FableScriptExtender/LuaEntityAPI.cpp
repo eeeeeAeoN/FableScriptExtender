@@ -11,7 +11,7 @@ void LuaEntityAPI::SetGameInterface(CGameScriptInterfaceBase* pInterface)
 {
     m_pGameInterface = pInterface;
 }
-// Passive entities (like bulletin boards) will simply not call this.
+
 void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
     if (!m_pGameInterface || !EntityAttachToScript_API || !GetActiveQuestName_API) {
         LogToFile("!!! ERROR: MakeBehavioral - required API functions not initialized!");
@@ -50,12 +50,7 @@ bool LuaEntityAPI::IsTalkedToByHero(CScriptThing* pMe) {
 
     FableString heroName("SCRIPT_NAME_HERO");
 
-    //LogToFile("        [DEBUG] IsTalkedToByHero: PRE-CALL to game function.");
-
     bool result = pVTable->MsgIsTalkedToBy(pImp, heroName);
-
-    //std::string resultStr = result ? "true" : "false";
-    //LogToFile("        [DEBUG] IsTalkedToByHero: POST-CALL. Game function returned: " + resultStr);
 
     return result;
 }
@@ -76,19 +71,16 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
 
     do
     {
-        // STEP 1: Prepare the script control handle on the stack.
         LogToFile("    [SpeakAndWait] STEP 1: Preparing script control handle (seh_me)...");
         CBaseObject_Construct_API(&seh_me);
         seh_me.pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
         seh_me.pImp.Data = nullptr;
         seh_me.pImp.Info = nullptr;
 
-        // This check is a safety measure; for a new stack object, it will be correctly skipped.
         if (InitScriptObjectHelper1_API(&seh_me)) {
             InitScriptObjectHelper2_API(&seh_me);
         }
 
-        // STEP 2: Gain script control. This populates seh_me.pImp.
         LogToFile("    [SpeakAndWait] STEP 2: Attempting to acquire script control...");
         if (StartScriptingEntity_API(m_pGameInterface, pMe, &seh_me, SCRIPT_AI_PRIORITY_HIGHEST)) {
             controlAcquired = true;
@@ -112,10 +104,9 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
 
         if (!controlAcquired) {
             LogToFile("!!! ERROR: SpeakAndWait - Failed to acquire script control of entity. Aborting function.");
-            break; // Jump to cleanup
+            break;
         }
 
-        // --- Steps 3, 4, 5, 6: Movie Mode & Dialogue ---
         LogToFile("    [SpeakAndWait] STEP 3 & 4: Starting cinematic mode...");
         CBaseObject_Construct_API(&speech_movie);
         speech_movie.pVTable = g_pMovieObjectVTable;
@@ -147,7 +138,6 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
 
     } while (false);
 
-    // STEP 7: Cleanup
     LogToFile("    [SpeakAndWait] STEP 7: Starting cleanup...");
     if (worldPaused) {
         PauseAllNonScriptedEntities_API(m_pGameInterface, false);
@@ -258,13 +248,11 @@ bool LuaEntityAPI::MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s) 
     CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
 
     CCharString result = { 0 };
-    // MsgIsPresentedWithItem is at vtable index 35
     bool wasPresented = pVTable->MsgIsPresentedWithItem(pImp, &result);
     if (wasPresented) {
         sol::state_view lua(s);
         const char* text = CCharString_ToConstChar_API(&result);
         if (text) {
-            // Store the item name in a shared location for Lua to retrieve
             lua.set("g_PresentedItemName", std::string(text));
         }
         CCharString_Destroy(&result);

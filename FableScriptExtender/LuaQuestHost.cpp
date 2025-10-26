@@ -12,7 +12,7 @@ tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
 };
 
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
-    : m_scriptName(scriptName), // m_scriptName is now "WASP_QUEST/WaspQuest"
+    : m_scriptName(scriptName),
     m_pQuestState(nullptr),
     m_env(LuaManager::GetInstance().GetLuaState(), sol::create, LuaManager::GetInstance().GetLuaState().globals())
 {

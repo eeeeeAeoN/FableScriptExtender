@@ -30,12 +30,8 @@ void __fastcall CustomEntityHostDeleter(void* pHostRaw) {
     if (pHostRaw) {
         LuaEntityHost* pHost = static_cast<LuaEntityHost*>(pHostRaw);
 
-        // Log before deleting, so we can confirm it's being called
         LogToFile("    [CustomEntityHostDeleter] Deleting LuaEntityHost at 0x" + std::to_string(reinterpret_cast<uintptr_t>(pHost)));
 
-        // Calling 'delete' will properly invoke the C++ destructor (~LuaEntityHost),
-        // which in turn calls our vtable Destructor(true),
-        // which contains the RefCount-- fix and the LuaManager unregister.
         delete pHost;
     }
 }
@@ -63,7 +59,6 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
 
     LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Creating LuaEntityHost...");
 
-    // We create the object using 'new'
     LuaEntityHost* pNewEntityHost = new LuaEntityHost(pdata, pParentHost, thing, scriptName);
 
     std::stringstream ss;
@@ -80,16 +75,9 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
         if (pMgmtBlock) {
             pResult[1] = (int)pMgmtBlock;
 
-            // Based on the analysis of CEntityScriptBinding::CreateActiveEntityScript,
-            // the CCountedPointer we return is immediately destructed, decrementing the ref count.
-            // By setting the initial count to 2, we ensure our object survives this
-            // initial handoff with a final ref count of 1, correctly owned by the engine.
             *pMgmtBlock = 2;
 
-            // --- THIS IS THE FIX ---
-            // Instead of the original game deleter, we provide our own.
             pMgmtBlock[1] = (DWORD)&CustomEntityHostDeleter;
-            // --- END FIX ---
 
             pMgmtBlock[2] = (DWORD)pNewEntityHost;
             LogToFile("[EntityAllocator<" + std::to_string(N) + ">] RefCount block created successfully (using CustomEntityHostDeleter).");
@@ -205,7 +193,6 @@ void InjectCustomScripts() {
 
         for (auto kvp : qTable) {
             sol::table qd = kvp.second;
-            // MODIFIED: Read only 'name', 'file', 'id'. Ignore 'master' and 'section'.
             g_questDefinitions.emplace_back(QuestDefinition{
                 qd["name"], qd["file"], qd["id"]
                 });
@@ -252,7 +239,6 @@ void InjectCustomScripts() {
                 if (questIdx >= MAX_QUEST_SCRIPTS) break;
                 LogToFile("    Registering quest '" + q.name + "'...");
 
-                // MODIFIED: Dynamically generate section name
                 std::string sectionName = "S_" + q.name;
                 FableString& sectionStr = g_scriptStringRegistry.emplace_back(sectionName.c_str());
                 FableString& scriptNameStr = g_scriptStringRegistry.emplace_back(q.name.c_str());
@@ -261,7 +247,6 @@ void InjectCustomScripts() {
                 newScriptInfo.pAllocFunc = g_questAllocatorPool[questIdx++];
                 newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
                 newScriptInfo.ID = q.id;
-                // MODIFIED: Hardcode MasterScript to false
                 newScriptInfo.MasterScript = false;
                 CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
 
@@ -287,7 +272,6 @@ void InjectCustomScripts() {
             for (auto& scriptInfo : g_scriptInfos) {
 
                 const std::string& scriptName = g_questDefinitions[questIdx].name;
-                // MODIFIED: Dynamically generate section name
                 const std::string sectionName = "S_" + scriptName;
 
                 CCharString_Destroy(&scriptInfo.Name);
@@ -342,17 +326,13 @@ void InstallHook() {
 
 BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
     if (r == DLL_PROCESS_ATTACH) {
-        // --- MODIFIED: Path initialization must happen FIRST ---
         InitializeFSEPaths(h);
 
-        // Create the /FSE directory if it doesn't exist
         if (!PathIsDirectoryA(g_fseBasePath.c_str())) {
             _mkdir(g_fseBasePath.c_str());
         }
 
-        // Now it's safe to create/truncate the log file
         std::ofstream(GetLogFilePath(), std::ios::trunc);
-        // --- END MODIFICATION ---
 
         LogToFile("--- Fable Custom Quest DLL Attached ---");
 

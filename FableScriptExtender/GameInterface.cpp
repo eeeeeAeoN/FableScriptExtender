@@ -305,8 +305,8 @@ tGetHeroWillEnergy GetHeroWillEnergy_API = nullptr;
 tGetHeroWillEnergyMax GetHeroWillEnergyMax_API = nullptr;
 tGetHeroWillEnergyPercentage GetHeroWillEnergyPercentage_API = nullptr;
 tChangeHeroHealthBy ChangeHeroHealthBy_API = nullptr;
-tCreateEffect1        CreateEffect_AtPosition_API = nullptr;
-tCreateEffect2        CreateEffect_OnThing_API = nullptr;
+tCreateEffectAtPosition CreateEffect_AtPosition_API = nullptr;
+tCreateEffectOnThing CreateEffect_OnThing_API = nullptr;
 tCreateLight          CreateLight_API = nullptr;
 tCreateExperienceOrb  CreateExperienceOrb_API = nullptr;
 tCreateExplosion      CreateExplosion_API = nullptr;
@@ -928,7 +928,6 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
 
     void** pVTable = pInterface->pVTable;
 
-    // --- Batches 1-4 ---
     Destructor_API = (tDestructor)pVTable[0];
     Error_API = (tError)pVTable[1];
     TraceMessage_API = (tTraceMessage)pVTable[2];
@@ -968,7 +967,7 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     IsQuestStartScreenActive_API = (tIsQuestStartScreenActive)pVTable[36];
     MsgOnLeavingQuestStartScreen_API = (tMsgOnLeavingQuestStartScreen)pVTable[37];
     MsgOnLeavingExperienceSpendingScreen_API = (tMsgOnLeavingExperienceSpendingScreen)pVTable[38];
-    MsgIsQuestionAnsweredYesOrNo_API = (tMsgIsQuestionAnsweredYesOrNo)pVTable[39]; // 0x9C
+    MsgIsQuestionAnsweredYesOrNo_API = (tMsgIsQuestionAnsweredYesOrNo)pVTable[39];
     MsgIsGameInfoClickedPast_API = (tMsgIsGameInfoClickedPast)pVTable[40];
     MsgIsTutorialClickedPast_API = (tMsgIsTutorialClickedPast)pVTable[41];
     MsgIsActionModeButtonPressed_API = (tMsgIsActionModeButtonPressed)pVTable[42];
@@ -1029,8 +1028,8 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     CreateObject_WithRotation_API = (tCreateObject1)pVTable[97];
     CreateObject_NoRotation_API = (tCreateObject2)pVTable[98];
     CreateObjectOnEntity_API = (tCreateObjectOnEntity)pVTable[99];
-    CreateEffect_AtPosition_API = (tCreateEffect1)pVTable[100]; // 0x190
-    CreateEffect_OnThing_API = (tCreateEffect2)pVTable[101]; // 0x194
+    CreateEffect_AtPosition_API = (tCreateEffectAtPosition)pVTable[100]; // 0x190
+    CreateEffect_OnThing_API = (tCreateEffectOnThing)pVTable[101]; // 0x194
     CreateLight_API = (tCreateLight)pVTable[102]; // 0x198
     CreateExperienceOrb_API = (tCreateExperienceOrb)pVTable[103]; // 0x19C
     CreateExplosion_API = (tCreateExplosion)pVTable[104]; // 0x1A0

@@ -6,7 +6,7 @@ enum EGameflowPosition;
 enum EPlaceInHeroSouls;
 enum EHeroNames;
 
-struct CQ_SunnyvaleMasterData : CScriptDataBase // sizeof=0x148
+struct CQ_SunnyvaleMasterData : CScriptDataBase
 {
     EGameflowPosition PostSavePosition; // 0x04
     int HenchmanCommentaryState; // 0x08
@@ -166,7 +166,7 @@ struct CQ_SunnyvaleMasterData : CScriptDataBase // sizeof=0x148
     bool TCGTimeLimitBoastTaken; // 0x132
     bool HeroWoreMask; // 0x133
 
-    char BoastRegions[16]; // 0x134; Was std::vector (12 bytes), is now char[16] to match game memory (16 bytes)
+    char BoastRegions[16]; // 0x134
 
     bool SingingStonesInSync; // 0x144
 

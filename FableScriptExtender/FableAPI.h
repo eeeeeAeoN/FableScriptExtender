@@ -20,9 +20,8 @@ std::string GetScriptPath(const std::string& scriptFile);
 
 
 inline void LogToFile(const std::string& message) {
-    // MODIFIED: Use the dynamic log file path
     std::string logPath = GetLogFilePath();
-    if (logPath.empty()) return; // Failsafe if paths aren't initialized
+    if (logPath.empty()) return;
 
     std::ofstream logfile(logPath, std::ios_base::app);
     if (logfile.is_open()) {
@@ -142,7 +141,6 @@ typedef void* (__fastcall* tEntityScriptAllocFunc)(void* a1, CScriptBase_Retail*
 
 tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName);
 
-
 struct CScriptInfo {
     void* pAllocFunc;
     tScriptAllocFunc pAllocDataFunc;
@@ -189,14 +187,7 @@ typedef void(__thiscall* tCScriptBase_Constructor)(CScriptBase_Retail* This);
 typedef void(__thiscall* tCSpawnedFunc_Constructor)(CSpawnedFunc* This, const CCharString* name, int unknown_zero);
 typedef void(__thiscall* tAddSpawnedFunction)(CScriptBase_Retail* This, CSpawnedFunc* pFunc, const CCharString* sectionName);
 typedef void(__thiscall* tShowMessageAndSuspend)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
-typedef void(__fastcall* tRunCutsceneMacro)(
-    const CCharString* macro_name,
-    void* entitymap,
-    void* flagmap,
-    void* input_args,
-    bool setupcond,
-    bool skippable
-    );
+typedef void(__fastcall* tRunCutsceneMacro)(const CCharString* macro_name, void* entitymap, void* flagmap, void* input_args, bool setupcond, bool skippable);
 typedef void(__thiscall* tStdMap_Constructor)(void* This);
 typedef CScriptGameResourceObjectScriptedThingBase* (__thiscall* tStdMap_OperatorBracket)(void* This, const CCharString* pKey);
 typedef void(__thiscall* tStdMap_Destructor)(void* This);

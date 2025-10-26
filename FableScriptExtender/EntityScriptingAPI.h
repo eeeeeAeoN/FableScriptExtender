@@ -9,15 +9,27 @@ struct C3DVector
 {
     float x, y, z;
 };
+struct CScriptThing;
+struct C3DVector;
+struct CScriptGameResourceObjectScriptedThingBase;
 class CWorld;
 class CGameScriptInterface;
 enum EAIStateGroupType;
 enum EScriptAIPriority;
 enum EHeroAbility;
 enum EXboxControllerButton;
-
-
-// --- Typedefs for all CScriptThing Member Functions ---
+enum ETextGroupSelectionMethod {
+    GROUP_SELECT_FIRST = 0,
+    GROUP_SELECT_RANDOM = 1,
+    GROUP_SELECT_RANDOM_NO_REPEAT = 2,
+    GROUP_SELECT_SEQUENTIAL = 3,
+    GROUP_SELECT_NONE = 4
+};
+enum EScriptEntityMoveType {
+    SCRIPT_ENTITY_MOVE_WALK = 0,
+    SCRIPT_ENTITY_MOVE_RUN = 1,
+    SCRIPT_ENTITY_MOVE_SPRINT = 2
+};
 
 typedef void* (__thiscall* tCScriptThing_Destructor)(CScriptThing* This, unsigned int flags);
 typedef const CCharString* (__thiscall* tCScriptThing_GetName)(CScriptThing* This);
@@ -99,8 +111,6 @@ typedef bool(__thiscall* tCScriptThing_IsDead)(CScriptThing* This);
 typedef bool(__thiscall* tCScriptThing_IsNull)(CScriptThing* This);
 typedef bool(__thiscall* tCScriptThing_IsInputTypeWithButton)(CScriptThing* This, EXboxControllerButton button);
 
-
-// --- The full CScriptThing VTable structure ---
 struct CScriptThingVTable
 {
     tCScriptThing_Destructor                                    Destructor;                                             // 0x00 (Index 0)
@@ -184,26 +194,6 @@ struct CScriptThingVTable
     tCScriptThing_IsInputTypeWithButton                         IsInputTypeWithButton;                                  // 0x138 (Index 78)
 };
 
-// Forward declarations
-struct CScriptThing;
-struct C3DVector;
-struct CScriptGameResourceObjectScriptedThingBase;
-
-enum ETextGroupSelectionMethod {
-    GROUP_SELECT_FIRST = 0,
-    GROUP_SELECT_RANDOM = 1,
-    GROUP_SELECT_RANDOM_NO_REPEAT = 2,
-    GROUP_SELECT_SEQUENTIAL = 3,
-    GROUP_SELECT_NONE = 4
-};
-
-enum EScriptEntityMoveType {
-    SCRIPT_ENTITY_MOVE_WALK = 0,
-    SCRIPT_ENTITY_MOVE_RUN = 1,
-    SCRIPT_ENTITY_MOVE_SPRINT = 2
-};
-
-// The complete VTable for CScriptGameResourceObjectScriptedThingBase (sizeof=0x78 / 30 functions)
 struct CScriptGameResourceObjectScriptedThingBaseVTable {
     void(__thiscall* Destructor)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                           // 0x00 (Index 0)
     void(__thiscall* Validate)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                             // 0x04 (Index 1)
@@ -237,14 +227,8 @@ struct CScriptGameResourceObjectScriptedThingBaseVTable {
     void(__thiscall* Wait)(CScriptGameResourceObjectScriptedThingBase* This, float seconds);                                                                                 // 0x74 (Index 29)
 };
 
-
-
-// --- The CGameScriptThing Structure ---
-// This is the real "expert" implementation object for a CScriptThing.
-// It inherits from CScriptThing, which is why the layout is as it is.
 struct CGameScriptThing : CScriptThing
 {
-    // CScriptThing base object takes up 0xC bytes (vtable + pImp)
 
     CCountedPointer<CThing> PThing;         // 0x0C
     int ScriptCounter;                      // 0x14
@@ -255,9 +239,7 @@ struct CGameScriptThing : CScriptThing
     C3DVector HomePos;                      // 0x34
     float AngleXY;                          // 0x40
     CWorld* World;                          // 0x44
-}; // Total size: 0x48 (72 bytes)
-
-// --- Typedefs for all CGameScriptThing Member Functions ---
+};
 
 typedef void(__thiscall* tCGameScriptThing_Destructor)(CGameScriptThing* This);
 typedef const CCharString* (__thiscall* tCGameScriptThing_GetName)(CGameScriptThing* This);
@@ -339,7 +321,6 @@ typedef bool(__thiscall* tCGameScriptThing_IsDead)(CGameScriptThing* This);
 typedef bool(__thiscall* tCGameScriptThing_IsNull)(CGameScriptThing* This);
 typedef bool(__thiscall* tCGameScriptThing_IsEqualTo)(CGameScriptThing* This, const CScriptThing* pOther);
 
-// --- The full CGameScriptThing VTable structure ---
 struct CGameScriptThingVTable
 {
     tCGameScriptThing_Destructor                                    Destructor;                                             // 0x00
@@ -425,7 +406,6 @@ struct CGameScriptThingVTable
 
 struct CScriptGameResourceObjectScriptedThing : CScriptGameResourceObjectScriptedThingBase
 {
-    // CScriptGameResourceObjectScriptedThingBase is 0x10 bytes
 
     CGameScriptInterface* ScriptInterface;  // 0x10
     CCountedPointer<CThing> PThing;             // 0x14
@@ -433,9 +413,8 @@ struct CScriptGameResourceObjectScriptedThing : CScriptGameResourceObjectScripte
     bool                    NullResource;       // 0x20
     char                    padding[3];         // 0x21
     int                     ActionPriority;     // 0x24
-}; // Total size: 0x28 (40 bytes)
+};
 
-// --- Typedefs for CScriptGameResourceObjectScriptedThing Member Functions ---
 typedef void(__thiscall* tCSGrost_Destructor)(void* This);
 typedef void(__thiscall* tCSGrost_Validate)(void* This);
 typedef void(__thiscall* tCSGrost_SummonerLightningOrbAttackTarget)(void* This, const CScriptThing* pTarget);
@@ -468,7 +447,6 @@ typedef void(__thiscall* tCSGrost_WaitForEntityToFinishPerformingTasks)(void* Th
 typedef void(__thiscall* tCSGrost_Wait)(void* This, float seconds);
 typedef bool(__thiscall* tCSGrost_IsNull)(void* This);
 
-// --- The full VTable structure for CScriptGameResourceObjectScriptedThing ---
 struct CScriptGameResourceObjectScriptedThingVTable {
     tCSGrost_Destructor                                   Destructor;                                       // 0x00
     tCSGrost_Validate                                     Validate;                                         // 0x04

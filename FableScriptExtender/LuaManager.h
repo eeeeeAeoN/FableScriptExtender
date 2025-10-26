@@ -14,7 +14,7 @@ struct EntityScriptData {
     std::string scriptName;
     LuaQuestState* pQuestState;
     sol::environment env;
-    sol::protected_function luaMain; // Cached for performance
+    sol::protected_function luaMain;
     bool errorLogged = false;
 };
 
@@ -24,7 +24,7 @@ public:
     void Initialize();
     sol::state& GetLuaState();
     void Shutdown();
-    void Reinitialize(); // NEW: Full reinit with fresh Lua state
+    void Reinitialize();
     void ClearAllEntityData();
     bool IsInitialized() const { return m_initialized; }
 
@@ -32,7 +32,6 @@ public:
     void UnregisterEntityScriptData(LuaEntityHost* pHost);
     EntityScriptData* GetEntityScriptData(LuaEntityHost* pHost);
 
-    // --- NEW PUBLIC GLOBAL STATE FUNCTIONS ---
     void SetGlobalStateBool(const std::string& key, bool value);
     void SetGlobalStateInt(const std::string& key, int value);
     void SetGlobalStateString(const std::string& key, const std::string& value);

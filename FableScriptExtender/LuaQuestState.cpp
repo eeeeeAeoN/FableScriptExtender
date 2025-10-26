@@ -84,7 +84,6 @@ LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gam
     LogToFile("    LuaQuestState object created.");
 }
 
-//----------------------------------------------100%-WORKING-FUNCTIONS----------------------------------------------
 void LuaQuestState::Log(const std::string& message) {
     if (m_pParentHost) {
         std::string full_message = "[" + m_pParentHost->GetScriptName() + "] " + message;
@@ -101,37 +100,30 @@ void LuaQuestState::CreateThread(const std::string& luaFunctionName, sol::table 
     m_pParentHost->CreateThread(luaFunctionName, regionName, lua_args);
 }
 
-void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName) {
+void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName,
+    sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) {
     LogToFile("===== CreateEffectOnThing START =====");
 
-    // Remove the cast - pTarget is already the correct type
     std::stringstream ss;
     ss << "    RECEIVED pTarget address: 0x" << std::hex << reinterpret_cast<uintptr_t>(pTarget);
     LogToFile(ss.str());
-    LogCScriptThingDetails("    pTarget Details", pTarget);
+    // LogCScriptThingDetails("    pTarget Details", pTarget); // Keep if needed
 
-    // Pre-flight checks
-    if (!m_pGameInterface) {
-        LogToFile("!!! FATAL ERROR: m_pGameInterface is NULL!");
-        LogToFile("===== CreateEffectOnThing END (Failure) =====");
-        return;
-    }
-    if (!CreateEffect_OnThing_API) {
-        LogToFile("!!! FATAL ERROR: CreateEffect_OnThing_API function pointer is NULL!");
-        LogToFile("===== CreateEffectOnThing END (Failure) =====");
-        return;
-    }
-    if (!pTarget) {
-        LogToFile("!!! ERROR: pTarget CScriptThing pointer is NULL.");
+    if (!m_pGameInterface || !CreateEffect_OnThing_API || !pTarget) {
+        LogToFile("!!! ERROR: CreateEffectOnThing prerequisites failed (Interface, API, or pTarget is null).");
         LogToFile("===== CreateEffectOnThing END (Failure) =====");
         return;
     }
 
     FableString fsEffect(effectName.c_str());
     FableString fsBone(boneName.c_str());
-    FableString fsScript(""); // Empty script name for one-shot effects
+    FableString fsScript(""); // Empty script name
 
-    CScriptThing* pResultEffect = (CScriptThing*)Game_malloc(sizeof(CScriptThing));
+    // Use provided values or defaults
+    bool finalIndependent = independent.value_or(false); // Default independent false
+    bool finalAlwaysUpdate = alwaysUpdate.value_or(false); // Default alwaysUpdate false
+
+    CScriptThing* pResultEffect = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
     if (!pResultEffect) {
         LogToFile("!!! ERROR: Failed to allocate memory for result effect buffer!");
         LogToFile("===== CreateEffectOnThing END (Failure) =====");
@@ -141,7 +133,9 @@ void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptTh
 
     LogToFile("    Calling CreateEffect_OnThing_API...");
     try {
-        CreateEffect_OnThing_API(m_pGameInterface, pResultEffect, fsEffect, pTarget, fsBone, fsScript, false, false);
+        // Call API with all parameters
+        CreateEffect_OnThing_API(m_pGameInterface, pResultEffect, fsEffect, pTarget, fsBone, fsScript,
+            finalIndependent, finalAlwaysUpdate);
         LogToFile("    API call completed successfully.");
     }
     catch (...) {
@@ -155,6 +149,40 @@ void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptTh
     Game_free(pResultEffect);
 
     LogToFile("===== CreateEffectOnThing END (Success) =====");
+}
+
+void LuaQuestState::CreateEffectAtPos(const std::string& effectName, sol::table position,
+    sol::optional<float> angle, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) {
+    if (m_pGameInterface && CreateEffect_AtPosition_API) {
+        FableString fsEffect(effectName.c_str());
+        FableString fsScript(""); // Use empty script name for fire-and-forget
+        C3DVector pos = { position["x"].get<float>(), position["y"].get<float>(), position["z"].get<float>() };
+
+        // Use provided values or defaults
+        float finalAngle = angle.value_or(0.0f); // Default angle 0
+        bool finalIndependent = independent.value_or(false); // Default independent false
+        bool finalAlwaysUpdate = alwaysUpdate.value_or(false); // Default alwaysUpdate false
+
+        CScriptThing* pResultEffect = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+        if (pResultEffect) {
+            memset(pResultEffect, 0, sizeof(CScriptThing));
+            // Call API with all parameters
+            CreateEffect_AtPosition_API(m_pGameInterface, pResultEffect, fsEffect, &pos, fsScript,
+                finalAngle, finalIndependent, finalAlwaysUpdate);
+
+            // Cleanup result buffer (assuming it's just temporary)
+            if (pResultEffect->pImp.Info && pResultEffect->pImp.Info->RefCount > 0) {
+                pResultEffect->pImp.Info->RefCount--;
+            }
+            Game_free(pResultEffect);
+        }
+        else {
+            Log("!!! ERROR: CreateEffectAtPos - Failed to allocate memory for result CScriptThing!");
+        }
+    }
+    else {
+        Log("!!! ERROR: CreateEffectAtPos - API function not available!");
+    }
 }
 
 void LuaQuestState::ShowMessage(const std::string& message, float duration) {
@@ -190,8 +218,6 @@ void LuaQuestState::ShowMessageWithButtons(const std::string& message, const std
         Log("!!! ERROR: ShowMessageWithButtons - API function not available!");
     }
 }
-
-//------------------------------------------------------------------------------------------------------------------------
 
 void LuaQuestState::DeactivateQuest(const std::string& questName, unsigned int delay) {
     if (m_pGameInterface && DeactivateQuest_API) {
@@ -257,7 +283,6 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetHero() {
 
 void LuaQuestState::AddQuestRegion(const std::string& questName, const std::string& regionName) { if (m_pGameInterface && AddQuestRegion_API) { FableString fq(questName.c_str()), fr(regionName.c_str()); AddQuestRegion_API(m_pGameInterface, fq, fr); } }
 
-//WORKS
 bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameInterface && IsRegionLoaded_API) { FableString fr(regionName.c_str()); return IsRegionLoaded_API(m_pGameInterface, fr); } return false; }
 
 void LuaQuestState::ActivateQuest(const std::string& questName) { if (m_pGameInterface && ActivateQuest_API) { FableString fq(questName.c_str()); ActivateQuest_API(m_pGameInterface, fq); } }
@@ -290,7 +315,6 @@ void LuaQuestState::HeroReceiveMessageFromGuildMaster(const std::string& message
     }
 }
 
-//WORKS
 bool LuaQuestState::IsLevelLoaded(const std::string& levelName) {
     if (m_pGameInterface && IsLevelLoaded_API) {
         FableString fsLevel(levelName.c_str());
@@ -340,10 +364,8 @@ int LuaQuestState::GetTimer(int timerId) {
     return -1; // Return an invalid value on error
 }
 
-//WORKS
 void LuaQuestState::KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold) { if (m_pGameInterface && KickOffQuestStartScreen_API) { FableString fq(questName.c_str()); KickOffQuestStartScreen_API(m_pGameInterface, fq, isStory, isGold); } }
 
-//WORKS
 std::string LuaQuestState::GetActiveQuestName() { if (m_pGameInterface && GetActiveQuestName_API) { CCharString r = { 0 }; GetActiveQuestName_API(m_pGameInterface, &r); if (r.pStringData) { char* t = *(char**)r.pStringData; if (t) { std::string n(t); CCharString_Destroy(&r); return n; } } } return ""; }
 
 void LuaQuestState::Pause(float duration) {
@@ -427,68 +449,146 @@ sol::table LuaQuestState::GetAllThingsWithScriptName(const std::string& scriptNa
     sol::state_view lua(s);
     sol::table resultTable = lua.create_table();
 
-    if (!m_pGameInterface || !GetAllThingsWithScriptName_API || !GetThingWithUID_API) {
-        Log("!!! ERROR: GetAllThingsWithScriptName prerequisites (API funcs) not available!");
+    // Check prerequisites
+    if (!m_pGameInterface || !GetAllThingsWithScriptName_API) {
+        Log("!!! ERROR: GetAllThingsWithScriptName prerequisites (API func) not available!");
         return resultTable;
     }
 
     FableString fsName(scriptName.c_str());
     std::vector<CScriptThing> thingsVectorCopies;
+    // Reserve some space, API call might resize
     thingsVectorCopies.reserve(10);
 
+    // Call game API - Fills thingsVectorCopies with COPIES
     int count = GetAllThingsWithScriptName_API(m_pGameInterface, fsName.get(), &thingsVectorCopies);
-    Log("GetAllThingsWithScriptName (Internal): Found " + std::to_string(count) + " copies for '" + scriptName + "'.");
+    Log("GetAllThingsWithScriptName: API returned " + std::to_string(count) + " copies for '" + scriptName + "'.");
 
     if (count > 0) {
-        std::set<unsigned __int64> uniqueUIDs;
-
+        int luaTableIndex = 1; // Lua tables are 1-based
         for (const auto& thingCopy : thingsVectorCopies) {
-            if (thingCopy.pVTable) {
-                CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(thingCopy.pVTable);
-                tCScriptThing_GetPThingUniqueID pfnGetUID = pVTable->GetPThingUniqueID;
-                if (pfnGetUID) {
-                    unsigned __int64 uid = pfnGetUID(const_cast<CScriptThing*>(&thingCopy));
-                    uniqueUIDs.insert(uid);
-                }
-                else {
-                    Log("!!! WARNING: GetPThingUniqueID function pointer is null in vtable for a copy!");
-                }
+            // *** Extract the ACTUAL game object pointer ***
+            // The copy's pImp.Data should point to the real CGameScriptThing object
+            CScriptThing* pActualThing = nullptr;
+            if (thingCopy.pImp.Data) {
+                // The CGameScriptThing inherits CScriptThing, so the pointer should be usable
+                // as the base CScriptThing type for ref counting and IsNull.
+                // We need the pointer to the *base* CScriptThing structure that the game manages.
+                // This might involve careful casting or checking how CGameScriptThing is laid out.
+                // Let's assume for now thingCopy itself contains enough info,
+                // especially if pVTable matches the known CScriptThing vtable.
+                // OR, perhaps the API returns copies where the `CScriptThing` structure
+                // itself *is* the handle, similar to GetThingWithUID's result buffer.
+
+                // Safer Approach: Re-acquire using UID if available, otherwise try using the copy cautiously.
+                // If UIDs are definitely not involved, we must rely on the copy containing the right pointers.
+                // Let's assume the copy IS the handle we need to manage, similar to GetThingWithUID result.
+                pActualThing = const_cast<CScriptThing*>(&thingCopy); // Treat the copy itself as the temporary handle
             }
-            else {
-                Log("!!! WARNING: vTable pointer is null for a CScriptThing copy!");
+
+            if (!pActualThing) {
+                Log("!!! WARNING: Thing copy has NULL pImp.Data!");
+                continue; // Skip this one
             }
-        }
 
-        Log("... Extracted " + std::to_string(uniqueUIDs.size()) + " unique UIDs.");
-
-        int luaTableIndex = 1;
-        for (unsigned __int64 uid : uniqueUIDs) {
-            CScriptThing resultThing;
-            memset(&resultThing, 0, sizeof(CScriptThing));
-            CScriptThing* pActualThing = GetThingWithUID_API(m_pGameInterface, &resultThing, uid);
-
-            // *** CORRECTED IsNull CHECK ***
-            bool isNull = true; // Assume null initially
-            if (pActualThing != nullptr && pActualThing->pVTable != nullptr) {
+            // --- Validate the actual object ---
+            // We need to call IsNull on the *real* object interface pointer.
+            // This might require casting pActualThing->pImp.Data if that's the real implementation.
+            // Let's assume pActualThing (the copy structure) can be used for IsNull if vtable is correct.
+            bool isNull = true;
+            if (pActualThing->pVTable) { // Check the VTable pointer in the copy
                 CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pActualThing->pVTable);
-                if (pVTable->IsNull) { // Check if the function pointer itself is valid
-                    isNull = pVTable->IsNull(pActualThing); // Call IsNull via vtable
+                if (pVTable->IsNull) {
+                    try {
+                        isNull = pVTable->IsNull(pActualThing); // Call IsNull on the copy/handle
+                    }
+                    catch (...) {
+                        Log("!!! EXCEPTION during IsNull check on a copy!");
+                        isNull = true; // Assume null on exception
+                    }
                 }
                 else {
-                    Log("!!! WARNING: IsNull function pointer is null in vtable for UID " + std::to_string(uid) + " (lookup)");
+                    Log("!!! WARNING: IsNull function pointer is null in vtable for a copy!");
                 }
             }
-            // *****************************
-
-            if (!isNull) { // If it's NOT null
-                resultTable[luaTableIndex++] = pActualThing;
-            }
             else {
-                Log("... Warning: Could not find valid CScriptThing* for UID " + std::to_string(uid) + " during lookup, or it was null.");
+                Log("!!! WARNING: VTable pointer is null for a CScriptThing copy!");
             }
-        }
-        Log("... Populated Lua table with " + std::to_string(luaTableIndex - 1) + " valid CScriptThing pointers.");
-    }
+
+
+            if (!isNull) { // If the object represented by the copy/handle is valid
+                // *** Manage the reference count of the ACTUAL game object ***
+                if (pActualThing->pImp.Info) { // Check the Info block *within the copy*
+                    // Increment the game's reference count because our shared_ptr will be a new owner
+                    // IMPORTANT: This assumes pActualThing->pImp.Info points to the REAL info block.
+                    pActualThing->pImp.Info->RefCount++;
+                    // Log("    Incremented RefCount for Thing to: " + std::to_string(pActualThing->pImp.Info->RefCount));
+
+                    // *** Create shared_ptr wrapping the ACTUAL pointer/handle ***
+                    // We need a stable pointer. If the vector copy is temporary, we MUST get
+                    // the real game pointer somehow (e.g., via GetThingWithUID using UID from copy,
+                    // or if pActualThing->pImp.Data IS the stable CGameScriptThing pointer).
+                    // Let's proceed assuming pActualThing structure IS the handle, similar to GetThingWithUID result.
+                    // THIS IS RISKY if the vector memory is temporary.
+
+                    // *** SAFER ALTERNATIVE (If UIDs are extractable from copy): ***
+                    // unsigned __int64 uid = pVTable->GetPThingUniqueID(pActualThing);
+                    // CScriptThing* stablePtr = GetStablePointerViaUID(uid); // Hypothetical function using GetThingWithUID
+                    // if (stablePtr && stablePtr->pImp.Info) {
+                    //    stablePtr->pImp.Info->RefCount++;
+                    //    std::shared_ptr<CScriptThing> spThing(stablePtr, DeleterLambda);
+                    //    resultTable[luaTableIndex++] = spThing;
+                    // }
+                    // *** END SAFER ALTERNATIVE ***
+
+
+                    // --- Proceeding with the assumption the copy IS the handle (like GetThingWithUID) ---
+                    // Allocate a NEW stable copy on the heap for the shared_ptr to manage
+                    CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+                    if (!pHeapCopy) {
+                        Log("!!! ERROR: Failed to allocate heap memory for shared_ptr copy!");
+                        // Decrement the ref count we just added, as we failed to create the shared_ptr
+                        if (pActualThing->pImp.Info->RefCount > 0) pActualThing->pImp.Info->RefCount--;
+                        continue; // Skip this thing
+                    }
+                    memcpy(pHeapCopy, pActualThing, sizeof(CScriptThing)); // Copy the validated data
+
+
+                    // Create shared_ptr managing the HEAP COPY, but its deleter affects the ORIGINAL's ref count
+                    std::shared_ptr<CScriptThing> spThing(pHeapCopy, [infoPtr = pHeapCopy->pImp.Info](CScriptThing* p) { // Capture infoPtr by value
+                        // LogToFile("===== shared_ptr Deleter Called (GetAllThings Heap Copy) =====");
+                        if (infoPtr && infoPtr->RefCount > 0) { // Use captured infoPtr
+                            // Log("    Decrementing Original RefCount from " + std::to_string(infoPtr->RefCount));
+                            infoPtr->RefCount--; // Decrement ORIGINAL ref count
+                            // Log("    New Original RefCount: " + std::to_string(infoPtr->RefCount));
+                        }
+                        else if (infoPtr) {
+                            // Log("    Original RefCount is already 0.");
+                        }
+                        else {
+                            // Log("!!! Deleter Warning: Original Info block pointer was NULL!");
+                        }
+
+                        // Free the HEAP COPY memory
+                        if (p && Game_free) {
+                            Game_free(p);
+                            // Log("    Freed heap allocation for copy.");
+                        }
+                        // LogToFile("===== shared_ptr Deleter Complete (GetAllThings Heap Copy) =====");
+                        });
+
+
+                    resultTable[luaTableIndex++] = spThing; // Add shared_ptr to Lua table
+
+                }
+                else {
+                    Log("!!! WARNING: Valid Thing copy has NULL pImp.Info! Cannot manage reference count.");
+                }
+            }
+            // No 'else' needed here, invalid objects are just skipped
+        } // End loop through copies
+        Log("... Populated Lua table with " + std::to_string(luaTableIndex - 1) + " valid shared_ptrs.");
+    } // End if count > 0
 
     return resultTable;
 }
@@ -732,7 +832,6 @@ sol::object LuaQuestState::CreateObjectWithRotation(const std::string& defName, 
     return sol::make_object(lua, sol::nil);
 }
 
-//WORKS
 sol::object LuaQuestState::CreateObject(const std::string& defName, sol::table position, const std::string& scriptName, sol::this_state s) {
     sol::state_view lua(s);
     if (m_pGameInterface && CreateObject_NoRotation_API) {
@@ -785,7 +884,6 @@ sol::object LuaQuestState::CreateObject(const std::string& defName, sol::table p
     return sol::make_object(lua, sol::nil);
 }
 
-//WORKS only on Parent Quest!
 unsigned int LuaQuestState::PlaySoundOnThing(std::shared_ptr<CScriptThing> pThing, const std::string& soundName) {
     // Use .get() to get the raw pointer from the shared_ptr
     CScriptThing* pRawThing = pThing.get();
@@ -817,7 +915,6 @@ unsigned int LuaQuestState::PlaySoundOnThing(std::shared_ptr<CScriptThing> pThin
     }
 }
 
-//WORKS only on Parent Quest!
 unsigned int LuaQuestState::Play2DSound(const std::string& soundName) {
     if (m_pGameInterface && Play2DSound_API) {
         FableString fsSound(soundName.c_str());
@@ -830,7 +927,6 @@ unsigned int LuaQuestState::Play2DSound(const std::string& soundName) {
     }
 }
 
-//WORKS only on Parent Quest!
 unsigned int LuaQuestState::PlaySoundAtPos(sol::table position, const std::string& soundName) {
     if (m_pGameInterface && PlaySoundAtPos_API) {
         FableString fsSound(soundName.c_str());
@@ -927,7 +1023,6 @@ void LuaQuestState::ShowOnScreenMessageWithFont(sol::table position, const std::
     }
 }
 
-//WORKS
 void LuaQuestState::GiveHeroItem(CScriptThing* pItemThing) {
     if (m_pGameInterface && GiveHeroItem_API && pItemThing) {
         // Check if the item is valid before giving
@@ -1003,86 +1098,74 @@ bool LuaQuestState::GiveHeroTutorial(int category) {
     return false;
 }
 
-//WORKS - needs decoupling from even handles though
 void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors) {
-    // Check if the quest thread should terminate right at the start
     if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
         Log("!!! PlayCutscene aborted - Thread is terminating.");
-        return; // Exit early if the quest thread is stopping
+        return; 
     }
 
-    // Check prerequisites
     if (!m_pGameInterface || !RunCutsceneMacro_Func || !StdMap_Construct_API ||
         !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API ||
         !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free || !StartMovieSequence_API ||
-        !PauseAllNonScriptedEntities_API || !CBaseObject_Destroy_API /* Added missing check */) {
+        !PauseAllNonScriptedEntities_API || !CBaseObject_Destroy_API) {
         Log("!!! ERROR: PlayCutscene failed - one or more required API functions are not initialized!");
         return;
     }
 
     Log("--- Playing Cutscene: " + cutsceneName + " ---");
 
-    // Allocate map buffer
-    void* pMapBuffer = Game_malloc(0x24); // Size based on original code
+    void* pMapBuffer = Game_malloc(0x24);
     if (!pMapBuffer) {
         Log("!!! ERROR: Failed to allocate map buffer!");
         return;
     }
-    StdMap_Construct_API(pMapBuffer); // Construct the map
+    StdMap_Construct_API(pMapBuffer);
 
-    // Populate the actor map
     for (auto kvp : actors) {
         std::string actorName = kvp.first.as<std::string>();
         CScriptThing* actorThing = kvp.second.as<CScriptThing*>();
 
         if (!actorThing) {
             Log("!!! ERROR: PlayCutscene received a nil actor for name: " + actorName);
-            continue; // Skip nil actors
+            continue;
         }
 
-        FableString fsActorName(actorName.c_str()); // Create FableString
-        // Get map entry and assign actor
-        CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName); // Get map entry
-        CBaseObject_Assign_API(pMapEntry, actorThing); // Assign actor
+        FableString fsActorName(actorName.c_str());
+        CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName);
+        CBaseObject_Assign_API(pMapEntry, actorThing);
 
         Log("    [PlayCutscene] Actor '" + actorName + "' assigned to map.");
     }
 
-    // Set up the movie object
-    char movieObjectBuffer[16]; // Buffer size based on original code
+    char movieObjectBuffer[16];
     memset(movieObjectBuffer, 0, 16);
     auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(movieObjectBuffer);
-    CBaseObject_Construct_API(pMovieObject); // Construct movie object base
-    pMovieObject->pVTable = g_pMovieObjectVTable; // Assign vtable
+    CBaseObject_Construct_API(pMovieObject);
+    pMovieObject->pVTable = g_pMovieObjectVTable;
 
-    FableString classString("Class"); // Class string needed for API
+    FableString classString("Class");
     Log("    Starting movie sequence...");
     StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject)); // Start the sequence
 
-    // *** REMOVED NewScriptFrame_API call here ***
-
     Log("    [PlayCutscene] Pausing all non-scripted entities...");
-    PauseAllNonScriptedEntities_API(m_pGameInterface, true); // Pause entities
+    PauseAllNonScriptedEntities_API(m_pGameInterface, true);
 
-    // Run the cutscene (blocking call)
     Log("    [PlayCutscene] >>>>> ENTERING BLOCKING RunCutsceneMacro_Func for '" + cutsceneName + "' <<<<<");
-    FableString cutsceneNameStr(cutsceneName.c_str()); // Create FableString
-    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, nullptr, nullptr, false, true); // Run the cutscene
+    FableString cutsceneNameStr(cutsceneName.c_str());
+    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, nullptr, nullptr, false, true);
     Log("    [PlayCutscene] >>>>> EXITED BLOCKING RunCutsceneMacro_Func <<<<<");
 
-    // Cleanup
     Log("    [PlayCutscene] Unpausing all non-scripted entities...");
-    PauseAllNonScriptedEntities_API(m_pGameInterface, false); // Unpause entities
+    PauseAllNonScriptedEntities_API(m_pGameInterface, false);
 
-    // Destruct movie object via vtable
     typedef void(__thiscall* tMovieObject_Destructor)(void* This);
-    tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0]; // Get destructor from vtable
+    tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0];
     Log("    Destructing movie object...");
-    pfnMovieDtor(pMovieObject); // Call destructor
+    pfnMovieDtor(pMovieObject);
 
     Log("    Destructing map object...");
-    StdMap_Destroy_API(pMapBuffer); // Destruct map
-    Game_free(pMapBuffer); // Free map memory
+    StdMap_Destroy_API(pMapBuffer);
+    Game_free(pMapBuffer);
 
     Log("--- Cutscene Finished ---");
 }
@@ -1112,7 +1195,6 @@ bool LuaQuestState::IsObjectInHeroPossession(const std::string& objectDefName) {
     return false;
 }
 
-//ONLY FOR CREATED OBJECT/CREATURES IN THE SCRIPT
 std::string SafeGetDefName(CScriptThing* pThing) {
     if (!pThing || !pThing->pVTable || !CCharString_ToConstChar_API || !CCharString_Destroy) {
         return "INVALID_THING_PTR";
@@ -1135,7 +1217,6 @@ std::string SafeGetDefName(CScriptThing* pThing) {
     return "GETDEFNAME_FAILED";
 }
 
-// --- Modified GetThingWithScriptName ---
 std::shared_ptr<CScriptThing> LuaQuestState::GetThingWithScriptName(const std::string& scriptName) {
     LogToFile("===== GetThingWithScriptName START: '" + scriptName + "' =====");
 
@@ -1205,7 +1286,6 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetThingWithScriptName(const std::s
     }
 }
 
-// --- Add Diagnostic Function for Lua ---
 sol::table LuaQuestState::GetThingDebugInfo(CScriptThing* pThing, sol::this_state s) {
     sol::state_view lua(s);
     sol::table info = lua.create_table();
@@ -1274,7 +1354,6 @@ sol::table LuaQuestState::GetThingDebugInfo(CScriptThing* pThing, sol::this_stat
     return info;
 }
 
-// --- Add ReleaseThing (from previous suggestion, now with more logging) ---
 void LuaQuestState::ReleaseThing(CScriptThing* pThing) {
     LogToFile("===== ReleaseThing (Direct Pointer - No Free) START =====");
     LogCScriptThingDetails("    Input Handle", pThing);
@@ -1538,22 +1617,6 @@ sol::object LuaQuestState::CreateCreatureNearby(const std::string& defName, sol:
     return sol::make_object(lua, sol::nil);
 }
 
-//WORKS only on parent quest
-void LuaQuestState::CreateEffectAtPos(const std::string& effectName, sol::table position) {
-    if (m_pGameInterface && CreateEffect_AtPosition_API) {
-        FableString fsEffect(effectName.c_str());
-        FableString fsScript("");
-        C3DVector pos = { position["x"].get<float>(), position["y"].get<float>(), position["z"].get<float>() };
-
-        CScriptThing* pResultEffect = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-        if (pResultEffect) {
-            memset(pResultEffect, 0, sizeof(CScriptThing));
-            CreateEffect_AtPosition_API(m_pGameInterface, pResultEffect, fsEffect, &pos, fsScript, 0.0f, false, false);
-            Game_free(pResultEffect);
-        }
-    }
-}
-
 void LuaQuestState::EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled) {
     if (m_pGameInterface && EntitySetAllStategroupsEnabled_API && pThing) {
         EntitySetAllStategroupsEnabled_API(m_pGameInterface, pThing, enabled);
@@ -1796,32 +1859,24 @@ std::string LuaQuestState::GetGlobalString(const std::string& key) {
     return LuaManager::GetInstance().GetGlobalStateString(key);
 }
 
-//WORKS - careful with this
-bool LuaQuestState::NewScriptFrame() { // Renamed from Wait, removed unused parameter
+bool LuaQuestState::NewScriptFrame() {
     std::string scriptName = "UNKNOWN_SCRIPT";
     if (m_pParentHost) {
         scriptName = m_pParentHost->GetScriptName();
     }
-    // Log updated to reflect new name
-    //Log("    [NextFrame] Called by script '" + scriptName + "'. Calling YieldFrameAndWait_API...");
 
-    if (m_pGameInterface && NewScriptFrame_API) { // Use the renamed API pointer
-        NewScriptFrame_API(m_pGameInterface); // Call the renamed API pointer
+    if (m_pGameInterface && NewScriptFrame_API) { 
+        NewScriptFrame_API(m_pGameInterface);
     }
-
-    // Log updated to reflect new name
-    //Log("    [NextFrame] YieldFrameAndWait_API returned.");
 
     if (IsActiveThreadTerminating_Quest_API) {
         // Check if the current quest thread is terminating
         return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
     }
 
-    // Return true if the thread should continue, false if terminating
     return true;
 }
 
-//WORKS - decouple from event handles always
 sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::this_state s) {
     sol::state_view lua(s);
 
@@ -1982,9 +2037,7 @@ sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::
 }
 
 void LuaQuestState::SetThingPersistent(CScriptThing* pThing, bool isPersistent) {
-    // Note: CScriptThing* is passed directly to the API
     if (m_pGameInterface && SetThingPersistent_API && pThing) {
-        // Basic IsNull check before calling API
         bool isNull = true;
         if (pThing->pVTable) {
             CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pThing->pVTable);
@@ -2127,5 +2180,105 @@ int LuaQuestState::GetHeroGold() {
     else {
         Log("!!! ERROR: GetHeroGold - API function not available!");
         return -1; // Return an error indicator
+    }
+}
+
+void LuaQuestState::EntitySetThingAsEnemyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2) {
+
+    CScriptThing* pThing1 = spThing1.get();
+    CScriptThing* pThing2 = spThing2.get();
+
+    if (m_pGameInterface && EntitySetThingAsEnemyOfThing_API && pThing1 && pThing2) {
+        EntitySetThingAsEnemyOfThing_API(m_pGameInterface, pThing1, pThing2);
+    }
+    else {
+        if (!pThing1 || !pThing2) Log("!!! ERROR: EntitySetThingAsEnemyOfThing - One or both input Things are null!");
+        else Log("!!! ERROR: EntitySetThingAsEnemyOfThing - API function not available!");
+    }
+}
+
+void LuaQuestState::ChangeHeroHealthBy(float amount, bool canKill, bool showChange) {
+    if (m_pGameInterface && ChangeHeroHealthBy_API) {
+        ChangeHeroHealthBy_API(m_pGameInterface, amount, canKill, showChange);
+    }
+    else {
+        Log("!!! ERROR: ChangeHeroHealthBy - API not available!");
+    }
+}
+
+void LuaQuestState::CameraShake(float intensity, float duration) {
+    if (m_pGameInterface && CameraShake_API) {
+        CameraShake_API(m_pGameInterface, intensity, duration);
+    }
+    else {
+        Log("!!! ERROR: CameraShake - API not available!");
+    }
+}
+
+bool LuaQuestState::GetHeroHasMarried() {
+    if (m_pGameInterface && GetHeroHasMarried_API) {
+        return GetHeroHasMarried_API(m_pGameInterface);
+    }
+    Log("!!! ERROR: GetHeroHasMarried - API not available!");
+    return false;
+}
+
+bool LuaQuestState::GetHeroHasMurderedWife() {
+    if (m_pGameInterface && GetHeroHasMurderedWife_API) {
+        return GetHeroHasMurderedWife_API(m_pGameInterface);
+    }
+    Log("!!! ERROR: GetHeroHasMurderedWife - API not available!");
+    return false;
+}
+
+int LuaQuestState::GetHeroRenownLevel() {
+    if (m_pGameInterface && GetHeroRenownLevel_API) {
+        return GetHeroRenownLevel_API(m_pGameInterface);
+    }
+    Log("!!! ERROR: GetHeroRenownLevel - API not available!");
+    return -1; // Indicate error
+}
+
+int LuaQuestState::GetHeroTitle() {
+    if (m_pGameInterface && GetHeroTitle_API) {
+        // Cast the enum return value directly to int for Lua
+        return static_cast<int>(GetHeroTitle_API(m_pGameInterface));
+    }
+    Log("!!! ERROR: GetHeroTitle - API not available!");
+    return -1; // Indicate error (assuming -1 is not a valid title ID)
+}
+
+sol::object LuaQuestState::MsgOnHeroCastSpell(sol::this_state s) {
+    sol::state_view lua(s);
+    if (m_pGameInterface && MsgOnHeroCastSpell_API) {
+        EHeroAbility abilityCasted = HERO_ABILITY_NULL; // Initialize output parameter
+        bool messageTriggered = MsgOnHeroCastSpell_API(m_pGameInterface, &abilityCasted);
+        if (messageTriggered) {
+            // If the message is true, return the ability ID that was cast
+            return sol::make_object(lua, static_cast<int>(abilityCasted));
+        }
+        else {
+            // If the message is false, return nil
+            return sol::make_object(lua, sol::nil);
+        }
+    }
+    Log("!!! ERROR: MsgOnHeroCastSpell - API not available!");
+    return sol::make_object(lua, sol::nil); // Return nil on error
+}
+
+void LuaQuestState::GiveHeroAbility(int abilityId, bool give) {
+    if (m_pGameInterface && GiveHeroAbility_API) {
+        // Cast the int from Lua back to the EHeroAbility enum
+        EHeroAbility ability = static_cast<EHeroAbility>(abilityId);
+        // Check if the casted value is within the valid range (optional but safer)
+        if (ability >= HERO_ABILITY_NULL && ability < MAX_NUMBER_OF_HERO_ABILITIES) {
+            GiveHeroAbility_API(m_pGameInterface, ability, give);
+        }
+        else {
+            Log("!!! ERROR: GiveHeroAbility - Invalid Ability ID provided: " + std::to_string(abilityId));
+        }
+    }
+    else {
+        Log("!!! ERROR: GiveHeroAbility - API not available!");
     }
 }

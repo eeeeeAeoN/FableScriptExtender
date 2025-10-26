@@ -130,7 +130,42 @@ enum ETutorialCategory : __int32
 enum ETextGroupSelectionMethod; 
 enum EMorality; 
 enum EHeroTrainableStatType;
-enum EHeroTitle;
+enum EHeroTitle : __int32
+{
+    TITLE_NONE = 0x0,
+    TITLE_REAPER = 0x1,
+    TITLE_SHADOWHUNTER = 0x2,
+    TITLE_MALEFICUS = 0x3,
+    TITLE_DEATHBRINGER = 0x4,
+    TITLE_ASSASSIN = 0x5,
+    TITLE_NECROMANCER = 0x6,
+    TITLE_AVATAR = 0x7,
+    TITLE_PILGRIM = 0x8,
+    TITLE_LIBERATOR = 0x9,
+    TITLE_PALADIN = 0xA,
+    TITLE_DRUID = 0xB,
+    TITLE_RANGER = 0xC,
+    TITLE_RUNEMASTER = 0xD,
+    TITLE_HOOD = 0xE,
+    TITLE_GLADIATOR = 0xF,
+    TITLE_SABRE = 0x10,
+    TITLE_ARROWDODGER = 0x11,
+    TITLE_PIEMASTER = 0x12,
+    TITLE_CHICKEN_CHASER = 0x13,
+    TITLE_ARSEFACE = 0x14,
+    TITLE_JACK = 0x15,
+    TITLE_MAZE = 0x16,
+    TITLE_SCARLET_ROBE = 0x17,
+    TITLE_SCYTHE = 0x18,
+    TITLE_THUNDER = 0x19,
+    TITLE_WHISPER = 0x1A,
+    TITLE_TWINBLADE = 0x1B,
+    TITLE_BRIAR_ROSE = 0x1C,
+    TITLE_LADY_GREY = 0x1D,
+    TITLE_GUILDMASTER = 0x1E,
+    TITLE_SCORPION_SLAYER = 0x1F,
+    TITLE_DEATH_BRINGER = 0x20
+};
 enum EGameAction;
 enum EMiniGameType;
 enum ECameraOp; 
@@ -153,7 +188,30 @@ enum EOpinionDeedType;
 enum EOpinionReactionType; 
 enum EMusicSetType; 
 enum EScriptAIPriority;
-enum EHeroAbility;
+enum EHeroAbility : __int32
+{
+    HERO_ABILITY_NULL = 0x0,
+    HERO_ABILITY_FORCE_PUSH = 0x1,
+    HERO_ABILITY_TIME_SPELL = 0x2,
+    HERO_ABILITY_ENFLAME_SPELL = 0x3,
+    HERO_ABILITY_PHYSICAL_SHIELD_SPELL = 0x4,
+    HERO_ABILITY_TURNCOAT_SPELL = 0x5,
+    HERO_ABILITY_DRAIN_LIFE_SPELL = 0x6,
+    HERO_ABILITY_RAISE_DEAD_SPELL = 0x7,
+    HERO_ABILITY_BERSERK = 0x8,
+    HERO_ABILITY_DOUBLE_STRIKE = 0x9,
+    HERO_ABILITY_SUMMON_SPELL = 0xA,
+    HERO_ABILITY_LIGHTNING_SPELL = 0xB,
+    HERO_ABILITY_BATTLE_CHARGE = 0xC,
+    HERO_ABILITY_ASSASSIN_RUSH = 0xD,
+    HERO_ABILITY_HEAL_LIFE_SPELL = 0xE,
+    HERO_ABILITY_GHOST_SWORD_SPELL = 0xF,
+    HERO_ABILITY_FIREBALL_SPELL = 0x10,
+    HERO_ABILITY_MULTI_ARROW = 0x11,
+    HERO_ABILITY_DIVINE_WRATH_SPELL = 0x12,
+    HERO_ABILITY_UNHOLY_POWER_SPELL = 0x13,
+    MAX_NUMBER_OF_HERO_ABILITIES = 0x14 // Keep this for range checking
+};
 enum EClothingCoversArea; 
 enum EScriptingStateGroups; 
 enum EMusicSetType : __int32
@@ -351,8 +409,8 @@ typedef void(__thiscall* tGiveHeroWeapon)(CGameScriptInterfaceBase* This, const 
 typedef void(__thiscall* tSetWeaponAsHerosActiveWeapon)(CGameScriptInterfaceBase* This, const CCharString* pWeaponDefName);
 typedef void(__thiscall* tGiveHeroItem)(CGameScriptInterfaceBase* This, const CScriptThing* pItemThing);
 typedef bool(__thiscall* tGiveHeroItemsFromContainer)(CGameScriptInterfaceBase* This, const CScriptThing* pContainerThing, bool bShowUI);
-typedef CScriptThing* (__thiscall* tCreateEffect1)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const C3DVector* pPosition, const CCharString* pScriptName, float lifetime, bool b1, bool b2);
-typedef CScriptThing* (__thiscall* tCreateEffect2)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const CScriptThing* pOnThing, const CCharString* pBoneName, const CCharString* pScriptName, bool b1, bool b2);
+typedef CScriptThing* (__thiscall* tCreateEffectAtPosition)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const C3DVector* pPosition, const CCharString* pScriptName, float angle,bool independent_object, bool always_update);
+typedef CScriptThing* (__thiscall* tCreateEffectOnThing)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const CScriptThing* pOnThing, const CCharString* pBoneName, const CCharString* pScriptName, bool independent_object, bool always_update);
 typedef CScriptThing* (__thiscall* tCreateLight)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, const CRGBColour* pColour, const CCharString* pScriptName, float f1, float f2, bool b1);
 typedef CScriptThing* (__thiscall* tCreateExperienceOrb)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, int amount);
 typedef CScriptThing* (__thiscall* tCreateExplosion)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
@@ -1160,7 +1218,6 @@ typedef void(__thiscall* tAddGossipFactions1)(CGameScriptInterfaceBase* This, CC
 typedef void(__thiscall* tAddGossipFactions2)(CGameScriptInterfaceBase* This, CCharString category, CCharString faction);
 typedef void(__thiscall* tSetTrapAsActive)(CGameScriptInterfaceBase* This, const CScriptThing* pTrap, bool bIsActive);
 
-//-----EXTERNS-----
 extern tDestructor           Destructor_API;
 extern tError                Error_API;
 extern tTraceMessage         TraceMessage_API;
@@ -1536,8 +1593,8 @@ extern tSetQuestAsPersistent SetQuestAsPersistent_API;
 extern tGetExclusiveQuestScriptName GetExclusiveQuestScriptName_API;
 extern tRemoveQuestCardFromGuild RemoveQuestCardFromGuild_API;
 extern tRemoveQuestCardFromHero RemoveQuestCardFromHero_API;
-extern tCreateEffect1        CreateEffect_AtPosition_API;
-extern tCreateEffect2        CreateEffect_OnThing_API;
+extern tCreateEffectAtPosition CreateEffect_AtPosition_API;
+extern tCreateEffectOnThing    CreateEffect_OnThing_API;
 extern tCreateLight          CreateLight_API;
 extern tCreateExperienceOrb  CreateExperienceOrb_API;
 extern tCreateExplosion      CreateExplosion_API;
