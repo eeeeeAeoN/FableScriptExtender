@@ -92,12 +92,31 @@ void LuaQuestState::Log(const std::string& message) {
 }
 
 void LuaQuestState::CreateThread(const std::string& luaFunctionName, sol::table args) {
-    if (!m_pParentHost) return;
+    if (!m_pParentHost) {
+        return;
+    }
 
-    std::string regionName = args.get_or("region", std::string("Class"));
-    sol::variadic_args lua_args = args["args"];
+    std::string regionName = "Class"; 
+    std::vector<sol::object> threadArgsVec;
 
-    m_pParentHost->CreateThread(luaFunctionName, regionName, lua_args);
+    if (args.valid() && args.get_type() == sol::type::table) {
+
+        regionName = args.get_or("region", std::string("Class"));
+
+        sol::object argsForThreadObj = args["args"];
+        if (argsForThreadObj.valid() && argsForThreadObj.get_type() != sol::type::lua_nil) {
+            if (argsForThreadObj.is<sol::table>()) {
+                sol::table threadArgsTable = argsForThreadObj.as<sol::table>();
+                for (size_t i = 1; i <= threadArgsTable.size(); ++i) {
+                    threadArgsVec.push_back(threadArgsTable[i]);
+                }
+            }
+            else {
+                threadArgsVec.push_back(argsForThreadObj);
+            }
+        }
+    }
+    m_pParentHost->CreateThread(luaFunctionName, regionName, threadArgsVec);
 }
 
 void LuaQuestState::CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName,

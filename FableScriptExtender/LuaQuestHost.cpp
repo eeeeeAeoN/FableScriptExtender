@@ -78,7 +78,7 @@ void LuaQuestHost::Main() {
     }
 }
 
-void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName, sol::variadic_args args) {
+void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName, const std::vector<sol::object>& args) {
     if (m_threadCount >= MAX_QUEST_THREADS) {
         LogToFile("!!! ERROR: Max threads reached for '" + m_scriptName + "'");
         return;
@@ -86,10 +86,11 @@ void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::s
     int threadIndex = m_threadCount++;
     m_threadFunctions[threadIndex] = luaFunctionName;
 
-    m_threadArgs[threadIndex] = std::vector<sol::object>(args.begin(), args.end());
+    // *** Directly assign the vector ***
+    m_threadArgs[threadIndex] = args; // Assign the vector directly
 
     std::string logMessage = "    Thread '" + luaFunctionName + "' registered in slot #" + std::to_string(threadIndex) + " for region '" + regionName + "'";
-    if (args.size() > 0) {
+    if (!args.empty()) { // Check if the vector is empty
         logMessage += " with " + std::to_string(args.size()) + " argument(s).";
     }
 

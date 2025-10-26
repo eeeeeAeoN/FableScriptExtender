@@ -36,7 +36,7 @@ public:
 
     void SetMasterData(CScriptDataBase* pdata);
 
-    void CreateThread(const std::string& luaFunctionName, const std::string& regionName, sol::variadic_args args);
+    void CreateThread(const std::string& luaFunctionName, const std::string& regionName, const std::vector<sol::object>& args);
 
     template<int N> void ThreadRunner();
 
