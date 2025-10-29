@@ -41,7 +41,12 @@ void LuaManager::Initialize() {
 
     auto cscriptThing_type = m_lua.new_usertype<CScriptThing>("CScriptThing",sol::no_constructor);
 
-    cscriptThing_type["SpeakAndWait"] = sol::overload([&](CScriptThing* pMe, const std::string& key) {m_entityAPI.SpeakAndWait(pMe, key);},[&](CScriptThing* pMe, const std::string& key, int method) {m_entityAPI.SpeakAndWait(pMe, key, method);});
+    cscriptThing_type["AcquireControl"] = [&](CScriptThing* pMe) { m_entityAPI.AcquireControl(pMe); };
+    cscriptThing_type["ReleaseControl"] = [&]() { m_entityAPI.ReleaseControl(); };
+    cscriptThing_type["IsPerformingScriptTask"] = [&]() {return m_entityAPI.IsPerformingScriptTask(); };
+
+    cscriptThing_type["SpeakAndWait"] = sol::overload([&](CScriptThing* pMe, const std::string& key) { m_entityAPI.SpeakAndWait(pMe, key, GROUP_SELECT_RANDOM_NO_REPEAT); },[&](CScriptThing* pMe, const std::string& key, int method) { m_entityAPI.SpeakAndWait(pMe, key, method); });
+    cscriptThing_type["GainControlAndSpeak"] = sol::overload([&](CScriptThing* pMe, const std::string& key) {m_entityAPI.SpeakAndWait(pMe, key);},[&](CScriptThing* pMe, const std::string& key, int method) {m_entityAPI.SpeakAndWait(pMe, key, method);});
     cscriptThing_type["IsTalkedToByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsTalkedToByHero(pMe); };
     cscriptThing_type["IsKilledByHero"] = [&](CScriptThing* pMe) { return m_entityAPI.IsKilledByHero(pMe); };
     cscriptThing_type["SpeakAndWait"] = [&](CScriptThing* pMe, const std::string& dialogueKey) { m_entityAPI.SpeakAndWait(pMe, dialogueKey); };
@@ -73,7 +78,6 @@ void LuaManager::Initialize() {
     cscriptThing_type["Wait"] = [&](CScriptThing* pMe, float seconds) {m_entityAPI.Wait(pMe, seconds);};
     cscriptThing_type["IsAlive"] = [&](CScriptThing* pMe) {return m_entityAPI.IsAlive(pMe);};
     cscriptThing_type["IsDead"] = [&](CScriptThing* pMe) {return m_entityAPI.IsDead(pMe);};
-    cscriptThing_type["IsPerformingScriptTask"] = [&](CScriptThing* pMe) {return m_entityAPI.IsPerformingScriptTask(pMe);};
     cscriptThing_type["FollowThing"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, float distance, bool avoidObstacles) {
         m_entityAPI.FollowThing(pMe, target, distance, avoidObstacles);
         };
@@ -120,6 +124,82 @@ void LuaManager::Initialize() {
         catch (...) { /* Exception Log */ return false; }
         };
 
+    cscriptThing_type["MoveToThing_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, float radius, sol::optional<int> moveType) {
+        m_entityAPI.MoveToThing_NonBlocking(pMe, target, radius, moveType.value_or(ENTITY_MOVE_WALK));
+        };
+    cscriptThing_type["PlayAnimation_NonBlocking"] = [&](CScriptThing* pMe, const std::string& animName, sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking) {
+        m_entityAPI.PlayAnimation_NonBlocking(pMe, animName, stayOnLastFrame, allowLooking);
+        };
+    cscriptThing_type["PlayLoopingAnimation_NonBlocking"] = [&](CScriptThing* pMe, const std::string& animName, int loopCount, sol::optional<bool> useMovement, sol::optional<bool> allowLooking) {
+        m_entityAPI.PlayLoopingAnimation_NonBlocking(pMe, animName, loopCount, useMovement, allowLooking);
+        };
+    cscriptThing_type["PlayCombatAnimation_NonBlocking"] = [&](CScriptThing* pMe, const std::string& animName, sol::optional<bool> allowLooking) {
+        m_entityAPI.PlayCombatAnimation_NonBlocking(pMe, animName, allowLooking);
+        };
+    cscriptThing_type["MoveToPosition_NonBlocking"] = [&](CScriptThing* pMe, sol::table pos, float radius, sol::optional<int> moveType) {
+        m_entityAPI.MoveToPosition_NonBlocking(pMe, pos, radius, moveType.value_or(ENTITY_MOVE_WALK));
+        };
+    cscriptThing_type["FollowThing_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, float distance, bool avoidObstacles) {
+        m_entityAPI.FollowThing_NonBlocking(pMe, target, distance, avoidObstacles);
+        };
+    cscriptThing_type["ClearCommands_NonBlocking"] = [&](CScriptThing* pMe) {
+        m_entityAPI.ClearCommands_NonBlocking(pMe);
+        };
+    cscriptThing_type["StopFollowingThing_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target) {
+        m_entityAPI.StopFollowingThing_NonBlocking(pMe, target);
+        };
+    cscriptThing_type["MoveToAndPickUpGenericBox_NonBlocking"] = [&](CScriptThing* pMe, CScriptThing* pBox, sol::optional<int> moveType, sol::optional<bool> avoidObstacles) {
+        m_entityAPI.MoveToAndPickUpGenericBox_NonBlocking(pMe, pBox, moveType.value_or(ENTITY_MOVE_WALK), avoidObstacles);
+        };
+    cscriptThing_type["DropGenericBox_NonBlocking"] = [&](CScriptThing* pMe) {
+        m_entityAPI.DropGenericBox_NonBlocking(pMe);
+        };
+    cscriptThing_type["FollowPreCalculatedRoute_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& route, sol::optional<int> moveType, sol::optional<bool> avoidObstacles, sol::optional<bool> ignorePathPref) {
+        m_entityAPI.FollowPreCalculatedRoute_NonBlocking(pMe, route, moveType.value_or(ENTITY_MOVE_WALK), avoidObstacles, ignorePathPref);
+        };
+    cscriptThing_type["IsFollowActionRunning_NonBlocking"] = [&](CScriptThing* pMe, sol::object target) -> bool {
+        return m_entityAPI.IsFollowActionRunning_NonBlocking(pMe, target);
+        };
+    cscriptThing_type["Wait_NonBlocking"] = [&](CScriptThing* pMe, float seconds) {
+        m_entityAPI.Wait_NonBlocking(pMe, seconds);
+        };
+    cscriptThing_type["WaitForEntityToFinishPerformingTasks_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& targetEntity) {
+        m_entityAPI.WaitForEntityToFinishPerformingTasks_NonBlocking(pMe, targetEntity);
+        };
+    cscriptThing_type["ClearAllActions_NonBlocking"] = [&](CScriptThing* pMe) {
+        m_entityAPI.ClearAllActions_NonBlocking(pMe);
+        };
+    cscriptThing_type["ClearAllActionsIncludingLoopingAnimations_NonBlocking"] = [&](CScriptThing* pMe) {
+        m_entityAPI.ClearAllActionsIncludingLoopingAnimations_NonBlocking(pMe);
+        };
+    cscriptThing_type["UnsheatheWeapons_NonBlocking"] = [&](CScriptThing* pMe) {
+        m_entityAPI.UnsheatheWeapons_NonBlocking(pMe);
+        };
+    cscriptThing_type["SummonerLightningOrbAttackTarget_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target) {
+        m_entityAPI.SummonerLightningOrbAttackTarget_NonBlocking(pMe, target);
+        };
+    cscriptThing_type["FireProjectileWeaponAtTarget_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target) {
+        m_entityAPI.FireProjectileWeaponAtTarget_NonBlocking(pMe, target);
+        };
+    cscriptThing_type["Speak_Blocking"] = sol::overload(
+        // Version with default parameters matching SpeakAndWait's typical use
+        [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key) {
+            m_entityAPI.Speak_Blocking(pMe, target, key, GROUP_SELECT_RANDOM_NO_REPEAT, false, true, false);
+        },
+        // Version allowing Lua to specify selection method
+        [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key, int method) {
+            m_entityAPI.Speak_Blocking(pMe, target, key, method, false, true, false);
+        },
+        // Full version exposing all parameters
+        [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key, int method, bool listen, bool sound2D, bool overFade) {
+            m_entityAPI.Speak_Blocking(pMe, target, key, method, listen, sound2D, overFade);
+        }
+    );
+    cscriptThing_type["Converse_NonBlocking"] = [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key) {
+        m_entityAPI.Converse_NonBlocking(pMe, target, key);
+        };
+
+
     auto questState_type = m_lua.new_usertype<LuaQuestState>("Quest", sol::constructors<LuaQuestState(LuaQuestHost*, CGameScriptInterfaceBase*)>());
 
     questState_type["Log"] = &LuaQuestState::Log;
@@ -144,7 +224,6 @@ void LuaManager::Initialize() {
     questState_type["Pause"] = &LuaQuestState::Pause;
     questState_type["PlayCutscene"] = &LuaQuestState::PlayCutscene;
     questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
-    questState_type["PauseAllNonScriptedEntities"] = &LuaQuestState::PauseAllNonScriptedEntities;
     questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
     questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;
     questState_type["SetCreatureGeneratorsEnabled"] = &LuaQuestState::SetCreatureGeneratorsEnabled;
@@ -166,7 +245,6 @@ void LuaManager::Initialize() {
     questState_type["SetThingHasInformation"] = &LuaQuestState::SetThingHasInformation;
     questState_type["EntitySetFacingAngleTowardsThing"] = &LuaQuestState::EntitySetFacingAngleTowardsThing;
     questState_type["GiveHeroYesNoQuestion"] = &LuaQuestState::GiveHeroYesNoQuestion;
-    questState_type["MsgIsQuestionAnsweredYesOrNo"] = &LuaQuestState::MsgIsQuestionAnsweredYesOrNo;
     questState_type["TakeObjectFromHero"] = &LuaQuestState::TakeObjectFromHero;
     questState_type["GiveHeroGold"] = &LuaQuestState::GiveHeroGold;
     questState_type["GiveHeroMorality"] = &LuaQuestState::GiveHeroMorality;
@@ -255,6 +333,40 @@ void LuaManager::Initialize() {
     questState_type["GetHeroTitle"] = &LuaQuestState::GetHeroTitle;
     questState_type["MsgOnHeroCastSpell"] = &LuaQuestState::MsgOnHeroCastSpell;
     questState_type["GiveHeroAbility"] = &LuaQuestState::GiveHeroAbility;
+
+    questState_type["PauseAllNonScriptedEntities"] = &LuaQuestState::PauseAllNonScriptedEntities;
+    questState_type["StartMovieSequence"] = &LuaQuestState::StartMovieSequence;
+    questState_type["EndMovieSequence"] = &LuaQuestState::EndMovieSequence;
+    questState_type["StartAmbientConversation"] = sol::overload(
+        // Version with just speaker and listener (defaults soundIn2D=false, playDuringCutscene=false)
+        [&](LuaQuestState& self, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener) {
+            return self.StartAmbientConversation(speaker, listener, sol::nullopt, sol::nullopt);
+        },
+        // Full version
+        &LuaQuestState::StartAmbientConversation
+    );
+
+    questState_type["AddLineToConversation"] = sol::overload(
+        // Version WITHOUT the subtitle flag (defaults to showSubtitle=true)
+        [&](LuaQuestState& self, int convoID, const std::string& key, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener) {
+            self.AddLineToConversation(convoID, key, speaker, listener, sol::nullopt);
+        },
+        // Full version WITH the subtitle flag
+        [&](LuaQuestState& self, int convoID, const std::string& key, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener, bool showSubtitle) {
+            self.AddLineToConversation(convoID, key, speaker, listener, showSubtitle);
+        }
+    );
+
+    questState_type["IsConversationActive"] = &LuaQuestState::IsConversationActive;
+
+    questState_type["RemoveConversation"] = sol::overload(
+        // Version without optional cutoff bool (defaults to false)
+        [&](LuaQuestState& self, int convoID) {
+            self.RemoveConversation(convoID, sol::nullopt);
+        },
+        // Full version
+        &LuaQuestState::RemoveConversation
+    );
 
     m_lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 

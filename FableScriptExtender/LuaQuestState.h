@@ -76,8 +76,7 @@ public:
     void EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName);
     void SetThingHasInformation(CScriptThing* pThing, bool hasInfo);
     void EntitySetFacingAngleTowardsThing(CScriptThing* pThing, CScriptThing* pTarget);
-    void GiveHeroYesNoQuestion(const std::string& question, const std::string& yes, const std::string& no);
-    int  MsgIsQuestionAnsweredYesOrNo();
+    int GiveHeroYesNoQuestion(const std::string& question, const std::string& button1, const std::string& button2, const std::string& button3);
     void TakeObjectFromHero(const std::string& objectDefName);
     void GiveHeroGold(int amount);
     void GiveHeroMorality(float amount);
@@ -122,8 +121,8 @@ public:
     bool GetHeroHasMurderedWife();
     int GetHeroRenownLevel();
     int GetHeroTitle(); // Returns int (enum value)
-    sol::object MsgOnHeroCastSpell(sol::this_state s); // Returns ability ID or nil
-    void GiveHeroAbility(int abilityId, bool give); // Use int for ability ID
+    sol::object MsgOnHeroCastSpell(sol::this_state s); 
+    void GiveHeroAbility(int abilityId, bool give); 
 
     std::shared_ptr<CScriptThing> GetHero();
     std::shared_ptr<CScriptThing> GetThingWithScriptName(const std::string& scriptName);
@@ -157,11 +156,22 @@ public:
     void LogReceivedPointer(CScriptThing* pThing, const std::string& context);
     sol::object CallParentFunction(const std::string& functionName, sol::variadic_args args, sol::this_state s);
 
+    void StartMovieSequence();
+    void EndMovieSequence();
+
+    int StartAmbientConversation(const std::shared_ptr<CScriptThing>& spSpeaker, const std::shared_ptr<CScriptThing>& spListener,
+        sol::optional<bool> soundIn2D, sol::optional<bool> playDuringCutscene);
+    void AddLineToConversation(int conversationID, const std::string& textKey, const std::shared_ptr<CScriptThing>& spSpeaker,
+        const std::shared_ptr<CScriptThing>& spListener, sol::optional<bool> showSubtitle);
+    bool IsConversationActive(int conversationID);
+    void RemoveConversation(int conversationID, sol::optional<bool> cutOffSpeech);
+
 private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
     std::map<std::string, std::variant<bool, int, std::string>> m_state;
     std::mutex m_stateMutex; 
+    CScriptGameResourceObjectMovieBase* m_pCurrentMovieHandle = nullptr;
 
     struct BindingInfo {
         std::string entityName;

@@ -443,8 +443,7 @@ typedef void(__thiscall* tCSGrost_SpeakWithID)(void* This, const CScriptThing* p
 typedef void(__thiscall* tCSGrost_AskHeroQuestion)(void* This, const CScriptThing* pHero, const char* questionKey, const CCharString* pOption1, const CCharString* pOption2, const CCharString* pOption3, bool b1, bool b2);
 typedef void(__thiscall* tCSGrost_Converse)(void* This, const CScriptGameResourceObjectScriptedThingBase* pOther, const char* dialogueKey);
 typedef void(__thiscall* tCSGrost_PerformExpression)(void* This, const CScriptThing* pTarget, const CCharString* pExpressionName);
-typedef void(__thiscall* tCSGrost_PlayAnimation)(
-    /*struct CScriptGameResourceObjectScriptedThing **/ void* This, // Index 18 (offset 0x48)
+typedef void(__thiscall* tCSGrost_PlayAnimation)(void* This,
     const CCharString* anim,
     bool stay_on_last_frame,
     CTCScriptedControl* overwrite_existing_actions, // Correct type
@@ -482,7 +481,7 @@ typedef void(__thiscall* tCSGrost_MoveToAndPickUpGenericBox)(
     void* This,
     CScriptThing* pBox,
     EScriptEntityMoveType moveType,
-    BOOL avoid_dynamic_obstacles // Changed name and type (BOOL is usually int)
+    BOOL avoid_dynamic_obstacles
     );
 typedef void(__thiscall* tCSGrost_DropGenericBox)(void* This);
 typedef void(__thiscall* tCSGrost_UnsheatheWeapons)(void* This);

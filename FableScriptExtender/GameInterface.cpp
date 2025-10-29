@@ -1308,7 +1308,6 @@ void InitializeGameInterface(CGameScriptInterfaceBase* pInterface) {
     EndCutFade_API = (tEndCutFade)pVTable[377]; // 0x5E4
     EndLetterBox_API = (tEndLetterBox)pVTable[378]; // 0x5E8
     PauseAllNonScriptedEntities_API = (tPauseAllNonScriptedEntities)pVTable[379]; // 0x5EC
-    PauseAllNonScriptedEntities_API = (tPauseAllNonScriptedEntities)pVTable[379]; // 0x5EC
     PauseAllEntities_API = (tPauseAllEntities)pVTable[380]; // 0x5F0
     SetAllowScreenFadingOnNextRegionChange_API = (tSetAllowScreenFadingOnNextRegionChange)pVTable[381]; // 0x5F4
     SetAllowScreenFadingIfAlreadyFaded_API = (tSetAllowScreenFadingIfAlreadyFaded)pVTable[382]; // 0x5F8

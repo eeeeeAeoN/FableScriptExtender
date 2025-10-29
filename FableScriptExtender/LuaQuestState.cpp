@@ -1574,16 +1574,59 @@ void LuaQuestState::EntitySetFacingAngleTowardsThing(CScriptThing* pThing, CScri
     if (m_pGameInterface && EntitySetFacingAngleTowardsThing_API && pThing && pTarget) EntitySetFacingAngleTowardsThing_API(m_pGameInterface, pThing, pTarget, false);
 }
 
-void LuaQuestState::GiveHeroYesNoQuestion(const std::string& question, const std::string& yes, const std::string& no) {
-    if (m_pGameInterface && GiveHeroYesNoQuestion_API) {
-        FableString fsQ(question.c_str()), fsY(yes.c_str()), fsN(no.c_str()), fsEmpty("");
-        GiveHeroYesNoQuestion_API(m_pGameInterface, fsQ, fsY, fsN, fsEmpty, true);
-    }
-}
+int LuaQuestState::GiveHeroYesNoQuestion(const std::string& question, const std::string& button1, const std::string& button2, const std::string& button3) {
+    Log("--- GiveHeroYesNoQuestion_Blocking START ---");
+    Log("    Question: " + question);
+    Log("    Button 1: " + button1);
+    Log("    Button 2: " + button2);
+    Log("    Button 3: " + button3);
 
-int LuaQuestState::MsgIsQuestionAnsweredYesOrNo() {
-    if (m_pGameInterface && MsgIsQuestionAnsweredYesOrNo_API) return MsgIsQuestionAnsweredYesOrNo_API(m_pGameInterface);
-    return -1;
+    // 1. Check prerequisites - ***Ensure IsActiveThreadTerminating_API is checked***
+    if (!m_pGameInterface || !GiveHeroYesNoQuestion_API || !MsgIsQuestionAnsweredYesOrNo_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API) { // <--- Added check for IsActiveThreadTerminating_API
+        Log("!!! ERROR: GiveHeroYesNoQuestion_Blocking - Prerequisites not met (API functions missing, including IsActiveThreadTerminating_API)!");
+        Log("--- GiveHeroYesNoQuestion_Blocking END (Failure: API Missing) ---");
+        return -1; // Return error code
+    }
+
+    // 2. Prepare FableStrings
+    FableString fsQ(question.c_str());
+    FableString fsB1(button1.c_str());
+    FableString fsB2(button2.c_str());
+    FableString fsB3(button3.c_str());
+
+    // 3. Call the API to display the question
+    Log("    Calling GiveHeroYesNoQuestion_API...");
+    GiveHeroYesNoQuestion_API(m_pGameInterface, fsQ, fsB1, fsB2, fsB3, true);
+    Log("    Question UI should now be displayed.");
+
+    // 4. Enter the BLOCKING wait loop
+    Log("    Entering blocking wait loop for player answer...");
+    int result = -1;
+    int waitFrames = 0;
+    while (result < 0) {
+        NewScriptFrame(); // Yield (calls NewScriptFrame_API internally)
+        waitFrames++;
+
+        // --- USE IsActiveThreadTerminating_API ---
+        // Use the same termination check as Speak_Blocking and SpeakAndWait
+        if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) { // <--- Corrected Check
+            Log("!!! WARNING: GiveHeroYesNoQuestion_Blocking - Script thread terminated via IsActiveThreadTerminating_API during wait loop (waited " + std::to_string(waitFrames) + " frames).");
+            // --- END CORRECTION ---
+            result = -1;
+            break;
+        }
+
+        result = MsgIsQuestionAnsweredYesOrNo_API(m_pGameInterface);
+        // Loop continues while result is -1
+    }
+
+    // 5. Return the result
+    if (result != -1) {
+        Log("    Player answered: " + std::to_string(result) + " (0=Btn1, 1=Btn2, 2=Btn3) after " + std::to_string(waitFrames) + " frames.");
+    }
+
+    Log("--- GiveHeroYesNoQuestion_Blocking END ---");
+    return result; // Returns 0, 1, 2, or -1 (Error/Terminated)
 }
 
 void LuaQuestState::TakeObjectFromHero(const std::string& objectDefName) {
@@ -2300,4 +2343,192 @@ void LuaQuestState::GiveHeroAbility(int abilityId, bool give) {
     else {
         Log("!!! ERROR: GiveHeroAbility - API not available!");
     }
+}
+
+void LuaQuestState::StartMovieSequence() {
+    Log("--- Starting Movie Sequence ---");
+
+    // Check prerequisites
+    if (!m_pGameInterface || !StartMovieSequence_API || !CBaseObject_Construct_API || !g_pMovieObjectVTable || !Game_malloc) {
+        Log("!!! ERROR: StartMovieSequence - Prerequisites not met (API functions, VTable, or malloc missing)!");
+        return;
+    }
+
+    // Check if a sequence is already running
+    if (m_pCurrentMovieHandle) {
+        Log("!!! WARNING: StartMovieSequence called while a sequence is already active. Ignoring.");
+        return;
+    }
+
+    // 1. Allocate memory for the handle ON THE HEAP
+    m_pCurrentMovieHandle = static_cast<CScriptGameResourceObjectMovieBase*>(Game_malloc(sizeof(CScriptGameResourceObjectMovieBase)));
+    if (!m_pCurrentMovieHandle) {
+        Log("!!! ERROR: StartMovieSequence - Failed to malloc movie handle!");
+        return;
+    }
+    memset(m_pCurrentMovieHandle, 0, sizeof(CScriptGameResourceObjectMovieBase)); // Zero it out
+
+    // 2. Construct the base object part
+    CBaseObject_Construct_API(m_pCurrentMovieHandle);
+
+    // 3. Set the VTable and initialize pImp (like in SpeakAndWait)
+    m_pCurrentMovieHandle->pVTable = g_pMovieObjectVTable;
+    m_pCurrentMovieHandle->pImp.Data = nullptr;
+    m_pCurrentMovieHandle->pImp.Info = nullptr;
+
+    // 4. Call the game API to start the sequence
+    FableString classStr("Class"); // Or determine if another banner text is needed
+    StartMovieSequence_API(m_pGameInterface, classStr, m_pCurrentMovieHandle);
+
+    Log("--- Movie Sequence Started Successfully ---");
+}
+
+void LuaQuestState::EndMovieSequence() {
+    Log("--- Ending Movie Sequence ---");
+
+    // Check if a sequence is actually running
+    if (!m_pCurrentMovieHandle) {
+        Log("!!! WARNING: EndMovieSequence called but no sequence is active. Ignoring.");
+        return;
+    }
+
+    // Check prerequisites for cleanup
+    if (!CleanupMoviePImp_API || !CBaseObject_Destroy_API || !Game_free) {
+        Log("!!! ERROR: EndMovieSequence - Cleanup prerequisites not met (API functions or free missing)!");
+        // We might still try to free the memory, but cleanup will be incomplete.
+        if (Game_free) Game_free(m_pCurrentMovieHandle);
+        m_pCurrentMovieHandle = nullptr; // Nullify even if cleanup fails
+        return;
+    }
+
+    // 1. Clean up the pImp part (releases game resources related to the movie)
+    Log("    Cleaning up movie pImp...");
+    CleanupMoviePImp_API(&m_pCurrentMovieHandle->pImp);
+
+    // 2. Call the base object destructor
+    Log("    Destroying movie base object...");
+    CBaseObject_Destroy_API(m_pCurrentMovieHandle);
+
+    // 3. Free the heap memory we allocated
+    Log("    Freeing movie handle memory...");
+    Game_free(m_pCurrentMovieHandle);
+
+    // 4. Nullify the pointer
+    m_pCurrentMovieHandle = nullptr;
+
+    Log("--- Movie Sequence Ended Successfully ---");
+}
+
+int LuaQuestState::StartAmbientConversation(const std::shared_ptr<CScriptThing>& spSpeaker, const std::shared_ptr<CScriptThing>& spListener,
+    sol::optional<bool> soundIn2D, sol::optional<bool> playDuringCutscene)
+{
+    Log("--- StartAmbientConversation START ---");
+
+    // 1. Check prerequisites
+    if (!m_pGameInterface || !AddNewConversation_API || !AddPersonToConversation_API) {
+        Log("!!! ERROR: StartAmbientConversation - Prerequisites not met (API functions missing)!");
+        Log("--- StartAmbientConversation END (Failure) ---");
+        return -1; // Return invalid ID
+    }
+
+    // 2. Validate pointers
+    CScriptThing* pSpeaker = spSpeaker.get();
+    CScriptThing* pListener = spListener.get();
+    if (!pSpeaker || !pListener) {
+        Log("!!! ERROR: StartAmbientConversation - Speaker or Listener is NULL!");
+        Log("--- StartAmbientConversation END (Failure) ---");
+        return -1;
+    }
+
+    // 3. Set defaults (based on pseudocode)
+    bool bSoundIn2D = soundIn2D.value_or(false);
+    bool bPlayDuringCutscene = playDuringCutscene.value_or(false);
+
+    // 4. Call AddNewConversation
+    Log("    Calling AddNewConversation...");
+    int convoID = AddNewConversation_API(m_pGameInterface, pSpeaker, bSoundIn2D, bPlayDuringCutscene);
+
+    if (convoID == -1) { // Assuming -1 is the error/invalid ID
+        Log("!!! ERROR: AddNewConversation_API failed, returned -1!");
+        Log("--- StartAmbientConversation END (Failure) ---");
+        return -1;
+    }
+    Log("    New conversation created with ID: " + std::to_string(convoID));
+
+    // 5. Call AddPersonToConversation for the listener
+    // (The speaker is already added by AddNewConversation)
+    Log("    Adding Listener to conversation...");
+    AddPersonToConversation_API(m_pGameInterface, convoID, pListener);
+
+    // As seen in the Trader script, sometimes you add more people (like the Hero)
+    // We'll assume for this simple function, speaker + listener is enough.
+    // The Lua script can call AddPersonToConversation if it needs more.
+    // *Correction*: Let's add the Hero automatically, as most conversations involve them.
+    // *Correction 2*: No, the 'listener' IS the Hero. Your plan is better. speaker + listener.
+
+    Log("--- StartAmbientConversation END (Success) ---");
+    return convoID;
+}
+
+void LuaQuestState::AddLineToConversation(int conversationID, const std::string& textKey, const std::shared_ptr<CScriptThing>& spSpeaker,
+    const std::shared_ptr<CScriptThing>& spListener, sol::optional<bool> showSubtitle)
+{
+    // 1. Check prerequisites
+    if (!m_pGameInterface || !AddLineToConversation_API) {
+        Log("!!! ERROR: AddLineToConversation - Prerequisites not met!");
+        return;
+    }
+
+    // 2. Validate pointers
+    CScriptThing* pSpeaker = spSpeaker.get();
+    CScriptThing* pListener = spListener.get();
+    if (!pSpeaker || !pListener) {
+        Log("!!! ERROR: AddLineToConversation - Speaker or Listener is NULL!");
+        return;
+    }
+
+    // 3. Set default for showSubtitle
+    // You wanted control, but also a good default. Defaulting to 'true'
+    bool bShowSubtitle = showSubtitle.value_or(true);
+
+    // 4. Prepare FableString
+    FableString fsKey(textKey.c_str());
+
+    // 5. Call AddLineToConversation
+    AddLineToConversation_API(m_pGameInterface, conversationID, fsKey, bShowSubtitle, pSpeaker, pListener);
+
+    // Log("    Line '" + textKey + "' added to conversation " + std::to_string(conversationID)); // Too spammy
+}
+
+bool LuaQuestState::IsConversationActive(int conversationID)
+{
+    // 1. Check prerequisites
+    if (!m_pGameInterface || !IsConversationActive_API) {
+        Log("!!! ERROR: IsConversationActive - Prerequisites not met!");
+        return false; // Return false on error
+    }
+
+    // 2. Call and return
+    return IsConversationActive_API(m_pGameInterface, conversationID);
+}
+
+void LuaQuestState::RemoveConversation(int conversationID, sol::optional<bool> cutOffSpeech)
+{
+    Log("--- RemoveConversation START (Interrupt) ---");
+    Log("    Removing conversation ID: " + std::to_string(conversationID));
+
+    // 1. Check prerequisites
+    if (!m_pGameInterface || !RemoveConversation_API) {
+        Log("!!! ERROR: RemoveConversation - Prerequisites not met!");
+        Log("--- RemoveConversation END (Failure) ---");
+        return;
+    }
+
+    // 2. Set defaults
+    // Pseudocode used 'false' for cut_off_speech
+    bool bCutOffSpeech = cutOffSpeech.value_or(false);
+
+    // 3. Call RemoveConversation
+    RemoveConversation_API(m_pGameInterface, conversationID, bCutOffSpeech);
+    Log("--- RemoveConversation END (Success) ---");
 }

@@ -10,8 +10,39 @@ class CGameScriptInterfaceBase;
 class LuaEntityAPI {
 public:
     void SetGameInterface(CGameScriptInterfaceBase* pInterface);
-    bool IsTalkedToByHero(CScriptThing* pMe);
+
+    void AcquireControl(CScriptThing* pMe);
+    void ReleaseControl();
+    bool IsPerformingScriptTask();
+    void MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType);
+    void PlayAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName,
+        sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking);
+    void PlayLoopingAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName, int loopCount, sol::optional<bool> useMovement, sol::optional<bool> allowLooking);
+    void PlayCombatAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName, sol::optional<bool> allowLooking);
+    void MoveToPosition_NonBlocking(CScriptThing* pMe, sol::table position, float radius, int moveType);
+    void FollowThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float distance, bool avoidObstacles);
+    void ClearCommands_NonBlocking(CScriptThing* pMe);
+    void StopFollowingThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing);
+    void FollowPreCalculatedRoute_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spRoute,
+        int moveType, sol::optional<bool> avoidObstacles,
+        sol::optional<bool> ignorePathPreferability);
+    bool IsFollowActionRunning_NonBlocking(CScriptThing* pMe, sol::object target_obj);
+    void MoveToAndPickUpGenericBox_NonBlocking(CScriptThing* pMe, CScriptThing* pBox, int moveType, sol::optional<bool> avoidObstacles);
+    void DropGenericBox_NonBlocking(CScriptThing* pMe);
+    void Wait_NonBlocking(CScriptThing* pMe, float seconds);
+    void WaitForEntityToFinishPerformingTasks_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetEntity);
+    void ClearAllActions_NonBlocking(CScriptThing* pMe);
+    void ClearAllActionsIncludingLoopingAnimations_NonBlocking(CScriptThing* pMe);
+    void UnsheatheWeapons_NonBlocking(CScriptThing* pMe);
+    void SummonerLightningOrbAttackTarget_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing);
+    void FireProjectileWeaponAtTarget_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing);
+    void Speak_Blocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& dialogueKey,
+        int selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade);
+    void Converse_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& dialogueKey);
+
     void SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey, int selectionMethod = GROUP_SELECT_RANDOM_NO_REPEAT);
+    void GainControlAndSpeak(CScriptThing* pMe, const std::string& dialogueKey, int selectionMethod = GROUP_SELECT_RANDOM_NO_REPEAT);
+    bool IsTalkedToByHero(CScriptThing* pMe);
     std::string GetDataString(CScriptThing* pMe);
     void TakeExclusiveControl(CScriptThing* pMe);
     bool IsNull(CScriptThing* pMe);
@@ -44,7 +75,7 @@ public:
     void DropGenericBox(CScriptThing* pMe);
     void UnsheatheWeapons(CScriptThing* pMe);
     void Wait(CScriptThing* pMe, float seconds);
-    bool IsPerformingScriptTask(CScriptThing* pMe);
+
     void FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float distance, bool avoidObstacles);
     bool IsFollowActionRunning(CScriptThing* pMe, CScriptThing* pTargetThing);
     void StopFollowingThing(CScriptThing* pMe, CScriptThing* pTargetThing);
@@ -53,4 +84,5 @@ public:
 private:
     CScriptGameResourceObjectScriptedThingVTable* GetExpertVTable(CScriptThing* pMe);
     CGameScriptInterfaceBase* m_pGameInterface = nullptr;
+    CScriptGameResourceObjectScriptedThingBase* m_pControlHandle = nullptr;
 };
