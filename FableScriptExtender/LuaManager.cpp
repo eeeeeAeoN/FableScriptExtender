@@ -44,6 +44,37 @@ void LuaManager::Initialize() {
     cscriptThing_type["AcquireControl"] = [&](CScriptThing* pMe) { m_entityAPI.AcquireControl(pMe); };
     cscriptThing_type["ReleaseControl"] = [&]() { m_entityAPI.ReleaseControl(); };
     cscriptThing_type["IsPerformingScriptTask"] = [&]() {return m_entityAPI.IsPerformingScriptTask(); };
+    cscriptThing_type["NewScriptFrame"] = [&](CScriptThing* pMe) { return m_entityAPI.NewScriptFrame_Entity(pMe); };
+
+    cscriptThing_type["GetDefName"] = [&](CScriptThing* pMe) {return m_entityAPI.GetDefName(pMe);};
+    cscriptThing_type["GetHomePos"] = [&](CScriptThing* pMe, sol::this_state s) {return m_entityAPI.GetHomePos(pMe, s);};
+    cscriptThing_type["GetCurrentMapName"] = [&](CScriptThing* pMe) {return m_entityAPI.GetCurrentMapName(pMe);};
+    cscriptThing_type["GetHomeMapName"] = [&](CScriptThing* pMe) {return m_entityAPI.GetHomeMapName(pMe);};
+    cscriptThing_type["IsSneaking"] = [&](CScriptThing* pMe) {return m_entityAPI.IsSneaking(pMe);};
+    cscriptThing_type["MsgWhoKilledMe"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgWhoKilledMe(pMe);};
+    cscriptThing_type["MsgWhoHitMe"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgWhoHitMe(pMe);};
+    cscriptThing_type["MsgIsHitByHeroWithFlourish"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgIsHitByHeroWithFlourish(pMe);};
+    cscriptThing_type["MsgIsHitByHeroWithDecapitate"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgIsHitByHeroWithDecapitate(pMe);};
+    cscriptThing_type["MsgIsHitByHeroWithWeapon"] = [&](CScriptThing* pMe, const std::string& weaponName) {return m_entityAPI.MsgIsHitByHeroWithWeapon(pMe, weaponName);};
+    cscriptThing_type["MsgIsHitByHeroWithProjectileWeapon"] = [&](CScriptThing* pMe, sol::this_state s) {return m_entityAPI.MsgIsHitByHeroWithProjectileWeapon(pMe, s);};
+    cscriptThing_type["MsgIsUsedByHero"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgIsUsedByHero(pMe);};
+    cscriptThing_type["MsgIsTriggeredByHero"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgIsTriggeredByHero(pMe);};
+    cscriptThing_type["MsgIsKnockedOutByHero"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgIsKnockedOutByHero(pMe);};
+    cscriptThing_type["MsgPerformedSpecialAbility"] = [&](CScriptThing* pMe, int abilityEnum) {return m_entityAPI.MsgPerformedSpecialAbility(pMe, abilityEnum);};
+    cscriptThing_type["MsgPerformedAnySpecialAbility"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgPerformedAnySpecialAbility(pMe);};
+    cscriptThing_type["MsgPerformedAnyAggressiveSpecialAbility"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgPerformedAnyAggressiveSpecialAbility(pMe);};
+    cscriptThing_type["MsgPerformedAnyNonAggressiveSpecialAbility"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgPerformedAnyNonAggressiveSpecialAbility(pMe);};
+    cscriptThing_type["MsgReceivedInventoryItem"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgReceivedInventoryItem(pMe);};
+    cscriptThing_type["MsgOpenedChest"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgOpenedChest(pMe);};
+    cscriptThing_type["MsgIsKicked"] = [&](CScriptThing* pMe) {return m_entityAPI.MsgIsKicked(pMe);};
+    cscriptThing_type["IsUnconscious"] = [&](CScriptThing* pMe) {return m_entityAPI.IsUnconscious(pMe);};
+    cscriptThing_type["MsgIsHitByHeroSpecialAbility"] = [&](CScriptThing* pMe, int abilityEnum) {return m_entityAPI.MsgIsHitByHeroSpecialAbility(pMe, abilityEnum);};
+    cscriptThing_type["IsOpenDoor"] = [&](CScriptThing* pMe) {return m_entityAPI.IsOpenDoor(pMe);};
+    cscriptThing_type["SetAsUsable"] = [&](CScriptThing* pMe, bool isUsable) {m_entityAPI.SetAsUsable(pMe, isUsable);};
+    cscriptThing_type["SetFriendsWithEverythingFlag"] = [&](CScriptThing* pMe, bool isFriends) {m_entityAPI.SetFriendsWithEverythingFlag(pMe, isFriends);};
+    cscriptThing_type["SetActivationTriggerStatus"] = [&](CScriptThing* pMe, bool isActive) {m_entityAPI.SetActivationTriggerStatus(pMe, isActive);};
+    cscriptThing_type["SetToKillOnLevelUnload"] = [&](CScriptThing* pMe, bool shouldKill) {m_entityAPI.SetToKillOnLevelUnload(pMe, shouldKill);};
+
 
     cscriptThing_type["SpeakAndWait"] = sol::overload([&](CScriptThing* pMe, const std::string& key) { m_entityAPI.SpeakAndWait(pMe, key, GROUP_SELECT_RANDOM_NO_REPEAT); },[&](CScriptThing* pMe, const std::string& key, int method) { m_entityAPI.SpeakAndWait(pMe, key, method); });
     cscriptThing_type["GainControlAndSpeak"] = sol::overload([&](CScriptThing* pMe, const std::string& key) {m_entityAPI.SpeakAndWait(pMe, key);},[&](CScriptThing* pMe, const std::string& key, int method) {m_entityAPI.SpeakAndWait(pMe, key, method);});
@@ -182,15 +213,12 @@ void LuaManager::Initialize() {
         m_entityAPI.FireProjectileWeaponAtTarget_NonBlocking(pMe, target);
         };
     cscriptThing_type["Speak_Blocking"] = sol::overload(
-        // Version with default parameters matching SpeakAndWait's typical use
         [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key) {
             m_entityAPI.Speak_Blocking(pMe, target, key, GROUP_SELECT_RANDOM_NO_REPEAT, false, true, false);
         },
-        // Version allowing Lua to specify selection method
         [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key, int method) {
             m_entityAPI.Speak_Blocking(pMe, target, key, method, false, true, false);
         },
-        // Full version exposing all parameters
         [&](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key, int method, bool listen, bool sound2D, bool overFade) {
             m_entityAPI.Speak_Blocking(pMe, target, key, method, listen, sound2D, overFade);
         }
@@ -230,6 +258,7 @@ void LuaManager::Initialize() {
     questState_type["IsObjectInHeroPossession"] = &LuaQuestState::IsObjectInHeroPossession;
     questState_type["GetThingWithScriptName"] = &LuaQuestState::GetThingWithScriptName;
     questState_type["GetThingWithUID"] = &LuaQuestState::GetThingWithUID;
+    questState_type["GetThingWithScriptNameAtRegion"] = &LuaQuestState::GetThingWithScriptNameAtRegion;
     questState_type["CreateCreature"] = &LuaQuestState::CreateCreature;
     questState_type["EntitySetTargetable"] = &LuaQuestState::EntitySetTargetable;
     questState_type["EntityTeleportToThing"] = &LuaQuestState::EntityTeleportToThing;
@@ -272,9 +301,13 @@ void LuaManager::Initialize() {
     questState_type["GetAllThingsWithScriptName"] = &LuaQuestState::GetAllThingsWithScriptName;
     questState_type["EntitySetCutsceneBehaviour"] = &LuaQuestState::EntitySetCutsceneBehaviour;
     questState_type["CameraDefault"] = &LuaQuestState::CameraDefault;
+    questState_type["GetHeroTargetedThing"] = &LuaQuestState::GetHeroTargetedThing;
+    questState_type["GetNearestWithScriptName"] = &LuaQuestState::GetNearestWithScriptName;
+    questState_type["GetFurthestWithScriptName"] = &LuaQuestState::GetFurthestWithScriptName;
+    questState_type["GetAllThingsWithDefName"] = &LuaQuestState::GetAllThingsWithDefName;
     questState_type["GetNearestWithDefName"] = &LuaQuestState::GetNearestWithDefName;
+    questState_type["GetFurthestWithDefName"] = &LuaQuestState::GetFurthestWithDefName;
     questState_type["EntitySetInFaction"] = &LuaQuestState::EntitySetInFaction;
-    questState_type["DisplayQuestInfo"] = &LuaQuestState::DisplayQuestInfo;
     questState_type["EntityGetStockItemPrice"] = &LuaQuestState::EntityGetStockItemPrice;
     questState_type["EntitySetStockItemPrice"] = &LuaQuestState::EntitySetStockItemPrice;
     questState_type["EntitySetAsForSale"] = &LuaQuestState::EntitySetAsForSale;
@@ -287,7 +320,6 @@ void LuaManager::Initialize() {
     questState_type["ShowOnScreenMessageWithFont"] = &LuaQuestState::ShowOnScreenMessageWithFont;
     questState_type["Play2DSound"] = &LuaQuestState::Play2DSound;
     questState_type["PlaySoundAtPos"] = &LuaQuestState::PlaySoundAtPos;
-    questState_type["GetThingWithScriptNameAtRegion"] = &LuaQuestState::GetThingWithScriptNameAtRegion;
 
     questState_type["SetStateBool"] = &LuaQuestState::SetStateBool;
     questState_type["SetStateInt"] = &LuaQuestState::SetStateInt;
@@ -338,20 +370,16 @@ void LuaManager::Initialize() {
     questState_type["StartMovieSequence"] = &LuaQuestState::StartMovieSequence;
     questState_type["EndMovieSequence"] = &LuaQuestState::EndMovieSequence;
     questState_type["StartAmbientConversation"] = sol::overload(
-        // Version with just speaker and listener (defaults soundIn2D=false, playDuringCutscene=false)
         [&](LuaQuestState& self, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener) {
             return self.StartAmbientConversation(speaker, listener, sol::nullopt, sol::nullopt);
         },
-        // Full version
         &LuaQuestState::StartAmbientConversation
     );
 
     questState_type["AddLineToConversation"] = sol::overload(
-        // Version WITHOUT the subtitle flag (defaults to showSubtitle=true)
         [&](LuaQuestState& self, int convoID, const std::string& key, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener) {
             self.AddLineToConversation(convoID, key, speaker, listener, sol::nullopt);
         },
-        // Full version WITH the subtitle flag
         [&](LuaQuestState& self, int convoID, const std::string& key, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener, bool showSubtitle) {
             self.AddLineToConversation(convoID, key, speaker, listener, showSubtitle);
         }
@@ -360,13 +388,33 @@ void LuaManager::Initialize() {
     questState_type["IsConversationActive"] = &LuaQuestState::IsConversationActive;
 
     questState_type["RemoveConversation"] = sol::overload(
-        // Version without optional cutoff bool (defaults to false)
         [&](LuaQuestState& self, int convoID) {
             self.RemoveConversation(convoID, sol::nullopt);
         },
-        // Full version
         &LuaQuestState::RemoveConversation
     );
+
+    questState_type["GetRegionName"] = &LuaQuestState::GetRegionName;
+    questState_type["MsgIsLevelLoaded"] = &LuaQuestState::MsgIsLevelLoaded;
+    questState_type["MsgIsLevelUnloaded"] = &LuaQuestState::MsgIsLevelUnloaded;
+    questState_type["MsgOnQuestCompleted"] = &LuaQuestState::MsgOnQuestCompleted;
+    questState_type["MsgOnQuestFailed"] = &LuaQuestState::MsgOnQuestFailed;
+    questState_type["MsgOnQuestAccepted"] = &LuaQuestState::MsgOnQuestAccepted;
+    questState_type["MsgOnHeroPickedPocket"] = &LuaQuestState::MsgOnHeroPickedPocket;
+    questState_type["MsgOnHeroPickedLock"] = &LuaQuestState::MsgOnHeroPickedLock;
+    questState_type["MsgOnFishingGameFinished"] = &LuaQuestState::MsgOnFishingGameFinished;
+    questState_type["MsgOnTavernGameFinished"] = &LuaQuestState::MsgOnTavernGameFinished;
+    questState_type["MsgOnHeroRewardedWithItemsFrom"] = &LuaQuestState::MsgOnHeroRewardedWithItemsFrom;
+    questState_type["IsHeroAllowedHenchmenInCurrentRegion"] = &LuaQuestState::IsHeroAllowedHenchmenInCurrentRegion;
+    questState_type["IsHeroAllowedHenchmenInRegion"] = &LuaQuestState::IsHeroAllowedHenchmenInRegion;
+    questState_type["DontPopulateNextLoadedRegion"] = &LuaQuestState::DontPopulateNextLoadedRegion;
+    questState_type["DisplayQuestInfo"] = [&](LuaQuestState& self, bool bDisplay) {self.DisplayQuestInfo(bDisplay);};
+    questState_type["SetQuestInfoName"] = [&](LuaQuestState& self, const std::string& name) {self.SetQuestInfoName(name);};
+    questState_type["SetQuestInfoText"] = [&](LuaQuestState& self, const std::string& text) {self.SetQuestInfoText(text);};
+    questState_type["AddQuestInfoBar"] = &LuaQuestState::AddQuestInfoBar;
+    questState_type["AddQuestInfoBarHealth"] = [&](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, sol::table color, const std::string& texture, float scale) {return self.AddQuestInfoBarHealth(spThing, color, texture, scale);};
+    questState_type["AddQuestInfoCounter"] = &LuaQuestState::AddQuestInfoCounter;
+    questState_type["UpdateQuestInfoCounter"] = &LuaQuestState::UpdateQuestInfoCounter;
 
     m_lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 

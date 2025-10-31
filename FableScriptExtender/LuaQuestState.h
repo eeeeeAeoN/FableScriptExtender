@@ -102,9 +102,7 @@ public:
     void AddGossipFactionToCategory(const std::string& categoryName, const std::string& factionName);
     void EntitySetCutsceneBehaviour(CScriptThing* pThing, int behaviour); 
     void CameraDefault();
-    sol::object GetNearestWithDefName(CScriptThing* pRelativeTo, const std::string& defName, sol::this_state s);
     void EntitySetInFaction(CScriptThing* pThing, const std::string& factionName);
-    void DisplayQuestInfo(bool display);
 
     void SetThingPersistent(CScriptThing* pThing, bool isPersistent);
     void EntitySetAsDamageable(CScriptThing* pThing, bool isDamageable);
@@ -120,15 +118,21 @@ public:
     bool GetHeroHasMarried();
     bool GetHeroHasMurderedWife();
     int GetHeroRenownLevel();
-    int GetHeroTitle(); // Returns int (enum value)
+    int GetHeroTitle();
     sol::object MsgOnHeroCastSpell(sol::this_state s); 
     void GiveHeroAbility(int abilityId, bool give); 
 
     std::shared_ptr<CScriptThing> GetHero();
     std::shared_ptr<CScriptThing> GetThingWithScriptName(const std::string& scriptName);
+    std::shared_ptr<CScriptThing> GetThingWithUID(const std::string& uid_str);
+    std::shared_ptr<CScriptThing> GetThingWithScriptNameAtRegion(const std::string& scriptName, const std::string& regionName);
+    std::shared_ptr<CScriptThing> GetNearestWithDefName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName);
+    std::shared_ptr<CScriptThing> GetHeroTargetedThing();
+    std::shared_ptr<CScriptThing> GetNearestWithScriptName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& scriptName);
+    std::shared_ptr<CScriptThing> GetFurthestWithScriptName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& scriptName);
+    std::shared_ptr<CScriptThing> GetFurthestWithDefName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName);
+    sol::table GetAllThingsWithDefName(const std::string& defName, sol::this_state s);
     sol::table GetAllThingsWithScriptName(const std::string& scriptName, sol::this_state s);
-    sol::object GetThingWithUID(unsigned __int64 uid, sol::this_state s);
-    sol::object GetThingWithScriptNameAtRegion(const std::string& scriptName, const std::string& regionName, sol::this_state s);
 
     void SetStateBool(const std::string& key, bool value);
     void SetStateInt(const std::string& key, int value);
@@ -137,7 +141,6 @@ public:
     bool GetStateBool(const std::string& key);
     std::string GetStateString(const std::string& key);
 
-    // --- NEW GLOBAL STATE FUNCTIONS ---
     void SetGlobalBool(const std::string& key, bool value);
     void SetGlobalInt(const std::string& key, int value);
     void SetGlobalString(const std::string& key, const std::string& value);
@@ -165,6 +168,31 @@ public:
         const std::shared_ptr<CScriptThing>& spListener, sol::optional<bool> showSubtitle);
     bool IsConversationActive(int conversationID);
     void RemoveConversation(int conversationID, sol::optional<bool> cutOffSpeech);
+
+
+    //To test
+    std::string GetRegionName();
+    bool MsgIsLevelLoaded(const std::string& levelName);
+    bool MsgIsLevelUnloaded(const std::string& levelName);
+    bool MsgOnQuestCompleted(const std::string& questName);
+    bool MsgOnQuestFailed(const std::string& questName);
+    sol::object MsgOnQuestAccepted(sol::this_state s);
+    sol::object MsgOnHeroPickedPocket(sol::this_state s);
+    sol::object MsgOnHeroPickedLock(sol::this_state s);
+    sol::object MsgOnFishingGameFinished(sol::this_state s);
+    sol::object MsgOnTavernGameFinished(sol::this_state s);
+    sol::object MsgOnHeroRewardedWithItemsFrom(sol::this_state s);
+    void DontPopulateNextLoadedRegion();
+    bool IsHeroAllowedHenchmenInCurrentRegion();
+    bool IsHeroAllowedHenchmenInRegion(const std::string& regionName);
+    void DisplayQuestInfo(bool bDisplay);
+    void SetQuestInfoName(const std::string& name);
+    void SetQuestInfoText(const std::string& text);
+    int AddQuestInfoBar(float current, float max, sol::table color1, sol::table color2, const std::string& texture, const std::string& text, float scale);
+    int AddQuestInfoBarHealth(const std::shared_ptr<CScriptThing>& spThing, sol::table color, const std::string& texture, float scale);
+    int AddQuestInfoCounter(const std::string& text, int count, float scale);
+    void UpdateQuestInfoCounter(int elementID, int count, int max);
+
 
 private:
     LuaQuestHost* m_pParentHost;

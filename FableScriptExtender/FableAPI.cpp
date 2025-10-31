@@ -1,6 +1,8 @@
 #include "FableAPI.h"
 #include <Shlwapi.h>
 #include <sstream>
+#include <memory>
+#include "EntityScriptingAPI.h"
 #pragma comment(lib, "shlwapi.lib")
 
 std::string g_fseBasePath = "";
@@ -58,6 +60,46 @@ void LogCScriptThingDetails(const std::string& context, CScriptThing* pThing) {
         ss << ", Info = NULL";
     }
     LogToFile(ss.str());
+}
+
+std::shared_ptr<CScriptThing> WrapScriptThingOutput(CScriptThing* pThingBuffer) {
+    if (!pThingBuffer) return nullptr;
+
+    // We must validate the result. IsNull check is safest.
+    if (pThingBuffer->pVTable) {
+        // --- THIS IS THE CORRECTED LINE ---
+        auto* pVTable = reinterpret_cast<CScriptThingVTable*>(pThingBuffer->pVTable);
+        // --- END CORRECTION ---
+
+        if (pVTable->IsNull && pVTable->IsNull(pThingBuffer)) {
+            Game_free(pThingBuffer); // Free the buffer, it's a null object
+            return nullptr;
+        }
+    }
+    else {
+        // No VTable, invalid.
+        Game_free(pThingBuffer);
+        return nullptr;
+    }
+
+    // The thing is valid. Increment its ref count.
+    if (pThingBuffer->pImp.Info) {
+        pThingBuffer->pImp.Info->RefCount++;
+    }
+    else {
+        LogToFile("!!! WARNING: WrapScriptThingOutput - Thing has no pImp.Info! Cannot increment ref count.");
+    }
+
+    // Return a shared_ptr that manages the heap-allocated buffer
+    // and decrements the game's ref count on deletion.
+    return std::shared_ptr<CScriptThing>(pThingBuffer, [](CScriptThing* p) {
+        if (p && p->pImp.Info && p->pImp.Info->RefCount > 0) {
+            p->pImp.Info->RefCount--;
+        }
+        if (p && Game_free) {
+            Game_free(p);
+        }
+        });
 }
 
 DWORD g_fableBase = 0;

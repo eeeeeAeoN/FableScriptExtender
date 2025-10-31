@@ -10,6 +10,7 @@
 #include <vector>
 #include <map>
 #include <windows.h>
+#include <memory>
 
 
 extern std::string g_fseBasePath;
@@ -257,6 +258,8 @@ extern tCPersistContext_Transfer_string CPersistContext_Transfer_string_API;
 extern tCPersistContext_Transfer_float  CPersistContext_Transfer_float_API;
 extern tCPersistContext_Transfer_uint   CPersistContext_Transfer_uint_API;
 extern tCSGROSTB_Destructor CSGROSTB_Destroy_API;
+
+std::shared_ptr<CScriptThing> WrapScriptThingOutput(CScriptThing* pThingBuffer);
 
 class FableString {
 public:

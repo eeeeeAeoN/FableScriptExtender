@@ -422,16 +422,8 @@ typedef void(__thiscall* tCSGrost_Validate)(void* This);
 typedef void(__thiscall* tCSGrost_SummonerLightningOrbAttackTarget)(void* This, const CScriptThing* pTarget);
 typedef void(__thiscall* tCSGrost_FireProjectileWeaponAtTarget)(void* This, const CScriptThing* pTarget);
 typedef void(__thiscall* tCSGrost_MoveToPosition)(void* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, bool b1, bool b2);
-typedef void(__thiscall* tCSGrost_MoveToThing)(
-    void* This,
-    const CScriptThing* target,
-    float proximity,
-    EScriptEntityMoveType move_type,
-    CTCScriptedControl* wait,
-    bool avoid_dynamic_obstacles,
-    bool ignore_path_preferability,
-    bool face_movement
-    ); typedef void(__thiscall* tCSGrost_FollowPreCalculatedRoute)(void* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, bool b1, bool b2);
+typedef void(__thiscall* tCSGrost_MoveToThing)(void* This,const CScriptThing* target,float proximity,EScriptEntityMoveType move_type,CTCScriptedControl* wait,bool avoid_dynamic_obstacles,bool ignore_path_preferability,bool face_movement); 
+typedef void(__thiscall* tCSGrost_FollowPreCalculatedRoute)(void* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, bool b1, bool b2);
 typedef void(__thiscall* tCSGrost_FollowThing)(void* This, const CScriptThing* pThing, float distance, bool b1);
 typedef void(__thiscall* tCSGrost_StopFollowingThing)(void* This, const CScriptThing* pThing);
 typedef bool(__thiscall* tCSGrost_IsFollowActionRunning)(void* This, const CScriptThing* pThing);
@@ -443,46 +435,12 @@ typedef void(__thiscall* tCSGrost_SpeakWithID)(void* This, const CScriptThing* p
 typedef void(__thiscall* tCSGrost_AskHeroQuestion)(void* This, const CScriptThing* pHero, const char* questionKey, const CCharString* pOption1, const CCharString* pOption2, const CCharString* pOption3, bool b1, bool b2);
 typedef void(__thiscall* tCSGrost_Converse)(void* This, const CScriptGameResourceObjectScriptedThingBase* pOther, const char* dialogueKey);
 typedef void(__thiscall* tCSGrost_PerformExpression)(void* This, const CScriptThing* pTarget, const CCharString* pExpressionName);
-typedef void(__thiscall* tCSGrost_PlayAnimation)(void* This,
-    const CCharString* anim,
-    bool stay_on_last_frame,
-    CTCScriptedControl* overwrite_existing_actions, // Correct type
-    bool add_as_queued_action,
-    bool wait_for_anim_to_finish,
-    bool use_physics,
-    bool anim_may_need_camera_position_updated, // Renamed for clarity
-    bool allow_looking
-    );
-typedef void(__thiscall* tCSGrost_PlayCombatAnimation)(
-    void* This,
-    const CCharString* pAnimName,
-    bool use_physics, // Renamed/Corrected
-    void* overwrite_existing_actions,
-    bool add_as_queued_action,
-    bool wait_for_anim_to_finish,
-    bool anim_may_need_camera_position_updated,
-    bool allow_looking
-    );
-typedef void(__thiscall* tCSGrost_PlayLoopingAnimation)(
-    void* This,
-    const CCharString* pAnimName,
-    int num_loops,
-    bool use_movement, // Renamed/Corrected
-    void* overwrite_existing_actions,
-    bool add_as_queued_action,
-    bool wait_for_anim_to_finish,
-    bool use_physics,
-    bool anim_may_need_camera_position_updated,
-    bool allow_looking
-    );
+typedef void(__thiscall* tCSGrost_PlayAnimation)(void* This,const CCharString* anim,bool stay_on_last_frame,CTCScriptedControl* overwrite_existing_actions,bool add_as_queued_action,bool wait_for_anim_to_finish,bool use_physics,bool anim_may_need_camera_position_updated,bool allow_looking);
+typedef void(__thiscall* tCSGrost_PlayCombatAnimation)(void* This,const CCharString* pAnimName,bool use_physics,void* overwrite_existing_actions,bool add_as_queued_action,bool wait_for_anim_to_finish,bool anim_may_need_camera_position_updated,bool allow_looking);
+typedef void(__thiscall* tCSGrost_PlayLoopingAnimation)(void* This,const CCharString* pAnimName,int num_loops,bool use_movement,void* overwrite_existing_actions,bool add_as_queued_action,bool wait_for_anim_to_finish,bool use_physics,bool anim_may_need_camera_position_updated,bool allow_looking);
 typedef void(__thiscall* tCSGrost_ClearAllActions)(void* This);
 typedef void(__thiscall* tCSGrost_ClearAllActionsIncludingLoopingAnimations)(void* This);
-typedef void(__thiscall* tCSGrost_MoveToAndPickUpGenericBox)(
-    void* This,
-    CScriptThing* pBox,
-    EScriptEntityMoveType moveType,
-    BOOL avoid_dynamic_obstacles
-    );
+typedef void(__thiscall* tCSGrost_MoveToAndPickUpGenericBox)(void* This,CScriptThing* pBox,EScriptEntityMoveType moveType,BOOL avoid_dynamic_obstacles);
 typedef void(__thiscall* tCSGrost_DropGenericBox)(void* This);
 typedef void(__thiscall* tCSGrost_UnsheatheWeapons)(void* This);
 typedef bool(__thiscall* tCSGrost_IsPerformingScriptTask)(void* This);

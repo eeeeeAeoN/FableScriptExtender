@@ -42,27 +42,22 @@ public:
 
     void SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey, int selectionMethod = GROUP_SELECT_RANDOM_NO_REPEAT);
     void GainControlAndSpeak(CScriptThing* pMe, const std::string& dialogueKey, int selectionMethod = GROUP_SELECT_RANDOM_NO_REPEAT);
+    
+    
     bool IsTalkedToByHero(CScriptThing* pMe);
     std::string GetDataString(CScriptThing* pMe);
     void TakeExclusiveControl(CScriptThing* pMe);
     bool IsNull(CScriptThing* pMe);
     sol::table GetPos(CScriptThing* pMe, sol::this_state s);
     void MakeBehavioral(CScriptThing* pMe);
-    bool MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s);
-    bool MsgIsHitByHero(CScriptThing* pMe);
-    bool MsgIsHitByAnySpecialAbilityFromHero(CScriptThing* pMe);
-    bool MsgIsHitByHealLifeFromHero(CScriptThing* pMe);
-    bool MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName);
+
     void SetReadableText(CScriptThing* pMe, const std::string& textTag);
     bool IsKilledByHero(CScriptThing* pMe);
     bool IsAwareOfHero(CScriptThing* pMe);
-    sol::object MsgExpressionPerformedTo(CScriptThing* pMe, sol::this_state s);
-    int MsgHowLongWasExpressionPerformed(CScriptThing* pMe);
-    sol::object MsgReceivedMoney(CScriptThing* pMe, sol::this_state s);
     bool IsAlive(CScriptThing* pMe);
     bool IsDead(CScriptThing* pMe);
-    void MoveToPosition(CScriptThing* pMe, sol::table position, float radius, int moveType /*EScriptEntityMoveType*/);
-    void MoveToThing(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType /*EScriptEntityMoveType*/);
+    void MoveToPosition(CScriptThing* pMe, sol::table position, float radius, int moveType);
+    void MoveToThing(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType);
     void ClearCommands(CScriptThing* pMe);
     void PerformExpression(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& expressionName);
     void PlayAnimation(CScriptThing* pMe, const std::string& animName,
@@ -80,6 +75,46 @@ public:
     bool IsFollowActionRunning(CScriptThing* pMe, CScriptThing* pTargetThing);
     void StopFollowingThing(CScriptThing* pMe, CScriptThing* pTargetThing);
     bool IsFollowingThing(CScriptThing* pMe);
+    bool IsUnconscious(CScriptThing* pMe);\
+    bool IsOpenDoor(CScriptThing* pMe);
+    void SetAsUsable(CScriptThing* pMe, bool isUsable);
+    void SetFriendsWithEverythingFlag(CScriptThing* pMe, bool isFriends);
+    void SetActivationTriggerStatus(CScriptThing* pMe, bool isActive);
+    void SetToKillOnLevelUnload(CScriptThing* pMe, bool shouldKill);
+
+    std::string GetDefName(CScriptThing* pMe);
+    sol::table GetHomePos(CScriptThing* pMe, sol::this_state s);
+    std::string GetCurrentMapName(CScriptThing* pMe);
+    std::string GetHomeMapName(CScriptThing* pMe);
+    bool IsSneaking(CScriptThing* pMe);
+    std::shared_ptr<CScriptThing> MsgWhoKilledMe(CScriptThing* pMe);
+    std::shared_ptr<CScriptThing> MsgWhoHitMe(CScriptThing* pMe);
+    bool MsgIsHitByHeroWithFlourish(CScriptThing* pMe);
+    bool MsgIsHitByHeroWithDecapitate(CScriptThing* pMe);
+    bool MsgIsHitByHeroWithWeapon(CScriptThing* pMe, const std::string& weaponName);
+    sol::object MsgIsHitByHeroWithProjectileWeapon(CScriptThing* pMe, sol::this_state s);
+    bool MsgIsUsedByHero(CScriptThing* pMe);
+    bool MsgIsTriggeredByHero(CScriptThing* pMe);
+    bool MsgIsKnockedOutByHero(CScriptThing* pMe);
+    bool MsgPerformedSpecialAbility(CScriptThing* pMe, int abilityEnum);
+    bool MsgPerformedAnySpecialAbility(CScriptThing* pMe);
+    bool MsgPerformedAnyAggressiveSpecialAbility(CScriptThing* pMe);
+    bool MsgPerformedAnyNonAggressiveSpecialAbility(CScriptThing* pMe);
+    bool MsgReceivedInventoryItem(CScriptThing* pMe);
+    bool MsgIsHitByHeroSpecialAbility(CScriptThing* pMe, int abilityEnum);
+    bool MsgOpenedChest(CScriptThing* pMe);
+    bool MsgIsKicked(CScriptThing* pMe);
+    bool MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s);
+    bool MsgIsHitByHero(CScriptThing* pMe);
+    bool MsgIsHitByAnySpecialAbilityFromHero(CScriptThing* pMe);
+    bool MsgIsHitByHealLifeFromHero(CScriptThing* pMe);
+    bool MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName);
+    sol::object MsgExpressionPerformedTo(CScriptThing* pMe, sol::this_state s);
+    int MsgHowLongWasExpressionPerformed(CScriptThing* pMe);
+    sol::object MsgReceivedMoney(CScriptThing* pMe, sol::this_state s);
+
+    bool NewScriptFrame_Entity(CScriptThing* pMe);
+
 
 private:
     CScriptGameResourceObjectScriptedThingVTable* GetExpertVTable(CScriptThing* pMe);
