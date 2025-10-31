@@ -31,11 +31,35 @@ void LuaEntityHost::Main() {
         }
 
         scriptNameForLog = pData->scriptName;
-        LogToFile("    [LuaEntityHost::Main] >>>>> ENTERING LUA CALL for '" + scriptNameForLog + "' <<<<<");
+        sol::call_status status = pData->luaMain.status();
 
-        sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
+        // Check if coroutine is runnable (i.e., new or yielded)
+        // sol::call_status::ok is for a *new* coroutine.
+        // sol::call_status::yielded is for a *paused* coroutine.
+        // If it's not one of these, it's finished or errored, so we don't run.
+        if (status != sol::call_status::ok && status != sol::call_status::yielded) {
+            return;
+        }
 
-        LogToFile("    [LuaEntityHost::Main] >>>>> EXITED LUA CALL for '" + scriptNameForLog + "' <<<<<");
+        sol::protected_function_result result;
+        if (status == sol::call_status::ok) {
+            // This is the first run
+            LogToFile("    [LuaEntityHost::Main] >>>>> STARTING LUA COROUTINE for '" + scriptNameForLog + "' <<<<<");
+            result = pData->luaMain(pData->pQuestState, &this->m_Me);
+        }
+        else {
+            // This is a subsequent run (it was yielded)
+            LogToFile("    [LuaEntityHost::Main] >>>>> RESUMING LUA COROUTINE for '" + scriptNameForLog + "' <<<<<");
+            result = pData->luaMain(); // Resume
+        }
+
+        // Log the new status after the run
+        if (pData->luaMain.status() == sol::call_status::ok) {
+            LogToFile("    [LuaEntityHost::Main] >>>>> LUA COROUTINE FINISHED for '" + scriptNameForLog + "' <<<<<");
+        }
+        else if (pData->luaMain.status() == sol::call_status::yielded) {
+            LogToFile("    [LuaEntityHost::Main] >>>>> LUA COROUTINE YIELDED for '" + scriptNameForLog + "' <<<<<");
+        }
 
         if (!result.valid()) {
             if (!pData->errorLogged) {
@@ -44,14 +68,12 @@ void LuaEntityHost::Main() {
                 pData->errorLogged = true;
             }
         }
-
-        LogToFile("    [DEBUG] LuaEntityHost::Main: About to return from C++ Main function.");
     }
     catch (const std::exception& e) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Main for '" + scriptNameForLog + "': " + std::string(e.what()));
+        pData->errorLogged = true;
     }
-
-    LogToFile("    [DEBUG] LuaEntityHost::Main: FINAL EXIT POINT.");
+    // The return from this C++ function *is* the yield to the entity scheduler.
 }
 
 void LuaEntityHost::Init() {
@@ -68,7 +90,11 @@ void LuaEntityHost::Init() {
         LuaManager::GetInstance().GetLuaState().script_file(scriptPath, pScriptData->env);
 
         sol::protected_function luaInit = pScriptData->env["Init"];
-        pScriptData->luaMain = pScriptData->env["Main"];
+
+        sol::protected_function mainFunc = pScriptData->env["Main"];
+        if (mainFunc.valid()) {
+            pScriptData->luaMain = mainFunc;
+        }
 
         if (luaInit.valid()) {
             sol::protected_function_result result = luaInit(pScriptData->pQuestState, &this->m_Me);

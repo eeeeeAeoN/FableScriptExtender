@@ -123,31 +123,21 @@ void LuaEntityAPI::ReleaseControl() {
     m_pControlHandle = nullptr;
 }
 
-bool LuaEntityAPI::NewScriptFrame_Entity(CScriptThing* pMe) {
-    // 1. Call the game's main yield function
-    if (m_pGameInterface && NewScriptFrame_API) {
-        NewScriptFrame_API(m_pGameInterface);
-    }
-
-    // 2. Check for ENTITY thread termination
+bool LuaEntityAPI::IsTerminating(CScriptThing* pMe) {
     if (IsActiveThreadTerminating_Entity_API) {
-
         if (!pMe) {
-            LogToFile("!!! ERROR: NewScriptFrame_Entity called with NULL pMe!");
-            return false; // Terminate if pMe is null
+            LogToFile("!!! ERROR: IsTerminating called with NULL pMe!");
+            return true; // Terminate if pMe is null
         }
-
-        // CORRECT: Calculate the 'this' pointer of the containing LuaEntityHost.
+        // Calculate the 'this' pointer of the containing LuaEntityHost.
         // We know pMe is the 'm_Me' member at offset 0x08.
         void* pHost = (void*)((char*)pMe - 0x08);
-
-        // This call now correctly matches the one in LuaEntityHost::Main
-        return !IsActiveThreadTerminating_Entity_API(pHost);
+        return IsActiveThreadTerminating_Entity_API(pHost);
     }
-
-    // Fallback: If API doesn't exist, just keep running
-    return true;
+    // Fallback: If API doesn't exist, don't terminate
+    return false;
 }
+
 void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
     if (!m_pGameInterface || !EntityAttachToScript_API || !GetActiveQuestName_API) {
         LogToFile("!!! ERROR: MakeBehavioral - required API functions not initialized!");

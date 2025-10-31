@@ -113,7 +113,7 @@ public:
     int MsgHowLongWasExpressionPerformed(CScriptThing* pMe);
     sol::object MsgReceivedMoney(CScriptThing* pMe, sol::this_state s);
 
-    bool NewScriptFrame_Entity(CScriptThing* pMe);
+    bool IsTerminating(CScriptThing* pMe);
 
 
 private:

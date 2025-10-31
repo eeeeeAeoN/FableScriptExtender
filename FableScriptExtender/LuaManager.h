@@ -14,7 +14,7 @@ struct EntityScriptData {
     std::string scriptName;
     LuaQuestState* pQuestState;
     sol::environment env;
-    sol::protected_function luaMain;
+    sol::coroutine luaMain;
     bool errorLogged = false;
 };
 

@@ -44,7 +44,7 @@ void LuaManager::Initialize() {
     cscriptThing_type["AcquireControl"] = [&](CScriptThing* pMe) { m_entityAPI.AcquireControl(pMe); };
     cscriptThing_type["ReleaseControl"] = [&]() { m_entityAPI.ReleaseControl(); };
     cscriptThing_type["IsPerformingScriptTask"] = [&]() {return m_entityAPI.IsPerformingScriptTask(); };
-    cscriptThing_type["NewScriptFrame"] = [&](CScriptThing* pMe) { return m_entityAPI.NewScriptFrame_Entity(pMe); };
+    cscriptThing_type["IsTerminating"] = [&](CScriptThing* pMe) { return m_entityAPI.IsTerminating(pMe); };
 
     cscriptThing_type["GetDefName"] = [&](CScriptThing* pMe) {return m_entityAPI.GetDefName(pMe);};
     cscriptThing_type["GetHomePos"] = [&](CScriptThing* pMe, sol::this_state s) {return m_entityAPI.GetHomePos(pMe, s);};
