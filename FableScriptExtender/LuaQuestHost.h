@@ -31,6 +31,7 @@ public:
     const std::string& GetScriptName() const;
     LuaQuestState* GetQuestState() { return m_pQuestState.get(); }
     sol::environment& GetEnvironment() { return m_env; }
+    sol::state* GetLuaState() { return m_pLuaState.get(); } // <-- ADD THIS
 
     CQ_SunnyvaleMasterData* GetMasterData() { return m_pMasterData; }
 
@@ -43,6 +44,7 @@ public:
 private:
     std::string m_scriptName;
     std::unique_ptr<LuaQuestState> m_pQuestState;
+    std::unique_ptr<sol::state> m_pLuaState; // <-- ADD THIS
     sol::environment m_env;
 
     int m_threadCount;

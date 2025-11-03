@@ -123,21 +123,6 @@ void LuaEntityAPI::ReleaseControl() {
     m_pControlHandle = nullptr;
 }
 
-bool LuaEntityAPI::IsTerminating(CScriptThing* pMe) {
-    if (IsActiveThreadTerminating_Entity_API) {
-        if (!pMe) {
-            LogToFile("!!! ERROR: IsTerminating called with NULL pMe!");
-            return true; // Terminate if pMe is null
-        }
-        // Calculate the 'this' pointer of the containing LuaEntityHost.
-        // We know pMe is the 'm_Me' member at offset 0x08.
-        void* pHost = (void*)((char*)pMe - 0x08);
-        return IsActiveThreadTerminating_Entity_API(pHost);
-    }
-    // Fallback: If API doesn't exist, don't terminate
-    return false;
-}
-
 void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
     if (!m_pGameInterface || !EntityAttachToScript_API || !GetActiveQuestName_API) {
         LogToFile("!!! ERROR: MakeBehavioral - required API functions not initialized!");

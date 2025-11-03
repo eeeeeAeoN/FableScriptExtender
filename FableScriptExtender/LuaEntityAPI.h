@@ -113,8 +113,6 @@ public:
     int MsgHowLongWasExpressionPerformed(CScriptThing* pMe);
     sol::object MsgReceivedMoney(CScriptThing* pMe, sol::this_state s);
 
-    bool IsTerminating(CScriptThing* pMe);
-
 
 private:
     CScriptGameResourceObjectScriptedThingVTable* GetExpertVTable(CScriptThing* pMe);

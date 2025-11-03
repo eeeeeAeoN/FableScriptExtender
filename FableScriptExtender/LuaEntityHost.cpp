@@ -31,35 +31,11 @@ void LuaEntityHost::Main() {
         }
 
         scriptNameForLog = pData->scriptName;
-        sol::call_status status = pData->luaMain.status();
+        LogToFile("    [LuaEntityHost::Main] >>>>> ENTERING LUA CALL for '" + scriptNameForLog + "' <<<<<");
 
-        // Check if coroutine is runnable (i.e., new or yielded)
-        // sol::call_status::ok is for a *new* coroutine.
-        // sol::call_status::yielded is for a *paused* coroutine.
-        // If it's not one of these, it's finished or errored, so we don't run.
-        if (status != sol::call_status::ok && status != sol::call_status::yielded) {
-            return;
-        }
+        sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
 
-        sol::protected_function_result result;
-        if (status == sol::call_status::ok) {
-            // This is the first run
-            LogToFile("    [LuaEntityHost::Main] >>>>> STARTING LUA COROUTINE for '" + scriptNameForLog + "' <<<<<");
-            result = pData->luaMain(pData->pQuestState, &this->m_Me);
-        }
-        else {
-            // This is a subsequent run (it was yielded)
-            LogToFile("    [LuaEntityHost::Main] >>>>> RESUMING LUA COROUTINE for '" + scriptNameForLog + "' <<<<<");
-            result = pData->luaMain(); // Resume
-        }
-
-        // Log the new status after the run
-        if (pData->luaMain.status() == sol::call_status::ok) {
-            LogToFile("    [LuaEntityHost::Main] >>>>> LUA COROUTINE FINISHED for '" + scriptNameForLog + "' <<<<<");
-        }
-        else if (pData->luaMain.status() == sol::call_status::yielded) {
-            LogToFile("    [LuaEntityHost::Main] >>>>> LUA COROUTINE YIELDED for '" + scriptNameForLog + "' <<<<<");
-        }
+        LogToFile("    [LuaEntityHost::Main] >>>>> EXITED LUA CALL for '" + scriptNameForLog + "' <<<<<");
 
         if (!result.valid()) {
             if (!pData->errorLogged) {
@@ -68,33 +44,33 @@ void LuaEntityHost::Main() {
                 pData->errorLogged = true;
             }
         }
+
+        LogToFile("    [DEBUG] LuaEntityHost::Main: About to return from C++ Main function.");
     }
     catch (const std::exception& e) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Main for '" + scriptNameForLog + "': " + std::string(e.what()));
-        pData->errorLogged = true;
     }
-    // The return from this C++ function *is* the yield to the entity scheduler.
+
+    LogToFile("    [DEBUG] LuaEntityHost::Main: FINAL EXIT POINT.");
 }
 
 void LuaEntityHost::Init() {
     EntityScriptData* pScriptData = nullptr;
     try {
         pScriptData = LuaManager::GetInstance().GetEntityScriptData(this);
-        if (!pScriptData) {
+        if (!pScriptData || !pScriptData->pLuaState) { // <-- ADDED check for pLuaState
+            LogToFile("!!! ERROR: LuaEntityHost::Init - No script data or pLuaState!");
             return;
         }
 
         std::string scriptPath = GetScriptPath(pScriptData->scriptName);
         LogToFile("    Loading entity script from: " + scriptPath);
 
-        LuaManager::GetInstance().GetLuaState().script_file(scriptPath, pScriptData->env);
+        // <-- MODIFY THIS LINE to use the entity's isolated state -->
+        pScriptData->pLuaState->script_file(scriptPath, pScriptData->env);
 
         sol::protected_function luaInit = pScriptData->env["Init"];
-
-        sol::protected_function mainFunc = pScriptData->env["Main"];
-        if (mainFunc.valid()) {
-            pScriptData->luaMain = mainFunc;
-        }
+        pScriptData->luaMain = pScriptData->env["Main"];
 
         if (luaInit.valid()) {
             sol::protected_function_result result = luaInit(pScriptData->pQuestState, &this->m_Me);
@@ -148,11 +124,17 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParent
     this->pVTable = g_LuaEntityHostVTable;
     memcpy(&this->m_Me, thing, sizeof(CScriptThing));
 
+    // <-- MODIFY THIS CALL to match the new prototype
+    // We just pass the quest state. The manager will create the new sol::state.
     LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest->GetQuestState());
 }
 
 LuaEntityHost::~LuaEntityHost() {}
 
-void LuaEntityHost::OnPredicateFail_Stub() {}
+void LuaEntityHost::OnPredicateFail_Stub() {
+    LogToFile("    [LuaEntityHost::OnPredicateFail] CALLED!");
+}
 
-void LuaEntityHost::OnInterrupted_Stub() {}
+void LuaEntityHost::OnInterrupted_Stub() {
+    LogToFile("    [LuaEntityHost::OnInterrupted] CALLED!");
+}

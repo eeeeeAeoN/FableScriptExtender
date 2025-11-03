@@ -104,11 +104,6 @@ public:
     void** pVTable;
 };
 
-struct CScriptBase_Retail {
-    void** pVTable;      
-    char unknown[0x3C]; 
-};
-
 struct CCharString {
     void* pStringData;
 };
@@ -135,6 +130,14 @@ struct CSpawnedFunc {
     // --- Members set by FSE code ---
     void* pThunkToMain;             // 0x34 
     CScriptBase_Retail* pOwnerScript; // 0x38 
+};
+
+struct CScriptBase_Retail {
+    void** pVTable;                     // 0x00
+    char unknown[0x30];                 // 0x04 (Covers std::list, CVectorMap, and padding up to 0x34)
+    unsigned int LastWorldUpdateFrame;  // 0x34 (Based on retail assembly)
+    CSpawnedFunc* PActiveThread;        // 0x38 (Based on retail assembly)
+    char unknown2[4];                   // 0x3C (Padding to 0x40)
 };
 
 typedef void* (__fastcall* tScriptAllocFunc)(CScriptDataBase*, CGameScriptInterfaceBase*);

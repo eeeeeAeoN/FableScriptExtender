@@ -1,6 +1,7 @@
 #include "LuaQuestState.h"
 #include "LuaQuestHost.h"
 #include "GameInterface.h"
+#include "LuaEntityHost.h"
 #include "sol/sol.hpp" 
 #include <vector>
 #include "EntityScriptingAPI.h"
@@ -10,6 +11,7 @@
 #include <string>
 #include <set>
 #include <sstream>
+#include <cstddef> // For offsetof
 
 void LuaQuestState::LogReceivedPointer(CScriptThing* pThing, const std::string& context) {
     LogToFile("===== LogReceivedPointer START =====");
@@ -20,54 +22,6 @@ void LuaQuestState::LogReceivedPointer(CScriptThing* pThing, const std::string& 
     LogToFile(ss.str());
 
     LogToFile("===== LogReceivedPointer END =====");
-}
-
-sol::object LuaQuestState::CallParentFunction(const std::string& functionName, sol::variadic_args args, sol::this_state s) {
-    sol::state_view lua(s);
-    if (!m_pParentHost) {
-        Log("!!! ERROR: CallParentFunction - Entity script has no parent host!");
-        return sol::make_object(lua, sol::nil);
-    }
-
-    // Get the parent host's Lua environment
-    sol::environment& parentEnv = m_pParentHost->GetEnvironment(); // Need to add GetEnvironment() to LuaQuestHost
-
-    // Find the function in the parent environment
-    sol::protected_function parentFunc = parentEnv[functionName];
-
-    if (parentFunc.valid()) {
-        Log("Calling parent function: " + functionName);
-
-        // Prepare arguments: Pass the parent's QuestState object first, then the entity's arguments
-        std::vector<sol::object> finalArgs;
-        finalArgs.push_back(sol::make_object(lua, m_pParentHost->GetQuestState())); // Pass parent's Quest state object
-        finalArgs.insert(finalArgs.end(), args.begin(), args.end()); // Append args passed from entity script
-
-        sol::protected_function_result result = parentFunc(sol::as_args(finalArgs));
-
-        if (!result.valid()) {
-            sol::error err = result;
-            Log("!!! LUA RUNTIME ERROR in parent function '" + functionName + "' called from entity: " + std::string(err.what()));
-            return sol::make_object(lua, sol::nil); // Return nil on error
-        }
-
-        // Return the result(s) from the parent function call
-        // Need to handle multiple return values if necessary
-        if (result.return_count() == 0) {
-            return sol::make_object(lua, sol::nil);
-        }
-        else if (result.return_count() == 1) {
-            return result[0]; // Return the single result
-        }
-        else {
-            // If multiple results, return them as a tuple or table
-            return sol::make_object(lua, std::vector<sol::object>(result.begin(), result.end()));
-        }
-    }
-    else {
-        Log("!!! ERROR: CallParentFunction - Parent quest does not have function named '" + functionName + "'");
-        return sol::make_object(lua, sol::nil);
-    }
 }
 
 struct CWideStringData {
@@ -233,9 +187,7 @@ void LuaQuestState::AddQuestCard(const std::string& questCardObjectName, const s
     }
 }
 
-void LuaQuestState::GiveQuestCardDirectly(const std::string& te, const std::string& qn, bool f) { 
-    if (m_pGameInterface && GiveHeroQuestCardDirectly_API) { FableString fte(te.c_str()), fqn(qn.c_str()); 
-    GiveHeroQuestCardDirectly_API(m_pGameInterface, fte, fqn, f); } }
+void LuaQuestState::GiveQuestCardDirectly(const std::string& te, const std::string& qn, bool f) { if (m_pGameInterface && GiveHeroQuestCardDirectly_API) { FableString fte(te.c_str()), fqn(qn.c_str()); GiveHeroQuestCardDirectly_API(m_pGameInterface, fte, fqn, f); } }
 
 void LuaQuestState::ShowMessageWithButtons(const std::string& message, const std::string& button1Response, const std::string& button2Response, float displayTime) {
     if (m_pGameInterface && ShowMessageWithButtons_API) {
@@ -321,18 +273,11 @@ bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameI
 
 void LuaQuestState::ActivateQuest(const std::string& questName) { if (m_pGameInterface && ActivateQuest_API) { FableString fq(questName.c_str()); ActivateQuest_API(m_pGameInterface, fq); } }
 
-void LuaQuestState::SetQuestGoldReward(const std::string& questName, int amount) { 
-    if (m_pGameInterface && SetQuestCardGoldReward_API) { FableString fq(questName.c_str()); 
-    SetQuestCardGoldReward_API(m_pGameInterface, fq, amount); } }
+void LuaQuestState::SetQuestGoldReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardGoldReward_API) { FableString fq(questName.c_str()); SetQuestCardGoldReward_API(m_pGameInterface, fq, amount); } }
 
-void LuaQuestState::SetQuestRenownReward(const std::string& questName, int amount) { 
-    if (m_pGameInterface && SetQuestCardRenownReward_API) { FableString fq(questName.c_str()); 
-    SetQuestCardRenownReward_API(m_pGameInterface, fq, amount); } }
+void LuaQuestState::SetQuestRenownReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardRenownReward_API) { FableString fq(questName.c_str()); SetQuestCardRenownReward_API(m_pGameInterface, fq, amount); } }
 
-void LuaQuestState::SetQuestCardObjective(const std::string& qn, const std::string& ot, const std::string& r1, const std::string& r2) { 
-    if (m_pGameInterface && SetQuestCardObjective_API) { 
-        FableString fqn(qn.c_str()), fot(ot.c_str()), fr1(r1.c_str()), fr2(r2.c_str()); 
-        SetQuestCardObjective_API(m_pGameInterface, fqn, fot, fr1, fr2); } }
+void LuaQuestState::SetQuestCardObjective(const std::string& qn, const std::string& ot, const std::string& r1, const std::string& r2) { if (m_pGameInterface && SetQuestCardObjective_API) { FableString fqn(qn.c_str()), fot(ot.c_str()), fr1(r1.c_str()), fr2(r2.c_str()); SetQuestCardObjective_API(m_pGameInterface, fqn, fot, fr1, fr2); } }
 
 void LuaQuestState::SetQuestWorldMapOffset(const std::string& questName, int x, int y) {
     if (m_pGameInterface && SetQuestWorldMapOffset_API) {
@@ -800,14 +745,25 @@ void LuaQuestState::EntitySetInFaction(CScriptThing* pThing, const std::string& 
 }
 
 void LuaQuestState::SetQuestAsCompleted(const std::string& questName, bool showScreen, bool updateLogbook, bool showQuestCompleteScreen) {
+    // --- DEBUG LOG 1 ---
+    std::stringstream ss_pre;
+    ss_pre << "    [C++] SetQuestAsCompleted: ENTER. PActiveThread: 0x" << std::hex << (m_pParentHost ? m_pParentHost->base.PActiveThread : nullptr);
+    LogToFile(ss_pre.str());
+    // --- END DEBUG ---
+
     if (m_pGameInterface && SetQuestAsCompleted_API) {
         FableString fsQuest(questName.c_str());
-        // C++ called with (..., 1, 0, 0)
         SetQuestAsCompleted_API(m_pGameInterface, fsQuest.get(), showScreen, updateLogbook, showQuestCompleteScreen);
     }
     else {
         Log("!!! ERROR: SetQuestAsCompleted - API function not available!");
     }
+
+    // --- DEBUG LOG 2 ---
+    std::stringstream ss_post;
+    ss_post << "    [C++] SetQuestAsCompleted: EXIT. PActiveThread: 0x" << std::hex << (m_pParentHost ? m_pParentHost->base.PActiveThread : nullptr);
+    LogToFile(ss_post.str());
+    // --- END DEBUG ---
 }
 
 void LuaQuestState::DeactivateQuestLater(const std::string& questName, unsigned int delayFrames) {
@@ -1809,69 +1765,45 @@ unsigned int LuaQuestState::PersistTransferUInt(void* pContext, const std::strin
     return tempValue;
 }
 
+std::string LuaQuestState::GetNamespacedKey(const std::string& key) {
+    if (m_pParentHost) {
+        // This turns "isFinished" into "MyFirstQuest:isFinished"
+        return m_pParentHost->GetScriptName() + ":" + key;
+    }
+    Log("!!! ERROR: GetNamespacedKey - m_pParentHost is null! Using fallback.");
+    return "UNKNOWN_QUEST:" + key;
+}
+
 void LuaQuestState::SetStateBool(const std::string& key, bool value) {
-    std::lock_guard<std::mutex> lock(m_stateMutex);
-    m_state[key] = value;
+    // No mutex. Get the namespaced key.
+    std::string namespacedKey = GetNamespacedKey(key);
+    // Call the global manager
+    LuaManager::GetInstance().SetGlobalStateBool(namespacedKey, value);
 }
 
 void LuaQuestState::SetStateInt(const std::string& key, int value) {
-    LogToFile("    [STATE_SET] ENTRY: Setting key '" + key + "' to int value: " + std::to_string(value));
-
-    try {
-        LogToFile("    [STATE_SET] About to acquire mutex lock...");
-        std::lock_guard<std::mutex> lock(m_stateMutex);
-        LogToFile("    [STATE_SET] Mutex locked. About to assign value...");
-
-        m_state[key] = value;
-
-        LogToFile("    [STATE_SET] Value assigned. About to release mutex...");
-    }
-    catch (const std::exception& e) {
-        LogToFile("    [STATE_SET] EXCEPTION: " + std::string(e.what()));
-    }
-
-    LogToFile("    [STATE_SET] EXIT: Successfully set '" + key + "'");
+    std::string namespacedKey = GetNamespacedKey(key);
+    LuaManager::GetInstance().SetGlobalStateInt(namespacedKey, value);
 }
 
 void LuaQuestState::SetStateString(const std::string& key, const std::string& value) {
-    std::lock_guard<std::mutex> lock(m_stateMutex);
-    m_state[key] = value;
+    std::string namespacedKey = GetNamespacedKey(key);
+    LuaManager::GetInstance().SetGlobalStateString(namespacedKey, value);
 }
 
 int LuaQuestState::GetStateInt(const std::string& key) {
-    std::lock_guard<std::mutex> lock(m_stateMutex);
-    auto it = m_state.find(key);
-    if (it == m_state.end()) {
-        return 0;
-    }
-    if (std::holds_alternative<int>(it->second)) {
-        return std::get<int>(it->second);
-    }
-    return 0;
+    std::string namespacedKey = GetNamespacedKey(key);
+    return LuaManager::GetInstance().GetGlobalStateInt(namespacedKey);
 }
 
 bool LuaQuestState::GetStateBool(const std::string& key) {
-    std::lock_guard<std::mutex> lock(m_stateMutex);
-    auto it = m_state.find(key);
-    if (it == m_state.end()) {
-        return false;
-    }
-    if (std::holds_alternative<bool>(it->second)) {
-        return std::get<bool>(it->second);
-    }
-    return false;
+    std::string namespacedKey = GetNamespacedKey(key);
+    return LuaManager::GetInstance().GetGlobalStateBool(namespacedKey);
 }
 
 std::string LuaQuestState::GetStateString(const std::string& key) {
-    std::lock_guard<std::mutex> lock(m_stateMutex);
-    auto it = m_state.find(key);
-    if (it == m_state.end()) {
-        return "";
-    }
-    if (std::holds_alternative<std::string>(it->second)) {
-        return std::get<std::string>(it->second);
-    }
-    return "";
+    std::string namespacedKey = GetNamespacedKey(key);
+    return LuaManager::GetInstance().GetGlobalStateString(namespacedKey);
 }
 
 void LuaQuestState::SetGlobalBool(const std::string& key, bool value) {
@@ -1898,18 +1830,42 @@ std::string LuaQuestState::GetGlobalString(const std::string& key) {
     return LuaManager::GetInstance().GetGlobalStateString(key);
 }
 
+bool LuaQuestState::NewScriptFrame(CScriptThing* pMe) {
+    if (m_pGameInterface && NewScriptFrame_API) {
+        NewScriptFrame_API(m_pGameInterface);
+    }
+
+    if (IsActiveThreadTerminating_Entity_API) {
+        LuaEntityHost* pEntityHost = (LuaEntityHost*)((char*)pMe - offsetof(LuaEntityHost, m_Me));
+
+        // --- DEBUG LOG 3 ---
+        std::stringstream ss_entity;
+        ss_entity << "    [C++ ENTITY] NewScriptFrame(Me) Yield. PActiveThread: 0x" << std::hex << (pEntityHost->m_pParentHost ? pEntityHost->m_pParentHost->base.PActiveThread : nullptr);
+        LogToFile(ss_entity.str());
+        // --- END DEBUG ---
+
+        return !IsActiveThreadTerminating_Entity_API(pEntityHost);
+    }
+    return true;
+}
+
 bool LuaQuestState::NewScriptFrame() {
     std::string scriptName = "UNKNOWN_SCRIPT";
     if (m_pParentHost) {
         scriptName = m_pParentHost->GetScriptName();
     }
 
-    if (m_pGameInterface && NewScriptFrame_API) { 
+    if (m_pGameInterface && NewScriptFrame_API) {
         NewScriptFrame_API(m_pGameInterface);
     }
 
+    // --- DEBUG LOG 4 ---
+    std::stringstream ss_thread;
+    ss_thread << "    [C++ THREAD] NewScriptFrame() Yield. PActiveThread: 0x" << std::hex << (m_pParentHost ? m_pParentHost->base.PActiveThread : nullptr);
+    LogToFile(ss_thread.str());
+    // --- END DEBUG ---
+
     if (IsActiveThreadTerminating_Quest_API) {
-        // Check if the current quest thread is terminating
         return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
     }
 

@@ -18,6 +18,7 @@ public:
 
 
     bool NewScriptFrame();
+    bool NewScriptFrame(CScriptThing* pMe);
 
     void CreateEffectAtPos(const std::string& effectName, sol::table position,
         sol::optional<float> angle, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate);
@@ -157,7 +158,6 @@ public:
     sol::table GetThingDebugInfo(CScriptThing* pThing, sol::this_state s);
     void ReleaseThing(CScriptThing* pThing);
     void LogReceivedPointer(CScriptThing* pThing, const std::string& context);
-    sol::object CallParentFunction(const std::string& functionName, sol::variadic_args args, sol::this_state s);
 
     void StartMovieSequence();
     void EndMovieSequence();
@@ -197,8 +197,8 @@ public:
 private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
-    std::map<std::string, std::variant<bool, int, std::string>> m_state;
-    std::mutex m_stateMutex; 
+    //std::map<std::string, std::variant<bool, int, std::string>> m_state;
+    //std::mutex m_stateMutex; 
     CScriptGameResourceObjectMovieBase* m_pCurrentMovieHandle = nullptr;
 
     struct BindingInfo {
@@ -206,4 +206,5 @@ private:
         std::string scriptFile;
     };
     std::vector<BindingInfo> m_pendingBindings;
+    std::string GetNamespacedKey(const std::string& key);
 };

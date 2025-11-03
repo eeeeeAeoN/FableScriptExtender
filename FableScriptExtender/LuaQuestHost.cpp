@@ -14,8 +14,14 @@ tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
     : m_scriptName(scriptName),
     m_pQuestState(nullptr),
-    m_env(LuaManager::GetInstance().GetLuaState(), sol::create, LuaManager::GetInstance().GetLuaState().globals())
+    m_pLuaState(std::make_unique<sol::state>()), // Create the isolated state
+    m_env(*m_pLuaState, sol::create, m_pLuaState->globals()) // Use the new state to init the env
 {
+    // Now that the state and env are created, open libs and register bindings
+    m_pLuaState->open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
+    LuaManager::GetInstance().RegisterBindingsInState(*m_pLuaState);
+
+    // Continue with original constructor logic
     CScriptBase_Construct(&this->base);
 
     this->base.pVTable = g_LuaQuestHostVTable;
@@ -23,7 +29,7 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
     this->m_pMasterData = static_cast<CQ_SunnyvaleMasterData*>(data);
     this->m_threadCount = 0;
     m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
-    LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state.");
+    LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state AND isolated Lua VM.");
 }
 
 LuaQuestHost::~LuaQuestHost() {}
@@ -42,7 +48,7 @@ void LuaQuestHost::Init() {
     try {
         std::string scriptPath = GetScriptPath(m_scriptName);
         LogToFile("    Loading quest script from: " + scriptPath);
-        LuaManager::GetInstance().GetLuaState().script_file(scriptPath, m_env);
+        m_pLuaState->script_file(scriptPath, m_env); // <-- USE m_pLuaState
 
         sol::protected_function luaInit = m_env["Init"];
         if (luaInit.valid()) {
