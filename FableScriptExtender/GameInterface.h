@@ -1,5 +1,6 @@
 #pragma once
 #include "FableAPI.h"
+#include "EntityScriptingAPI.h"
 #include <list> 
 #include <vector> 
 #include <set> 
@@ -19,15 +20,23 @@ struct CThing;
 struct CRGBColour;
 struct CScriptGameResourceObjectMovieBase;
 struct CWideString;
-struct CRightHandedSet; 
+struct CRightHandedSet
+{
+    C3DVector Up;
+    C3DVector Forward;
+};
 struct C2DCoordI {
     int x;
     int y;
 };
-struct CTimer {
+struct CTimer
+{
     int TimerIndex;
 };
-class CCounter; 
+struct CCounter
+{
+    int RelevantWorldFrame;
+};
 enum ETutorialCategory : __int32
 {
     TUTORIAL_CATEGORY_NONE = 0x0,
@@ -128,8 +137,30 @@ enum ETutorialCategory : __int32
     TUTORIAL_CATEGORY_COUNT = 0x5F,
 };
 enum ETextGroupSelectionMethod; 
-enum EMorality; 
-enum EHeroTrainableStatType;
+enum EMorality : __int32
+{
+    MORALITY_SUPER_EVIL = 0x0,
+    MORALITY_VERY_EVIL = 0x1,
+    MORALITY_EVIL = 0x2,
+    MORALITY_NEUTRAL = 0x3,
+    MORALITY_GOOD = 0x4,
+    MORALITY_VERY_GOOD = 0x5,
+    MORALITY_SUPER_GOOD = 0x6,
+};
+enum EHeroTrainableStatType : __int32
+{
+    HERO_STAT_STRENGTH_PHYSIQUE = 0x0,
+    HERO_STAT_STRENGTH_HEALTH = 0x1,
+    HERO_STAT_STRENGTH_TOUGHNESS = 0x2,
+    HERO_STAT_SKILL_SPEED = 0x3,
+    HERO_STAT_SKILL_ACCURACY = 0x4,
+    HERO_STAT_SKILL_STEALTH = 0x5,
+    HERO_STAT_WILL_WEAPON_MAGIC = 0x6,
+    HERO_STAT_WILL_ABILITY_MAGIC = 0x7,
+    HERO_STAT_WILL_PURE_MAGIC = 0x8,
+    HERO_STAT_WILL_MAGIC_POWER = 0x9,
+    NUMBER_OF_TRAINABLE_HERO_STATS = 0xA,
+};
 enum EHeroTitle : __int32
 {
     TITLE_NONE = 0x0,
@@ -166,21 +197,199 @@ enum EHeroTitle : __int32
     TITLE_SCORPION_SLAYER = 0x1F,
     TITLE_DEATH_BRINGER = 0x20
 };
-enum EGameAction;
-enum EMiniGameType;
-enum ECameraOp; 
+enum EGameAction : __int32
+{
+    GAME_ACTION_NULL = 0x0,
+    GAME_ACTION_LOCK_TARGET = 0x1,
+    GAME_ACTION_OPEN_INVENTORY = 0x2,
+    GAME_ACTION_OPEN_IN_GAME_MENU = 0x3,
+    GAME_ACTION_TOGGLE_MINI_MAP = 0x4,
+    GAME_ACTION_PAUSE = 0x5,
+    GAME_ACTION_INTERACT = 0x6,
+    GAME_ACTION_BLOCK = 0x7,
+    GAME_ACTION_SPECIAL_ATTACK = 0x8,
+    GAME_ACTION_ATTACK = 0x9,
+    GAME_ACTION_FIRE_RANGED_WEAPON = 0xA,
+    GAME_ACTION_UNARMED_ATTACK = 0xB,
+    GAME_ACTION_ARMED_MELEE_ATTACK = 0xC,
+    GAME_ACTION_UNSHEATHE_MELEE_WEAPON = 0xD,
+    GAME_ACTION_UNSHEATHE_RANGED_WEAPON = 0xE,
+    GAME_ACTION_SHEATHE_MELEE_WEAPON = 0xF,
+    GAME_ACTION_SHEATHE_RANGED_WEAPON = 0x10,
+    GAME_ACTION_TOGGLE_SILENT_MOVE = 0x11,
+    GAME_ACTION_TOGGLE_CINEMATIC_AND_USER_CAMERA = 0x12,
+    GAME_ACTION_TOGGLE_FIRST_PERSON_VIEW = 0x13,
+    GAME_ACTION_SKIP_PAST_TEXT = 0x14,
+    GAME_ACTION_SKIP_CUT_SCENE = 0x15,
+    GAME_ACTION_ANSWER_QUESTION_YES = 0x16,
+    GAME_ACTION_ANSWER_QUESTION_NO = 0x17,
+    GAME_ACTION_ANSWER_QUESTION_THIRD = 0x18,
+    GAME_ACTION_INVENTORY_SELECT = 0x19,
+    GAME_ACTION_ATTRACT_EXPERIENCE_ORBS = 0x1A,
+    GAME_ACTION_ROTATE_GUI_SCREENS_LEFT = 0x1B,
+    GAME_ACTION_ROTATE_GUI_SCREENS_RIGHT = 0x1C,
+    GAME_ACTION_JUMP = 0x1D,
+    GAME_ACTION_SPRINT = 0x1E,
+    GAME_ACTION_RUN = 0x1F,
+    GAME_ACTION_SNEAK = 0x20,
+    GAME_ACTION_INVENTORY_A = 0x21,
+    GAME_ACTION_INVENTORY_B = 0x22,
+    GAME_ACTION_INVENTORY_X = 0x23,
+    GAME_ACTION_INVENTORY_Y = 0x24,
+    GAME_ACTION_INVENTORY_UP = 0x25,
+    GAME_ACTION_INVENTORY_DOWN = 0x26,
+    GAME_ACTION_INVENTORY_LEFT = 0x27,
+    GAME_ACTION_INVENTORY_RIGHT = 0x28,
+    GAME_ACTION_INVENTORY_WHITE = 0x29,
+    GAME_ACTION_TAVERN_GAMES_INSTRUCTIONS = 0x2A,
+    GAME_ACTION_FISHING_REEL_IN = 0x2B,
+    GAME_ACTION_FISHING_CANCEL = 0x2C,
+    GAME_ACTION_TOGGLE_FIRST_PERSON_TARGETING = 0x2D,
+    GAME_ACTION_FIRST_PERSON_TARGET_LOCK = 0x2E,
+    GAME_ACTION_FIRST_PERSON_ZOOM_IN = 0x2F,
+    GAME_ACTION_GENERAL_LEAVE_PLAYER_MODE = 0x30,
+    GAME_ACTION_DEBUG_JUMP_1 = 0x31,
+    GAME_ACTION_DEBUG_JUMP_2 = 0x32,
+    GAME_ACTION_DEBUG_CAMERA = 0x33,
+    GAME_ACTION_DEBUG_SHIFT = 0x34,
+    GAME_ACTION_TAKE_PHOTO_FOR_PHOTOJOURNAL = 0x35,
+    GAME_ACTION_ASSIGNABLE_SPECIAL_MOVE = 0x36,
+    GAME_ACTION_QUICK_ACCESS_ITEM = 0x37,
+    GAME_ACTION_CONTEXT_SENSITIVE_ITEM = 0x38,
+    GAME_ACTION_CYCLE_THROUGH_SPELLS = 0x39,
+    GAME_ACTION_COIN_GOLF_CANCEL_AIM = 0x3A,
+    GAME_ACTION_CONFIRM_RESET_TO_FRONT_END = 0x3B,
+    GAME_ACTION_MOVEMENT = 0x3C,
+    GAME_ACTION_CAMERA_ROTATE = 0x3D,
+    GAME_ACTION_CAMERA_ROTATE_LEFT = 0x3E,
+    GAME_ACTION_CAMERA_ROTATE_RIGHT = 0x3F,
+    GAME_ACTION_CAMERA_ZOOM_IN = 0x40,
+    GAME_ACTION_CAMERA_ZOOM_OUT = 0x41,
+    GAME_ACTION_ORACLE_MINIGAME_UP = 0x42,
+    GAME_ACTION_ORACLE_MINIGAME_DOWN = 0x43,
+    GAME_ACTION_ORACLE_MINIGAME_LEFT = 0x44,
+    GAME_ACTION_ORACLE_MINIGAME_RIGHT = 0x45,
+    GAME_ACTION_ORACLE_MINIGAME_QUIT = 0x46,
+    GAME_ACTION_MOVE_MOUSE_ON_GUI = 0x47,
+    GAME_ACTION_TOGGLE_LIVE_GUI = 0x48,
+    GAME_ACTION_OPEN_EXPRESSION_MENU = 0x49,
+    GAME_ACTION_TOGGLE_DEACTIVATE_LOCK_TARGET = 0x4A,
+    GAME_ACTION_FIRST_PERSON_LOOKAROUND = 0x4B,
+    GAME_ACTION_INVENTORY_UNSELECT = 0x4C,
+    GAME_ACTION_CAMERA_MOVE_DOUBLE_AXIS = 0x4D,
+    GAME_ACTION_CHARGE_GUILD_SEAL = 0x4E,
+    GAME_ACTION_TAVERN_GAME_MOVEMENT = 0x4F,
+    GAME_ACTION_TAVERN_GAME_CAMERA = 0x50,
+    GAME_ACTION_TAVERN_GAME_ACTION_BUTTON = 0x51,
+    GAME_ACTION_TAVERN_GAME_ALTERNATE_BUTTON = 0x52,
+    GAME_ACTION_TAVERN_GAME_QUIT = 0x53,
+    GAME_ACTION_PROJECTILE_TARGETING_ANALOGUE_ZOOM = 0x54,
+    GAME_ACTION_TOGGLE_PASSIVE_AGGRESSIVE_MODE = 0x55,
+    GAME_ACTION_ACTIVATE_SPELL_MODE = 0x56,
+    GAME_ACTION_EXPRESSION_SHIFT = 0x57,
+    GAME_ACTION_SCROLL_DESCRIPTION_UP = 0x58,
+    GAME_ACTION_SCROLL_DESCRIPTION_DOWN = 0x59,
+    GAME_ACTION_OPEN_WEAPONS_MENU = 0x5A,
+    GAME_ACTION_OPEN_CLOTHING_MENU = 0x5B,
+    GAME_ACTION_OPEN_ITEMS_MENU = 0x5C,
+    GAME_ACTION_OPEN_CURRENT_QUESTS_MENU = 0x5D,
+    GAME_ACTION_CYCLE_THROUGH_SPELLS_KEYBOARD = 0x5E,
+    GAME_ACTION_TOGGLE_KILL_EVERYTHING_MODE = 0x5F,
+    GAME_ACTION_OPEN_MAGIC_MENU = 0x60,
+    GAME_ACTION_OPEN_EXPRESSIONS_MENU = 0x61,
+    GAME_ACTION_OPEN_PERSONALITY_MENU = 0x62,
+    GAME_ACTION_OPEN_LOGBOOK_MENU = 0x63,
+    GAME_ACTION_OPEN_MAP_MENU = 0x64,
+    GAME_ACTION_SCROLL_MENU = 0x65,
+    GAME_ACTION_ZOOM_MAP_OUT = 0x66,
+    GAME_ACTION_ZOOM_MAP_IN = 0x67,
+    GAME_ACTION_SCROLL_MAP_LEFT = 0x68,
+    GAME_ACTION_SCROLL_MAP_RIGHT = 0x69,
+    GAME_ACTION_SCROLL_MAP_DOWN = 0x6A,
+    GAME_ACTION_SCROLL_MAP_UP = 0x6B,
+    GAME_ACTION_OPTIONS_SLIDER_LEFT = 0x6C,
+    GAME_ACTION_OPTIONS_SLIDER_RIGHT = 0x6D,
+    GAME_ACTION_DIGITAL_ANALOGUE_ZOOM_IN = 0x6E,
+    GAME_ACTION_DIGITAL_ANALOGUE_ZOOM_OUT = 0x6F,
+    GAME_ACTION_TOGGLE_VIEW_HERO_MODE = 0x70,
+    GAME_ACTION_CENTRE_CAMERA = 0x71,
+    GAME_ACTION_BETTING = 0x72,
+    GAME_ACTION_COUNT = 0x73,
+};
+enum EMiniGameType : __int32
+{
+    MINIGAME_NONE = 0x0,
+    MINIGAME_FISHING = 0x1,
+    MINIGAME_DIGGING = 0x2,
+    MINIGAME_PICKPOCKET = 0x3,
+    MINIGAME_PICKLOCK = 0x4,
+    MINIGAME_STEAL = 0x5,
+    MINIGAME_TROPHY = 0x6,
+    MINIGAME_ORACLE = 0x7,
+};
+enum ECameraOp : __int32
+{
+    CAM_OP_SPEAKEE_LEFT_ZOOM_ON_SPEAKER = 0x0,
+    CAM_OP_SPEAKEE_RIGHT_ZOOM_ON_SPEAKER = 0x1,
+    CAM_OP_SPEAKER_LEFT_ZOOM_ON_SPEAKEE = 0x2,
+    CAM_OP_SPEAKER_RIGHT_ZOOM_ON_SPEAKEE = 0x3,
+    CAM_OP_ZOOM_ON_SPEAKER_FACE = 0x4,
+    CAM_OP_ZOOM_ON_SPEAKEE_FACE = 0x5,
+};
 enum EDoorTriggerType; 
-enum EScriptVillageAttitude; 
-enum ECrime; 
-enum EOpinionPostDeedType; 
-enum ETargetingType; 
+enum EScriptVillageAttitude : __int32
+{
+    VILLAGE_ATTITUDE_NEUTRAL = 0x0,
+    VILLAGE_ATTITUDE_HOSTILE = 0x1,
+    VILLAGE_ATTITUDE_FRIENDLY = 0x2,
+};
+enum ECrime : __int32
+{
+    CRIME_NONE = 0x0,
+    CRIME_WEAPON_OUT = 0x1,
+    CRIME_TRESPASS = 0x2,
+    CRIME_VANDALISM = 0x3,
+    CRIME_LOCKPICKING = 0x4,
+    CRIME_PICK_POCKETS = 0x5,
+    CRIME_THEFT = 0x6,
+    CRIME_ASSAULT = 0x7,
+    CRIME_GBH = 0x8,
+    CRIME_MURDER = 0x9,
+    CRIME_LAST = 0xA,
+};
+enum EOpinionPostDeedType : __int32
+{
+    OPINION_POST_DEED_TYPE_NULL = 0x0,
+    OPINION_POST_DEED_TYPE_RECIPIENT = 0x1,
+    OPINION_POST_DEED_TYPE_WITNESSES = 0x2,
+    OPINION_POST_DEED_TYPE_VILLAGE = 0x4,
+    OPINION_POST_DEED_TYPE_GUARDS = 0x10,
+    OPINION_POST_DEED_TYPE_RECIPIENT_AND_WITNESSES = 0x3,
+    OPINION_POST_DEED_TYPE_ALL = 0x7,
+};
+enum ETargetingType : __int32
+{
+    TARGETING_NULL = 0x0,
+    TARGETING_USABLE = 0x1,
+    TARGETING_TALKABLE = 0x2,
+    TARGETING_STAB = 0x4,
+    TARGETING_SHOOTABLE = 0x8,
+    TARGETING_MELEE = 0x10,
+    TARGETING_ZTARGETING = 0x20,
+};
 enum ECutsceneBehaviour : __int32
 {
     CUTSCENE_BEHAVIOUR_DEFAULT = 0x0,
     CUTSCENE_BEHAVIOUR_PAUSED = 0x1,
     CUTSCENE_BEHAVIOUR_NOT_PAUSED = 0x2, // Value is 2
 };
-enum ESex; 
+enum ESex : __int32
+{
+    SEX_NULL = 0x0,
+    SEX_MALE = 0x1,
+    SEX_FEMALE = 0x2,
+    NO_OF_SEXES = 0x3,
+};
 enum ECreatureGroup; 
 enum EOpinionAttitudeType; 
 enum EOpinion; 
@@ -212,7 +421,20 @@ enum EHeroAbility : __int32
     HERO_ABILITY_UNHOLY_POWER_SPELL = 0x13,
     MAX_NUMBER_OF_HERO_ABILITIES = 0x14 // Keep this for range checking
 };
-enum EClothingCoversArea; 
+enum EClothingCoversArea : __int32
+{
+    COVERS_BODY_AREA_NULL = 0x0,
+    COVERS_BODY_AREA_FEET = 0x1,
+    COVERS_BODY_AREA_LEGS = 0x2,
+    COVERS_BODY_AREA_ARSE = 0x4,
+    COVERS_BODY_AREA_BODY = 0x8,
+    COVERS_BODY_AREA_HEAD = 0x10,
+    COVERS_BODY_AREA_ARMS = 0x20,
+    COVERS_BODY_AREA_HANDS = 0x40,
+    COVERS_BODY_AREA_FACE = 0x80,
+    COVERS_BODY_AREA_MOUSTACHE = 0x100,
+    COVERS_BODY_AREA_HORN = 0x200,
+};
 enum EScriptingStateGroups; 
 enum EMusicSetType : __int32
 {
@@ -294,8 +516,67 @@ enum EMusicSetType : __int32
     MUSIC_SET_INTRO = 0x4C,
     NO_MUSIC_SETS = 0x4D,
 };
-namespace NEntityEvents { enum EEventType; } 
-namespace CHeroLogBook { namespace CHeroLogBookEntry { enum ECategory; } } 
+namespace NEntityEvents {
+    enum EEventType : __int32
+    {
+        EVENT_HIT_BY = 0x1,
+        EVENT_TALKED_TO = 0x2,
+        EVENT_EXPRESSION_PERFORMED_TO = 0x3,
+        EVENT_APOLOGY_RECEIVED = 0x4,
+        EVENT_ITEM_USED = 0x5,
+        EVENT_DIED = 0x6,
+        EVENT_TRIGGERED = 0x7,
+        EVENT_KNOCKED_OUT = 0x8,
+        EVENT_RECEIVED_MONEY = 0x9,
+        EVENT_RECEIVED_ITEM = 0xA,
+        EVENT_SHOWN_ITEM = 0xB,
+        EVENT_SOLD_ITEM = 0xC,
+        EVENT_KILL_LOCKED = 0xD,
+        EVENT_VILLAGE_MOB_AWESOME_HERO = 0xE,
+        EVENT_VILLAGE_MOB_LYNCHED_HERO = 0xF,
+        EVENT_VILLAGE_HERO_WELCOMED = 0x10,
+        EVENT_VILLAGE_RESPONDED_TO_HERO = 0x11,
+        EVENT_HERO_HAS_BEEN_SPOKEN_TO_BY_VILLAGERS = 0x12,
+        EVENT_HERO_HAS_BEEN_SPOTTED_PICKPOCKETING = 0x13,
+        EVENT_HERO_HAS_BEEN_SPOTTED_PICKINGLOCK = 0x14,
+        EVENT_HERO_HAS_BEEN_SPOTTED_STEALING = 0x15,
+        EVENT_CREATURE_INTERACTION_TARGET = 0x16,
+        EVENT_CREATURE_READY_FOR_INTERACTION = 0x17,
+        EVENT_CHILD_HURT_GO_TO_MOTHER = 0x18,
+        EVENT_VILLAGER_INTERACTION = 0x19,
+        EVENT_PERFORMED_SPECIAL_ABILITY = 0x1A,
+        EVENT_HIT_BY_SPECIAL_ABILITY = 0x1B,
+        EVENT_OPENED_CHEST = 0x1C,
+        EVENT_HIT_THING = 0x1D,
+        EVENT_ATTACKED_WITH_MELEE_WEAPON_WITHOUT_HITTING_ANYTHING = 0x1E,
+        EVENT_ATTACKED_WITH_BARE_HANDS_WITHOUT_HITTING_ANYTHING = 0x1F,
+        EVENT_ATTACKED_WITH_FLOURISH_WITHOUT_HITTING_ANYTHING = 0x20,
+        EVENT_TALKED_TO_ANYONE = 0x21,
+        EVENT_KILLED_CREATURE = 0x22,
+        EVENT_MORALITY_CHANGED = 0x23,
+        EVENT_CUT_SCENE_ANIM_EVENT = 0x24,
+        EVENT_CREATURE_CHARGING = 0x25,
+        EVENT_FIRED_SHOT = 0x26,
+        EVENT_SHOT_STRUCK = 0x27,
+        EVENT_RECEIVED_ITEM_IN_INVENTORY = 0x28,
+        EVENT_KICKED = 0x29,
+    };
+}
+namespace CHeroLogBook {
+    namespace CHeroLogBookEntry {
+        enum ECategory : __int32
+        {
+            CATEGORY_QUEST = 0x0,
+            CATEGORY_STORY = 0x1,
+            CATEGORY_TUTORIAL = 0x2,
+            CATEGORY_BASICS = 0x3,
+            CATEGORY_OBJECTS = 0x4,
+            CATEGORY_TOWNS = 0x5,
+            CATEGORY_HERO = 0x6,
+            CATEGORY_COMBAT = 0x7,
+        };
+    }
+}
 template<class T> class CArray; 
 
 // --- TYPE DEFS ---
@@ -372,7 +653,7 @@ typedef void(__thiscall* tDeregisterTimer)(CGameScriptInterfaceBase* This, int t
 typedef void(__thiscall* tSetTimer)(CGameScriptInterfaceBase* This, int timerId, int time);
 typedef int(__thiscall* tGetTimer)(CGameScriptInterfaceBase* This, int timerId);
 typedef CScriptThing* (__thiscall* tCreateCreature)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, const CCharString* pScriptName, bool unknown);
-typedef CScriptThing* (__thiscall* tCreateCreatureNearby)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, float radius, const CCharString* pScriptName, bool unknown);
+typedef CScriptThing* (__thiscall* tCreateCreatureNearby)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, float radius, const CCharString* pScriptName, bool doGenerateAction);
 typedef CScriptThing* (__thiscall* tCreateCreatureOnEntity)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const CScriptThing* pOnThing, const CCharString* pScriptName);
 typedef CScriptThing* (__thiscall* tTurnCreatureInto)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CScriptThing* pTarget, const CCharString* pNewDefName);
 typedef void(__thiscall* tSetCreatureCreationDelayFrames)(CGameScriptInterfaceBase* This, int frames);
@@ -411,7 +692,7 @@ typedef void(__thiscall* tGiveHeroItem)(CGameScriptInterfaceBase* This, const CS
 typedef bool(__thiscall* tGiveHeroItemsFromContainer)(CGameScriptInterfaceBase* This, const CScriptThing* pContainerThing, bool bShowUI);
 typedef CScriptThing* (__thiscall* tCreateEffectAtPosition)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const C3DVector* pPosition, const CCharString* pScriptName, float angle,bool independent_object, bool always_update);
 typedef CScriptThing* (__thiscall* tCreateEffectOnThing)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pEffectName, const CScriptThing* pOnThing, const CCharString* pBoneName, const CCharString* pScriptName, bool independent_object, bool always_update);
-typedef CScriptThing* (__thiscall* tCreateLight)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, const CRGBColour* pColour, const CCharString* pScriptName, float f1, float f2, bool b1);
+typedef CScriptThing* (__thiscall* tCreateLight)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, const CRGBColour* pColour, const CCharString* pScriptName, float inner_radius, float outer_radius, float flicker);
 typedef CScriptThing* (__thiscall* tCreateExperienceOrb)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, int amount);
 typedef CScriptThing* (__thiscall* tCreateExplosion)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const CCharString* pDefName, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
 typedef CScriptThing* (__thiscall* tCreatePhysicalBarrier)(CGameScriptInterfaceBase* This, CScriptThing* pResult, float size, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
@@ -595,13 +876,13 @@ typedef void(__thiscall* tSetHeroWeaponsAsUsable)(CGameScriptInterfaceBase* This
 typedef void(__thiscall* tSetWeaponOutCrimeEnabled)(CGameScriptInterfaceBase* This, bool bIsEnabled);
 typedef void(__thiscall* tSetGuardsIgnoreCrimes)(CGameScriptInterfaceBase* This, bool bDoIgnore);
 typedef void(__thiscall* tRemoveAllHeroWeapons)(CGameScriptInterfaceBase* This);
-typedef bool(__thiscall* tIsReportedOrUnreportedCrimeKnown)(CGameScriptInterfaceBase* This, const CScriptThing* pVictim);
+typedef bool(__thiscall* tIsReportedOrUnreportedCrimeKnown)(CGameScriptInterfaceBase* This, const CScriptThing* pVillage);
 typedef void(__thiscall* tConfiscateAllHeroItems)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tConfiscateAllHeroWeapons)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tConfiscateItemsOfTypeFromHero)(CGameScriptInterfaceBase* This, const CCharString* pDefName);
 typedef void(__thiscall* tReturnAllConfiscatedItemsToHero)(CGameScriptInterfaceBase* This);
 typedef bool(__thiscall* tGiveHeroTutorial)(CGameScriptInterfaceBase* This, ETutorialCategory eCategory);
-typedef void(__thiscall* tMakeHeroCarryItemInHand1)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool b1, bool b2);
+typedef void(__thiscall* tMakeHeroCarryItemInHand1)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool setAsActive, bool setAsPersistent);
 typedef void(__thiscall* tMakeHeroCarryItemInHand2)(CGameScriptInterfaceBase* This, const CCharString* pDefName);
 typedef void(__thiscall* tAddTattooToHero)(CGameScriptInterfaceBase* This, const CCharString* pTattooDefName);
 typedef void(__thiscall* tGiveHeroAbility)(CGameScriptInterfaceBase* This, EHeroAbility eAbility, bool bGive);
@@ -1141,7 +1422,7 @@ typedef bool(__thiscall* tGetAvoidRegionExits)(CGameScriptInterfaceBase* This, C
 typedef void(__thiscall* tResetAvoidRegionExits)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tEntitySetAsKillable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bKillable, bool bUnknown);
 typedef void(__thiscall* tEntitySetOpinionReactionMask)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pMaskName);
-typedef void(__thiscall* tSetThingHasInformation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bHasInfo, bool bUnknown1, bool bUnknown2);
+typedef void(__thiscall* tSetThingHasInformation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool wabder, bool wave, bool continue_ai);
 typedef void(__thiscall* tEntitySetFacingAngleTowardsThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CScriptThing* pTarget, bool bUnknown);
 typedef void(__thiscall* tGiveHeroYesNoQuestion)(CGameScriptInterfaceBase* This, const CCharString* pQuestionText, const CCharString* pYesText, const CCharString* pNoText, const CCharString* pUnknown, bool bUnknown);
 typedef int(__thiscall* tMsgIsQuestionAnsweredYesOrNo)(CGameScriptInterfaceBase* This);
