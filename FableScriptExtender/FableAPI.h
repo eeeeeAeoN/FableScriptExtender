@@ -12,13 +12,11 @@
 #include <windows.h>
 #include <memory>
 
-
 extern std::string g_fseBasePath;
 void InitializeFSEPaths(HMODULE hMod);
 std::string GetLogFilePath();
 std::string GetQuestsConfigPath();
 std::string GetScriptPath(const std::string& scriptFile);
-
 
 inline void LogToFile(const std::string& message) {
     std::string logPath = GetLogFilePath();

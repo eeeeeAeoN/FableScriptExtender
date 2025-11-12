@@ -37,36 +37,31 @@ void LuaEntityAPI::SetGameInterface(CGameScriptInterfaceBase* pInterface)
 }
 
 void LuaEntityAPI::AcquireControl(CScriptThing* pMe) {
-    // If we already have a handle, don't do anything
     if (m_pControlHandle) {
         LogToFile("    [LuaEntityAPI::AcquireControl] Warning: Handle already acquired.");
         return;
     }
 
-    // Check prerequisites
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_Entity_API ||
         !CBaseObject_Construct_API || !CSGROSTB_Destroy_API || !Game_malloc ||
         !g_pCScriptGameResourceObjectScriptedThingBaseVTable ||
-        !InitScriptObjectHelper1_API || !InitScriptObjectHelper2_API)  // <--- Added Helper checks
+        !InitScriptObjectHelper1_API || !InitScriptObjectHelper2_API)
     {
         LogToFile("!!! ERROR: AcquireControl - one or more required game API functions are null!");
         return;
     }
 
-    // 1. Allocate the handle on the HEAP (not the stack)
     m_pControlHandle = static_cast<CScriptGameResourceObjectScriptedThingBase*>(Game_malloc(sizeof(CScriptGameResourceObjectScriptedThingBase)));
     if (!m_pControlHandle) {
         LogToFile("!!! ERROR: AcquireControl - Failed to malloc handle!");
         return;
     }
 
-    // 2. Construct it
     CBaseObject_Construct_API(m_pControlHandle);
     m_pControlHandle->pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
     m_pControlHandle->pImp.Data = nullptr;
     m_pControlHandle->pImp.Info = nullptr;
 
-    // 3. Initialize with Helpers (RETAIL PATTERN - CRITICAL!)
     LogToFile("    [LuaEntityAPI] Initializing handle with Helpers...");
     if (InitScriptObjectHelper1_API(m_pControlHandle)) {
         InitScriptObjectHelper2_API(m_pControlHandle);
@@ -76,12 +71,11 @@ void LuaEntityAPI::AcquireControl(CScriptThing* pMe) {
         LogToFile("    [LuaEntityAPI] ...Helper1 returned false, skipped Helper2.");
     }
 
-    // 4. Loop until we get control (just like the C++ pseudocode)
     LogToFile("    [LuaEntityAPI] Acquiring script control for entity...");
     while (true) {
         if (StartScriptingEntity_API(m_pGameInterface, pMe, m_pControlHandle, SCRIPT_AI_PRIORITY_HIGHEST)) {
             LogToFile("    [LuaEntityAPI] ...Control acquired successfully.");
-            break; // Success
+            break;
         }
         NewScriptFrame_API(m_pGameInterface);
 
@@ -90,12 +84,11 @@ void LuaEntityAPI::AcquireControl(CScriptThing* pMe) {
         if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe->pImp.Data)) {
             LogToFile("    [LuaEntityAPI] ...Thread terminating during control acquisition.");
 
-            // If we're terminating, we must clean up the handle we just malloced
             CSGROSTB_Destroy_API(m_pControlHandle);
             Game_free(m_pControlHandle);
             m_pControlHandle = nullptr;
 
-            break; // Abort
+            break;
         }
     }
 }
@@ -113,13 +106,10 @@ void LuaEntityAPI::ReleaseControl() {
 
     LogToFile("    [LuaEntityAPI] Releasing script control handle...");
 
-    // 1. Call the destructor (releases the game's script lock)
     CSGROSTB_Destroy_API(m_pControlHandle);
 
-    // 2. Free the memory we allocated
     Game_free(m_pControlHandle);
 
-    // 3. Null the pointer to prevent double-release
     m_pControlHandle = nullptr;
 }
 
@@ -169,7 +159,6 @@ bool LuaEntityAPI::IsTalkedToByHero(CScriptThing* pMe) {
 void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey, int selectionMethod) {
     LogToFile("--- SpeakAndWait (Using Pre-Acquired Handle): INITIATED for entity '" + GetDataString(pMe) + "' ---");
 
-    // CHECK PREREQUISITES
     if (!m_pGameInterface || !StartMovieSequence_API || !PauseAllNonScriptedEntities_API || !GetHero_API ||
         !CBaseObject_Construct_API || !CBaseObject_Destroy_API || !CleanupMoviePImp_API || !g_pMovieObjectVTable ||
         !NewScriptFrame_API || !IsActiveThreadTerminating_API) {
@@ -177,7 +166,6 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         return;
     }
 
-    // Check we have the pre-acquired handle
     if (!m_pControlHandle) {
         LogToFile("!!! ERROR: SpeakAndWait - No control handle! Did you call AcquireControl()?");
         return;
@@ -187,9 +175,9 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
     bool movieStarted = false;
     bool worldPaused = false;
 
-    do // Using do-while(false) for easy cleanup with 'break'
+    do
     {
-        // --- Start Cinematic Mode ---
+
         LogToFile("    [SpeakAndWait] Starting cinematic mode...");
         CBaseObject_Construct_API(&speech_movie);
         speech_movie.pVTable = g_pMovieObjectVTable;
@@ -203,7 +191,6 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         worldPaused = true;
         LogToFile("    [SpeakAndWait] ...Cinematic mode started and world is paused.");
 
-        // --- Get the Expert from the handle (like GainControlAndSpeak does) ---
         LogToFile("    [SpeakAndWait] Getting Expert from handle...");
         CScriptGameResourceObjectScriptedThing* pExpert = (CScriptGameResourceObjectScriptedThing*)m_pControlHandle->pImp.Data;
         if (!pExpert || !pExpert->pVTable) {
@@ -214,7 +201,6 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         CScriptGameResourceObjectScriptedThingVTable* pVTable = (CScriptGameResourceObjectScriptedThingVTable*)pExpert->pVTable;
         LogToFile("    [SpeakAndWait] ...Got Expert successfully.");
 
-        // --- CRITICAL: Clear existing commands before speaking ---
         if (pVTable->ClearCommands) {
             LogToFile("    [SpeakAndWait] Clearing existing commands (movement, etc.)...");
             try {
@@ -229,7 +215,6 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
             LogToFile("!!! WARNING: ClearCommands function pointer is null!");
         }
 
-        // --- Issue 'Speak' Command (exactly like GainControlAndSpeak) ---
         LogToFile("    [SpeakAndWait] Issuing 'Speak' command...");
         CScriptThing* pHero = GetHero_API(m_pGameInterface);
         if (!pHero) {
@@ -252,7 +237,6 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
             break;
         }
 
-        // --- Blocking Wait Loop (exactly like GainControlAndSpeak) ---
         if (!pVTable->IsPerformingScriptTask) {
             LogToFile("!!! ERROR: SpeakAndWait - IsPerformingScriptTask function pointer is null!");
             break;
@@ -271,9 +255,8 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         }
         LogToFile("    [SpeakAndWait] ...'Speak' command has completed after " + std::to_string(waitFrames) + " frames.");
 
-    } while (false); // End of do-while block
+    } while (false);
 
-    // --- Cleanup Cinematic Mode (exactly like GainControlAndSpeak) ---
     LogToFile("    [SpeakAndWait] Starting cleanup...");
     if (worldPaused) {
         PauseAllNonScriptedEntities_API(m_pGameInterface, false);
@@ -296,7 +279,6 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         }
     }
 
-    // --- DO NOT RELEASE m_pControlHandle - it's managed by AcquireControl/ReleaseControl ---
     LogToFile("    [SpeakAndWait] Handle NOT released (managed by AcquireControl/ReleaseControl).");
 
     LogToFile("--- SpeakAndWait (Using Pre-Acquired Handle): COMPLETED ---");

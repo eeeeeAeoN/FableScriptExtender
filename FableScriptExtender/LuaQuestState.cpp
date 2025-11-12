@@ -1855,12 +1855,6 @@ bool LuaQuestState::NewScriptFrame(CScriptThing* pMe) {
     if (IsActiveThreadTerminating_Entity_API) {
         LuaEntityHost* pEntityHost = (LuaEntityHost*)((char*)pMe - offsetof(LuaEntityHost, m_Me));
 
-        // --- DEBUG LOG 3 ---
-        std::stringstream ss_entity;
-        ss_entity << "    [C++ ENTITY] NewScriptFrame(Me) Yield. PActiveThread: 0x" << std::hex << (pEntityHost->m_pParentHost ? pEntityHost->m_pParentHost->base.PActiveThread : nullptr);
-        LogToFile(ss_entity.str());
-        // --- END DEBUG ---
-
         return !IsActiveThreadTerminating_Entity_API(pEntityHost);
     }
     return true;
@@ -1875,12 +1869,6 @@ bool LuaQuestState::NewScriptFrame() {
     if (m_pGameInterface && NewScriptFrame_API) {
         NewScriptFrame_API(m_pGameInterface);
     }
-
-    // --- DEBUG LOG 4 ---
-    std::stringstream ss_thread;
-    ss_thread << "    [C++ THREAD] NewScriptFrame() Yield. PActiveThread: 0x" << std::hex << (m_pParentHost ? m_pParentHost->base.PActiveThread : nullptr);
-    LogToFile(ss_thread.str());
-    // --- END DEBUG ---
 
     if (IsActiveThreadTerminating_Quest_API) {
         return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
