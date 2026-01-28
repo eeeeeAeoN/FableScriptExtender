@@ -1523,7 +1523,7 @@ int LuaQuestState::GiveHeroYesNoQuestion(const std::string& question, const std:
     Log("    Button 2: " + button2);
     Log("    Button 3: " + button3);
 
-    // 1. Check prerequisites - ***Ensure IsActiveThreadTerminating_API is checked***
+    // 1. Check prerequisites
     if (!m_pGameInterface || !GiveHeroYesNoQuestion_API || !MsgIsQuestionAnsweredYesOrNo_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API) { // <--- Added check for IsActiveThreadTerminating_API
         Log("!!! ERROR: GiveHeroYesNoQuestion_Blocking - Prerequisites not met (API functions missing, including IsActiveThreadTerminating_API)!");
         Log("--- GiveHeroYesNoQuestion_Blocking END (Failure: API Missing) ---");
@@ -1551,9 +1551,8 @@ int LuaQuestState::GiveHeroYesNoQuestion(const std::string& question, const std:
 
         // --- USE IsActiveThreadTerminating_API ---
         // Use the same termination check as Speak_Blocking and SpeakAndWait
-        if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) { // <--- Corrected Check
+        if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
             Log("!!! WARNING: GiveHeroYesNoQuestion_Blocking - Script thread terminated via IsActiveThreadTerminating_API during wait loop (waited " + std::to_string(waitFrames) + " frames).");
-            // --- END CORRECTION ---
             result = -1;
             break;
         }

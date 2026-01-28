@@ -86,8 +86,8 @@ struct CQ_SunnyvaleMasterData : CScriptDataBase
     bool RandomEntityLieutenantAlive; // 0x39
     bool BanditCampTwinbladeKilled; // 0x3A
     char pad_3B; // 0x3B
-    int ArcheryStateCurrent; // 0x3C (Assuming ArcheryOpenState is an enum/int)
-    int ArcheryStateRequired; // 0x40 (Assuming ArcheryOpenState is an enum/int)
+    int ArcheryStateCurrent; // 0x3C
+    int ArcheryStateRequired; // 0x40
     int ArcheryHighScore; // 0x44
     bool FriendOfForeman; // 0x48
     bool BridgeOpened; // 0x49
