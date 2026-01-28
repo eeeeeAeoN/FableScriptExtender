@@ -1428,7 +1428,6 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
     LogToFile("===== FollowThing Wrapper START =====");
     std::stringstream ss_log;
 
-    // --- Prerequisite Checks ---
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API ||
         !CBaseObject_Construct_API || !CSGROSTB_Destroy_API ||
         !g_pCScriptGameResourceObjectScriptedThingBaseVTable)
@@ -1440,7 +1439,6 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
 
     CScriptThing* pTargetThing = spTargetThing.get();
 
-    // --- Input Validation ---
     if (!pMe) {
         LogToFile("!!! ERROR: FollowThing - pMe is NULL!");
         return;
@@ -1459,7 +1457,6 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
         << ", avoidObstacles: " << (avoidObstacles ? "true" : "false");
     LogToFile(ss_log.str());
 
-    // --- Acquire Script Control ---
     CScriptGameResourceObjectScriptedThingBase seh_me;
     bool controlAcquired = false;
 
@@ -1483,14 +1480,12 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
         }
     }
 
-    // --- If Control Acquired, Issue Command (No Wait - Action Queued) ---
     if (controlAcquired) {
         CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(seh_me.pImp.Data);
         CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
             reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
         if (pExpert && pVTable) {
-            // --- Clear Existing Commands ---
             if (pVTable->ClearCommands) {
                 LogToFile("    [FollowThing] STEP 3: Clearing existing commands...");
                 try {
@@ -1501,7 +1496,6 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
                 }
             }
 
-            // --- Issue FollowThing Command ---
             if (pVTable->FollowThing) {
                 LogToFile("    [FollowThing] STEP 4: Issuing FollowThing command...");
                 const CScriptThing* pConstTargetThing = pTargetThing;
@@ -1515,7 +1509,6 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
                 LogToFile(ss_log.str());
 
                 try {
-                    // Call the FollowThing function - it queues the action and returns immediately
                     pVTable->FollowThing(pExpert, pConstTargetThing, distance, avoidObstacles);
                     LogToFile("    [FollowThing] ...FollowThing command issued successfully (action queued).");
 
@@ -1534,7 +1527,6 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
             LogToFile("!!! ERROR: Failed to get valid Expert object or derived VTable from handle!");
         }
 
-        // --- Cleanup (Immediate - No Wait) ---
         LogToFile("    [FollowThing] STEP 5: Releasing script control handle...");
         CSGROSTB_Destroy_API(&seh_me);
         LogToFile("    [FollowThing] ...Script control handle destroyed.");
