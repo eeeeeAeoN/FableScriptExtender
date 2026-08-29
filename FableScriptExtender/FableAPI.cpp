@@ -121,7 +121,7 @@ tCScriptBase_Constructor                CScriptBase_Construct = nullptr;
 tCSpawnedFunc_Constructor               CSpawnedFunc_Construct = nullptr;
 tAddSpawnedFunction                     AddSpawnedFunction_func = nullptr;
 tScriptAllocFunc                        pSunnyvaleDataAlloc_func = nullptr;
-CGameScriptInterfaceBase**              g_pDSTGame = nullptr;
+CGameScriptInterfaceBase** g_pDSTGame = nullptr;
 tRunCutsceneMacro                       RunCutsceneMacro_Func = nullptr;
 tAddEntityScriptBinding                 AddEntityScriptBinding_API = nullptr;
 tPostAddScriptedEntities_CScriptBase    PostAddScriptedEntities_CScriptBase_API = nullptr;
@@ -189,7 +189,11 @@ void InitializeFableAPI() {
     StdMap_Bool_OperatorBracket_API = ASLR<tStdMap_Bool_OperatorBracket>(0x008ADF10);
     StdMap_Bool_Destroy_API = ASLR<tStdMap_Bool_Destructor>(0x007ADD50);
     CBaseObject_Construct_API = ASLR<tCBaseObject_Constructor>(0x99A380);
-    CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x99A3B0);
+    // NOTE: 0x99A3B0 was a generic/wrong CBaseObject assignment operator instantiation.
+    // Verified against real Fable.exe disasm of EmptyGrave::Main: the actual call used to
+    // assign a CScriptGameResourceObjectScriptedThingBase handle into the
+    // std::map<CCharString,CScriptGameResourceObjectScriptedThingBase> actor slot is at 0x8ABD10.
+    CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x8ABD10);
     CBaseObject_Destroy_API = ASLR<tCBaseObject_Destructor>(0x99A430);
     g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
     CleanupMoviePImp_API = ASLR<tCleanupPImp>(0x6E7AB0);
@@ -203,11 +207,11 @@ void InitializeFableAPI() {
     GFIntToCharString_API = ASLR<tGFIntToCharString>(0x99F830);
     CCharString_OperatorPlus_API = ASLR<tCCharString_OperatorPlus>(0x99F690);
     IsDistanceBetweenThingsUnder_API = ASLR<tIsDistanceBetweenThingsUnder>(0xCBE2FF);
-    CPersistContext_Transfer_bool_API = ASLR<tCPersistContext_Transfer_bool>(0x4045C0);   
-    CPersistContext_Transfer_int_API = ASLR<tCPersistContext_Transfer_int>(0x410BE0);   
+    CPersistContext_Transfer_bool_API = ASLR<tCPersistContext_Transfer_bool>(0x4045C0);
+    CPersistContext_Transfer_int_API = ASLR<tCPersistContext_Transfer_int>(0x410BE0);
     CPersistContext_Transfer_string_API = ASLR<tCPersistContext_Transfer_string>(0x4109A0);
-    CPersistContext_Transfer_float_API = ASLR<tCPersistContext_Transfer_float>(0x410620);   
-    CPersistContext_Transfer_uint_API = ASLR<tCPersistContext_Transfer_uint>(0x4106F0); 
+    CPersistContext_Transfer_float_API = ASLR<tCPersistContext_Transfer_float>(0x410620);
+    CPersistContext_Transfer_uint_API = ASLR<tCPersistContext_Transfer_uint>(0x4106F0);
     CSGROSTB_Destroy_API = ASLR<tCSGROSTB_Destructor>(0x7E74D0);
 
     LogToFile("--- Fable API Pointers Initialized ---");
