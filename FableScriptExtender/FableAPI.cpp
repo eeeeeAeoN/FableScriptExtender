@@ -129,6 +129,8 @@ tIsActiveThreadTerminating_Entity       IsActiveThreadTerminating_Entity_API = n
 tIsActiveThreadTerminating_Quest        IsActiveThreadTerminating_Quest_API = nullptr;
 tStdMap_Constructor                     StdMap_Construct_API = nullptr;
 tStdMap_OperatorBracket                 StdMap_OperatorBracket_API = nullptr;
+tStdMap_Bool_OperatorBracket            StdMap_Bool_OperatorBracket_API = nullptr;
+tStdMap_Bool_Destructor                 StdMap_Bool_Destroy_API = nullptr;
 tStdMap_Destructor                      StdMap_Destroy_API = nullptr;
 tCBaseObject_Constructor                CBaseObject_Construct_API = nullptr;
 tCBaseObject_AssignmentOperator         CBaseObject_Assign_API = nullptr;
@@ -184,6 +186,8 @@ void InitializeFableAPI() {
     StdMap_Construct_API = ASLR<tStdMap_Constructor>(0xCDBF70);
     StdMap_Destroy_API = ASLR<tStdMap_Destructor>(0xCDBFB0);
     StdMap_OperatorBracket_API = ASLR<tStdMap_OperatorBracket>(0xCD3D2E);
+    StdMap_Bool_OperatorBracket_API = ASLR<tStdMap_Bool_OperatorBracket>(0x008ADF10);
+    StdMap_Bool_Destroy_API = ASLR<tStdMap_Bool_Destructor>(0x007ADD50);
     CBaseObject_Construct_API = ASLR<tCBaseObject_Constructor>(0x99A380);
     CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x99A3B0);
     CBaseObject_Destroy_API = ASLR<tCBaseObject_Destructor>(0x99A430);

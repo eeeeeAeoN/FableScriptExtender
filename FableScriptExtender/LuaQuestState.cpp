@@ -1124,7 +1124,7 @@ bool LuaQuestState::GiveHeroTutorial(int category) {
     return false;
 }
 
-void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors) {
+void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags) {
     if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
         Log("!!! PlayCutscene aborted - Thread is terminating.");
         return; 
@@ -1147,6 +1147,12 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
     }
     StdMap_Construct_API(pMapBuffer);
 
+    struct AcquiredActor {
+        CScriptGameResourceObjectScriptedThingBase handle;
+        bool acquired = false;
+    };
+    std::vector<AcquiredActor> acquiredActors;
+
     for (auto kvp : actors) {
         std::string actorName = kvp.first.as<std::string>();
         CScriptThing* actorThing = kvp.second.as<CScriptThing*>();
@@ -1156,11 +1162,53 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
             continue;
         }
 
+        AcquiredActor aa;
+        memset(&aa.handle, 0, sizeof(CScriptGameResourceObjectScriptedThingBase));
+        CBaseObject_Construct_API(&aa.handle);
+        aa.handle.pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
+        aa.handle.pImp.Data = nullptr;
+        aa.handle.pImp.Info = nullptr;
+
+        if (InitScriptObjectHelper1_API && InitScriptObjectHelper2_API) {
+            if (InitScriptObjectHelper1_API(&aa.handle)) {
+                InitScriptObjectHelper2_API(&aa.handle);
+            }
+        }
+
+        if (StartScriptingEntity_API) {
+            aa.acquired = StartScriptingEntity_API(m_pGameInterface, actorThing, &aa.handle, SCRIPT_AI_PRIORITY_HIGHEST);
+            if (aa.acquired) {
+                Log("    [PlayCutscene] Script control acquired for actor '" + actorName + "'.");
+            } else {
+                Log("    [PlayCutscene] WARNING: Failed to acquire script control for actor '" + actorName + "'.");
+            }
+        }
+
         FableString fsActorName(actorName.c_str());
         CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName);
-        CBaseObject_Assign_API(pMapEntry, actorThing);
+        CBaseObject_Assign_API(pMapEntry, &aa.handle);
 
+        acquiredActors.push_back(aa);
         Log("    [PlayCutscene] Actor '" + actorName + "' assigned to map.");
+    }
+
+    void* pFlagsBuffer = nullptr;
+    if (flags.has_value() && StdMap_Bool_OperatorBracket_API) {
+        pFlagsBuffer = Game_malloc(0x24);
+        if (pFlagsBuffer) {
+            StdMap_Construct_API(pFlagsBuffer);
+            sol::table flagTable = flags.value();
+            for (auto kvp : flagTable) {
+                std::string flagName = kvp.first.as<std::string>();
+                bool flagVal = kvp.second.as<bool>();
+                FableString fsFlagName(flagName.c_str());
+                bool* pVal = StdMap_Bool_OperatorBracket_API(pFlagsBuffer, fsFlagName);
+                if (pVal) {
+                    *pVal = flagVal;
+                }
+                Log("    [PlayCutscene] Flag '" + flagName + "' set to " + (flagVal ? "true" : "false"));
+            }
+        }
     }
 
     char movieObjectBuffer[16];
@@ -1171,14 +1219,14 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
 
     FableString classString("Class");
     Log("    Starting movie sequence...");
-    StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject)); // Start the sequence
+    StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject));
 
     Log("    [PlayCutscene] Pausing all non-scripted entities...");
     PauseAllNonScriptedEntities_API(m_pGameInterface, true);
 
     Log("    [PlayCutscene] >>>>> ENTERING BLOCKING RunCutsceneMacro_Func for '" + cutsceneName + "' <<<<<");
     FableString cutsceneNameStr(cutsceneName.c_str());
-    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, nullptr, nullptr, false, true);
+    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, pFlagsBuffer, nullptr, false, true);
     Log("    [PlayCutscene] >>>>> EXITED BLOCKING RunCutsceneMacro_Func <<<<<");
 
     Log("    [PlayCutscene] Unpausing all non-scripted entities...");
@@ -1188,6 +1236,24 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
     tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0];
     Log("    Destructing movie object...");
     pfnMovieDtor(pMovieObject);
+
+    Log("    Releasing acquired actor handles...");
+    for (auto& aa : acquiredActors) {
+        if (aa.acquired && InitScriptObjectHelper2_API) {
+            InitScriptObjectHelper2_API(&aa.handle);
+        }
+        CBaseObject_Destroy_API(&aa.handle);
+    }
+
+    if (pFlagsBuffer) {
+        Log("    Destructing flags map object...");
+        if (StdMap_Bool_Destroy_API) {
+            StdMap_Bool_Destroy_API(pFlagsBuffer);
+        } else if (StdMap_Destroy_API) {
+            StdMap_Destroy_API(pFlagsBuffer);
+        }
+        Game_free(pFlagsBuffer);
+    }
 
     Log("    Destructing map object...");
     StdMap_Destroy_API(pMapBuffer);
@@ -2007,6 +2073,7 @@ sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::
     if (flagName == "DeliveredSoul") return sol::make_object(lua, pMaster->DeliveredSoul);
     if (flagName == "HeroDrunkness") return sol::make_object(lua, pMaster->HeroDrunkness);
     if (flagName == "JackBossBattleResult") return sol::make_object(lua, pMaster->JackBossBattleResult);
+    if (flagName == "PostSavePosition") return sol::make_object(lua, (int)pMaster->PostSavePosition);
     if (flagName == "CurrentScene") return sol::make_object(lua, pMaster->CurrentScene);
     if (flagName == "CurrentChapter") return sol::make_object(lua, pMaster->CurrentChapter);
     if (flagName == "SkillScore") return sol::make_object(lua, pMaster->SkillScore);

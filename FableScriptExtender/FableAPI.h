@@ -192,6 +192,8 @@ typedef void(__thiscall* tShowMessageAndSuspend)(CGameScriptInterfaceBase* This,
 typedef void(__fastcall* tRunCutsceneMacro)(const CCharString* macro_name, void* entitymap, void* flagmap, void* input_args, bool setupcond, bool skippable);
 typedef void(__thiscall* tStdMap_Constructor)(void* This);
 typedef CScriptGameResourceObjectScriptedThingBase* (__thiscall* tStdMap_OperatorBracket)(void* This, const CCharString* pKey);
+typedef bool* (__thiscall* tStdMap_Bool_OperatorBracket)(void* This, const CCharString* pKey);
+typedef void(__thiscall* tStdMap_Bool_Destructor)(void* This);
 typedef void(__thiscall* tStdMap_Destructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_Constructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_AssignmentOperator)(void* This, const void* pOther);
@@ -237,6 +239,8 @@ extern void** g_pEntityScriptBindingVTable;
 extern tIsDistanceBetweenThingsUnder   IsDistanceBetweenThingsUnder_API;
 extern tStdMap_Constructor StdMap_Construct_API;
 extern tStdMap_OperatorBracket StdMap_OperatorBracket_API;
+extern tStdMap_Bool_OperatorBracket StdMap_Bool_OperatorBracket_API;
+extern tStdMap_Bool_Destructor StdMap_Bool_Destroy_API;
 extern tStdMap_Destructor StdMap_Destroy_API;
 extern tCBaseObject_Constructor CBaseObject_Construct_API;
 extern tCBaseObject_AssignmentOperator CBaseObject_Assign_API;

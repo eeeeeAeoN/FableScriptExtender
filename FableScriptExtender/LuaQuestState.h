@@ -28,7 +28,7 @@ public:
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
     void DeactivateQuest(const std::string& questName, unsigned int delay);
     void Pause(float duration);
-    void PlayCutscene(const std::string& cutsceneName, sol::table actors);
+    void PlayCutscene(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags = sol::nullopt);
     void FixMovieSequenceCamera(bool isFixed);
     void PauseAllNonScriptedEntities(bool isPaused);
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
