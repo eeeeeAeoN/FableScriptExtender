@@ -12,6 +12,16 @@
 #include <set>
 #include <sstream>
 
+static CScriptThing* GetScriptThingFromSolObject(sol::object obj) {
+    if (obj.is<std::shared_ptr<CScriptThing>>()) {
+        return obj.as<std::shared_ptr<CScriptThing>>().get();
+    }
+    else if (obj.is<CScriptThing*>()) {
+        return obj.as<CScriptThing*>();
+    }
+    return nullptr;
+}
+
 void LuaQuestState::LogReceivedPointer(CScriptThing* pThing, const std::string& context) {
     LogToFile("===== LogReceivedPointer START =====");
 
@@ -1532,28 +1542,23 @@ void LuaQuestState::GiveHeroObject(const std::string& objectDefName, int amount)
     }
 }
 
-bool LuaQuestState::IsDistanceBetweenThingsUnder(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2, float distance) {
-    // Check if the API function pointer is valid
+bool LuaQuestState::IsDistanceBetweenThingsUnder(sol::object obj1, sol::object obj2, float distance) {
     if (!IsDistanceBetweenThingsUnder_API) {
         return false;
     }
 
-    // Get raw pointers from shared_ptrs
-    CScriptThing* pThing1 = spThing1.get();
-    CScriptThing* pThing2 = spThing2.get();
+    CScriptThing* pThing1 = GetScriptThingFromSolObject(obj1);
+    CScriptThing* pThing2 = GetScriptThingFromSolObject(obj2);
 
-    // Check if the raw pointers are valid
     if (!pThing1 || !pThing2) {
-        // Raw pointer is null even though shared_ptr might exist (shouldn't happen with valid shared_ptrs, but good check)
         return false;
     }
 
-    // Call the game's API function directly using the raw pointers
     try {
         return IsDistanceBetweenThingsUnder_API(pThing1, pThing2, distance);
     }
     catch (...) {
-        return false; // Return false if the API call throws an exception
+        return false;
     }
 }
 
@@ -1574,12 +1579,22 @@ void LuaQuestState::EntitySetOpinionReactionMask(CScriptThing* pThing, const std
     }
 }
 
-void LuaQuestState::SetThingHasInformation(CScriptThing* pThing, bool hasInfo) {
-    if (m_pGameInterface && SetThingHasInformation_API && pThing) SetThingHasInformation_API(m_pGameInterface, pThing, hasInfo, false, false);
+void LuaQuestState::SetThingHasInformation(sol::object thing_obj, sol::optional<bool> wander, sol::optional<bool> wave, sol::optional<bool> continue_ai) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
+    if (m_pGameInterface && SetThingHasInformation_API && pThing) {
+        bool bWander = wander.value_or(false);
+        bool bWave = wave.value_or(true);
+        bool bContinueAI = continue_ai.value_or(false);
+        SetThingHasInformation_API(m_pGameInterface, pThing, bWander, bWave, bContinueAI);
+    }
 }
 
-void LuaQuestState::EntitySetFacingAngleTowardsThing(CScriptThing* pThing, CScriptThing* pTarget) {
-    if (m_pGameInterface && EntitySetFacingAngleTowardsThing_API && pThing && pTarget) EntitySetFacingAngleTowardsThing_API(m_pGameInterface, pThing, pTarget, false);
+void LuaQuestState::EntitySetFacingAngleTowardsThing(sol::object thing_obj, sol::object target_obj) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
+    CScriptThing* pTarget = GetScriptThingFromSolObject(target_obj);
+    if (m_pGameInterface && EntitySetFacingAngleTowardsThing_API && pThing && pTarget) {
+        EntitySetFacingAngleTowardsThing_API(m_pGameInterface, pThing, pTarget, false);
+    }
 }
 
 int LuaQuestState::GiveHeroYesNoQuestion(const std::string& question, const std::string& button1, const std::string& button2, const std::string& button3) {
@@ -2217,6 +2232,28 @@ void LuaQuestState::EntityFadeOut(CScriptThing* pThing, float duration) {
     }
 }
 
+void LuaQuestState::FadeOutAndKillEntity(sol::object thing_obj, sol::optional<bool> bKillAfterFade, sol::optional<float> fOverThisManySeconds, sol::optional<bool> bKillPersistent) {
+    if (!FadeOutAndKillEntity_API) {
+        Log("!!! ERROR: FadeOutAndKillEntity - API not available!");
+        return;
+    }
+    CScriptThing* pThing = nullptr;
+    if (thing_obj.is<std::shared_ptr<CScriptThing>>()) {
+        pThing = thing_obj.as<std::shared_ptr<CScriptThing>>().get();
+    }
+    else if (thing_obj.is<CScriptThing*>()) {
+        pThing = thing_obj.as<CScriptThing*>();
+    }
+    if (!pThing) {
+        Log("!!! ERROR: FadeOutAndKillEntity - pThing is null!");
+        return;
+    }
+    bool killAfterFade = bKillAfterFade.value_or(true);
+    float overThisManySeconds = fOverThisManySeconds.value_or(1.0f);
+    BOOL killPersistent = bKillPersistent.value_or(true) ? 1 : 0;
+    FadeOutAndKillEntity_API(pThing, killAfterFade, overThisManySeconds, killPersistent);
+}
+
 void LuaQuestState::OpenDoor(CScriptThing* pThing) {
     // Note: CScriptThing* is passed directly to the API
     if (m_pGameInterface && OpenDoor_API && pThing) {
@@ -2423,7 +2460,7 @@ void LuaQuestState::EndMovieSequence() {
     Log("--- Movie Sequence Ended Successfully ---");
 }
 
-int LuaQuestState::StartAmbientConversation(const std::shared_ptr<CScriptThing>& spSpeaker, const std::shared_ptr<CScriptThing>& spListener,
+int LuaQuestState::StartAmbientConversation(sol::object speaker_obj, sol::object listener_obj,
     sol::optional<bool> soundIn2D, sol::optional<bool> playDuringCutscene)
 {
     Log("--- StartAmbientConversation START ---");
@@ -2436,8 +2473,8 @@ int LuaQuestState::StartAmbientConversation(const std::shared_ptr<CScriptThing>&
     }
 
     // 2. Validate pointers
-    CScriptThing* pSpeaker = spSpeaker.get();
-    CScriptThing* pListener = spListener.get();
+    CScriptThing* pSpeaker = GetScriptThingFromSolObject(speaker_obj);
+    CScriptThing* pListener = GetScriptThingFromSolObject(listener_obj);
     if (!pSpeaker || !pListener) {
         Log("!!! ERROR: StartAmbientConversation - Speaker or Listener is NULL!");
         Log("--- StartAmbientConversation END (Failure) ---");
@@ -2452,7 +2489,7 @@ int LuaQuestState::StartAmbientConversation(const std::shared_ptr<CScriptThing>&
     Log("    Calling AddNewConversation...");
     int convoID = AddNewConversation_API(m_pGameInterface, pSpeaker, bSoundIn2D, bPlayDuringCutscene);
 
-    if (convoID == -1) { // Assuming -1 is the error/invalid ID
+    if (convoID == -1) {
         Log("!!! ERROR: AddNewConversation_API failed, returned -1!");
         Log("--- StartAmbientConversation END (Failure) ---");
         return -1;
@@ -2460,22 +2497,15 @@ int LuaQuestState::StartAmbientConversation(const std::shared_ptr<CScriptThing>&
     Log("    New conversation created with ID: " + std::to_string(convoID));
 
     // 5. Call AddPersonToConversation for the listener
-    // (The speaker is already added by AddNewConversation)
     Log("    Adding Listener to conversation...");
     AddPersonToConversation_API(m_pGameInterface, convoID, pListener);
-
-    // As seen in the Trader script, sometimes you add more people (like the Hero)
-    // We'll assume for this simple function, speaker + listener is enough.
-    // The Lua script can call AddPersonToConversation if it needs more.
-    // *Correction*: Let's add the Hero automatically, as most conversations involve them.
-    // *Correction 2*: No, the 'listener' IS the Hero. Your plan is better. speaker + listener.
 
     Log("--- StartAmbientConversation END (Success) ---");
     return convoID;
 }
 
-void LuaQuestState::AddLineToConversation(int conversationID, const std::string& textKey, const std::shared_ptr<CScriptThing>& spSpeaker,
-    const std::shared_ptr<CScriptThing>& spListener, sol::optional<bool> showSubtitle)
+void LuaQuestState::AddLineToConversation(int conversationID, const std::string& textKey, sol::object speaker_obj,
+    sol::object listener_obj, sol::optional<bool> showSubtitle)
 {
     // 1. Check prerequisites
     if (!m_pGameInterface || !AddLineToConversation_API) {
@@ -2484,16 +2514,15 @@ void LuaQuestState::AddLineToConversation(int conversationID, const std::string&
     }
 
     // 2. Validate pointers
-    CScriptThing* pSpeaker = spSpeaker.get();
-    CScriptThing* pListener = spListener.get();
+    CScriptThing* pSpeaker = GetScriptThingFromSolObject(speaker_obj);
+    CScriptThing* pListener = GetScriptThingFromSolObject(listener_obj);
     if (!pSpeaker || !pListener) {
         Log("!!! ERROR: AddLineToConversation - Speaker or Listener is NULL!");
         return;
     }
 
     // 3. Set default for showSubtitle
-    // You wanted control, but also a good default. Defaulting to 'true'
-    bool bShowSubtitle = showSubtitle.value_or(true);
+    bool bShowSubtitle = showSubtitle.value_or(false);
 
     // 4. Prepare FableString
     FableString fsKey(textKey.c_str());
@@ -7542,17 +7571,17 @@ void LuaQuestState::EntityUnsetThingAsEnemyOfThing(const std::shared_ptr<CScript
     EntityUnsetThingAsEnemyOfThing_API(m_pGameInterface, pThing1, pThing2);
 }
 
-void LuaQuestState::EntitySetThingAsAllyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2) {
+void LuaQuestState::EntitySetThingAsAllyOfThing(sol::object obj1, sol::object obj2) {
     if (!m_pGameInterface || !EntitySetThingAsAllyOfThing_API) {
         Log("!!! ERROR: EntitySetThingAsAllyOfThing - API not available!");
         return;
     }
-    CScriptThing* pThing1 = spThing1.get();
+    CScriptThing* pThing1 = GetScriptThingFromSolObject(obj1);
     if (!pThing1) {
         Log("!!! ERROR: EntitySetThingAsAllyOfThing - pThing1 is null!");
         return;
     }
-    CScriptThing* pThing2 = spThing2.get();
+    CScriptThing* pThing2 = GetScriptThingFromSolObject(obj2);
     if (!pThing2) {
         Log("!!! ERROR: EntitySetThingAsAllyOfThing - pThing2 is null!");
         return;
@@ -10414,17 +10443,27 @@ void LuaQuestState::ResetDisableHeadLooking(const std::shared_ptr<CScriptThing>&
     ResetDisableHeadLooking_API(m_pGameInterface, pThing);
 }
 
-void LuaQuestState::SetIsPushableByHero(const std::shared_ptr<CScriptThing>& spThing, bool bIsPushable) {
+void LuaQuestState::SetIsPushableByHero(sol::object thing_obj, bool bIsPushable) {
     if (!m_pGameInterface || !SetIsPushableByHero_API) {
         Log("!!! ERROR: SetIsPushableByHero - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = nullptr;
+    if (thing_obj.is<std::shared_ptr<CScriptThing>>()) {
+        pThing = thing_obj.as<std::shared_ptr<CScriptThing>>().get();
+    }
+    else if (thing_obj.is<CScriptThing*>()) {
+        pThing = thing_obj.as<CScriptThing*>();
+    }
     if (!pThing) {
         Log("!!! ERROR: SetIsPushableByHero - pThing is null!");
         return;
     }
-    SetIsPushableByHero_API(m_pGameInterface, pThing, bIsPushable);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    SetIsPushableByHero_API(m_pGameInterface, thingCopy, bIsPushable);
 }
 
 bool LuaQuestState::GetIsPushableByHero(const std::shared_ptr<CScriptThing>& spThing) {

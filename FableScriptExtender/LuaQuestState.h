@@ -48,8 +48,8 @@ public:
     void SetQuestWorldMapOffset(const std::string& questName, int x, int y);
     void EntitySetAsKillable(CScriptThing* pThing, bool isKillable);
     void EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName);
-    void SetThingHasInformation(CScriptThing* pThing, bool hasInfo);
-    void EntitySetFacingAngleTowardsThing(CScriptThing* pThing, CScriptThing* pTarget);
+    void SetThingHasInformation(sol::object thing_obj, sol::optional<bool> wander, sol::optional<bool> wave, sol::optional<bool> continue_ai);
+    void EntitySetFacingAngleTowardsThing(sol::object thing_obj, sol::object target_obj);
     void TakeObjectFromHero(const std::string& objectDefName);
     void GiveHeroGold(int amount);
     void GiveHeroMorality(float amount);
@@ -77,6 +77,7 @@ public:
     void EntitySetAsToAddToComboMultiplierWhenHit(CScriptThing* pThing, bool doesAddToCombo);
     void SetRegionExitAsActive(CScriptThing* pThing, bool isActive);
     void EntityFadeOut(CScriptThing* pThing, float duration);
+    void FadeOutAndKillEntity(sol::object thing_obj, sol::optional<bool> bKillAfterFade, sol::optional<float> fOverThisManySeconds, sol::optional<bool> bKillPersistent);
     void OpenDoor(CScriptThing* pThing);
     void EntitySetThingAsEnemyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
     void ChangeHeroHealthBy(float amount, bool canKill, bool showChange);
@@ -124,7 +125,7 @@ public:
     void ResetSeatName(const std::shared_ptr<CScriptThing>& spThing);
     void SetDisableHeadLooking(const std::shared_ptr<CScriptThing>& spThing, bool bDisabled);
     void ResetDisableHeadLooking(const std::shared_ptr<CScriptThing>& spThing);
-    void SetIsPushableByHero(const std::shared_ptr<CScriptThing>& spThing, bool bIsPushable);
+    void SetIsPushableByHero(sol::object thing_obj, bool bIsPushable);
     void ResetIsPushableByHero(const std::shared_ptr<CScriptThing>& spThing);
     void SetLookForFiniteTime(const std::shared_ptr<CScriptThing>& spThing, bool bFinite);
     void ResetLookForFiniteTime(const std::shared_ptr<CScriptThing>& spThing);
@@ -165,8 +166,8 @@ public:
     void LogReceivedPointer(CScriptThing* pThing, const std::string& context);
     void StartMovieSequence();
     void EndMovieSequence();
-    void AddLineToConversation(int conversationID, const std::string& textKey, const std::shared_ptr<CScriptThing>& spSpeaker,
-        const std::shared_ptr<CScriptThing>& spListener, sol::optional<bool> showSubtitle);
+    void AddLineToConversation(int conversationID, const std::string& textKey, sol::object speaker_obj,
+        sol::object listener_obj, sol::optional<bool> showSubtitle);
     void RemoveConversation(int conversationID, sol::optional<bool> cutOffSpeech);
     void DontPopulateNextLoadedRegion();
     void DisplayQuestInfo(bool bDisplay);
@@ -419,7 +420,7 @@ public:
     void EntitySetOpinionReactionsEnabled(const std::shared_ptr<CScriptThing>& spThing, bool bEnabled);
     void EntitySetDeedReactionsEnabled(const std::shared_ptr<CScriptThing>& spThing, bool bEnabled);
     void EntityUnsetThingAsEnemyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
-    void EntitySetThingAsAllyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
+    void EntitySetThingAsAllyOfThing(sol::object obj1, sol::object obj2);
     void EntityUnsetThingAsAllyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
     void SetFactionAsAlliedToFaction(const std::string& faction1, const std::string& faction2);
     void SetFactionAsNeutralToFaction(const std::string& faction1, const std::string& faction2);
@@ -549,7 +550,7 @@ public:
     bool NewScriptFrame();
     bool NewScriptFrame(CScriptThing* pMe);
     bool IsRegionLoaded(const std::string& regionName);
-    bool IsDistanceBetweenThingsUnder(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2, float distance);
+    bool IsDistanceBetweenThingsUnder(sol::object obj1, sol::object obj2, float distance);
     bool IsLevelLoaded(const std::string& levelName);
     bool IsObjectInHeroPossession(const std::string& objectDefName);
     bool GiveHeroTutorial(int category);
@@ -713,7 +714,7 @@ public:
     int GetStateInt(const std::string& key);
     int GetGlobalInt(const std::string& key);
     int PersistTransferInt(void* pContext, const std::string& name, int value);
-    int StartAmbientConversation(const std::shared_ptr<CScriptThing>& spSpeaker, const std::shared_ptr<CScriptThing>& spListener,
+    int StartAmbientConversation(sol::object speaker_obj, sol::object listener_obj,
         sol::optional<bool> soundIn2D, sol::optional<bool> playDuringCutscene);
     int AddQuestInfoBar(float current, float max, sol::table color1, sol::table color2, const std::string& texture, const std::string& text, float scale);
     int AddQuestInfoBarHealth(const std::shared_ptr<CScriptThing>& spThing, sol::table color, const std::string& texture, float scale);

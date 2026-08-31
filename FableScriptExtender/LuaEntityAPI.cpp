@@ -140,20 +140,11 @@ void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
 }
 
 bool LuaEntityAPI::IsTalkedToByHero(CScriptThing* pMe) {
-
-    if (!pMe) return false;
-
-    CGameScriptThing* pImp = (CGameScriptThing*)pMe->pImp.Data;
-
-    if (!pImp || !pImp->pVTable) return false;
-
-    CGameScriptThingVTable* pVTable = (CGameScriptThingVTable*)pImp->pVTable;
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = (CScriptThingVTable*)pMe->pVTable;
+    if (!pVTable->MsgIsTalkedToBy) return false;
     FableString heroName("SCRIPT_NAME_HERO");
-
-    bool result = pVTable->MsgIsTalkedToBy(pImp, heroName);
-
-    return result;
+    return pVTable->MsgIsTalkedToBy(pMe, heroName.get());
 }
 
 void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKey, int selectionMethod) {
@@ -392,28 +383,22 @@ void LuaEntityAPI::GainControlAndSpeak(CScriptThing* pMe, const std::string& dia
 }
 
 bool LuaEntityAPI::IsNull(CScriptThing* pMe) {
-    if (!pMe) return true;
-
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return true;
-
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
-    return pVTable->IsNull(pImp);
+    if (!pMe || !pMe->pVTable) return true;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->IsNull) return true;
+    return pVTable->IsNull(pMe);
 }
 
 sol::table LuaEntityAPI::GetPos(CScriptThing* pMe, sol::this_state s) {
     sol::state_view lua(s);
     sol::table pos_table = lua.create_table();
 
-    if (!pMe) return pos_table;
+    if (!pMe || !pMe->pVTable) return pos_table;
 
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return pos_table;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->GetPos) return pos_table;
 
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
-    const C3DVector* pPos = pVTable->GetPos(pImp);
+    const C3DVector* pPos = pVTable->GetPos(pMe);
 
     if (pPos) {
         pos_table["x"] = pPos->x;
@@ -453,15 +438,12 @@ void LuaEntityAPI::SetReadableText(CScriptThing* pMe, const std::string& textTag
 bool LuaEntityAPI::IsKilledByHero(CScriptThing* pMe) {
     if (!pMe) return false;
 
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsKilledBy) return false;
 
-    if (!pImp || !pImp->pVTable) return false;
-
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
-    FableString heroName("First2");
-
-    bool result = pVTable->MsgIsKilledBy(pImp, heroName);
+    FableString heroName("SCRIPT_NAME_HERO");
+    bool result = pVTable->MsgIsKilledBy(pMe, heroName.get());
 
     if (result) {
         LogToFile("    [ENTITY_API] IsKilledByHero check returned TRUE for entity '" + GetDataString(pMe) + "'.");
@@ -471,13 +453,12 @@ bool LuaEntityAPI::IsKilledByHero(CScriptThing* pMe) {
 }
 
 bool LuaEntityAPI::MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsPresentedWithItem) return false;
 
     CCharString result = { 0 };
-    bool wasPresented = pVTable->MsgIsPresentedWithItem(pImp, &result);
+    bool wasPresented = pVTable->MsgIsPresentedWithItem(pMe, &result);
     if (wasPresented) {
         sol::state_view lua(s);
         const char* text = CCharString_ToConstChar_API(&result);
@@ -490,16 +471,14 @@ bool LuaEntityAPI::MsgIsPresentedWithItem(CScriptThing* pMe, sol::this_state s) 
 }
 
 bool LuaEntityAPI::MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsKilledBy) {
-        LogToFile("!!! ERROR: MsgIsKilledBy - function pointer is null in CGameScriptThing VTable!");
+        LogToFile("!!! ERROR: MsgIsKilledBy - function pointer is null in CScriptThing VTable!");
         return false;
     }
     FableString fsKillerName(killerName.c_str());
-    bool result = pVTable->MsgIsKilledBy(pImp, fsKillerName.get());
+    bool result = pVTable->MsgIsKilledBy(pMe, fsKillerName.get());
     if (result) {
         LogToFile("    [ENTITY_API] MsgIsKilledBy check returned TRUE for entity '" + GetDataString(pMe) + "' and killer '" + killerName + "'.");
     }
@@ -507,46 +486,34 @@ bool LuaEntityAPI::MsgIsKilledBy(CScriptThing* pMe, const std::string& killerNam
 }
 
 bool LuaEntityAPI::MsgIsHitByHero(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitBy) return false;
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsHitBy(pImp, heroName);
+    return pVTable->MsgIsHitBy(pMe, heroName.get());
 }
 
 bool LuaEntityAPI::MsgIsHitByAnySpecialAbilityFromHero(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitByAnySpecialAbilityFrom) return false;
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsHitByAnySpecialAbilityFrom(pImp, heroName);
+    return pVTable->MsgIsHitByAnySpecialAbilityFrom(pMe, heroName.get());
 }
 
 bool LuaEntityAPI::MsgIsHitByHealLifeFromHero(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitBySpecialAbilityFrom) return false;
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsHitBySpecialAbilityFrom(pImp, (EHeroAbility)30, heroName);
+    return pVTable->MsgIsHitBySpecialAbilityFrom(pMe, HERO_ABILITY_HEAL_LIFE_SPELL, heroName.get());
 }
 
 bool LuaEntityAPI::IsAwareOfHero(CScriptThing* pMe) {
-    if (!pMe) return false;
-    // Get implementation pointer and vtable
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
-    // Check function pointer validity
-    if (!pVTable->IsAwareOfHero) {
-        // LogToFile("!!! ERROR: IsAwareOfHero - function pointer is null in VTable!"); // Optional log
-        return false;
-    }
-    // Call the function
-    return pVTable->IsAwareOfHero(pImp);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->IsAwareOfHero) return false;
+    return pVTable->IsAwareOfHero(pMe);
 }
 
 bool LuaEntityAPI::IsPerformingScriptTask() { // No longer takes pMe
@@ -580,20 +547,15 @@ bool LuaEntityAPI::IsPerformingScriptTask() { // No longer takes pMe
 
 sol::object LuaEntityAPI::MsgExpressionPerformedTo(CScriptThing* pMe, sol::this_state s) {
     sol::state_view lua(s);
-    if (!pMe) return sol::make_object(lua, sol::nil);
-    // Get implementation pointer and vtable
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return sol::make_object(lua, sol::nil);
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return sol::make_object(lua, sol::nil);
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
 
-    // Check function pointer validity
     if (!pVTable->MsgExpressionPerformedTo || !CCharString_ToConstChar_API || !CCharString_Destroy) {
-        // LogToFile("!!! ERROR: MsgExpressionPerformedTo prerequisites failed!"); // Optional log
         return sol::make_object(lua, sol::nil);
     }
 
     CCharString expressionNameResult = { 0 }; // Output parameter
-    bool messageTriggered = pVTable->MsgExpressionPerformedTo(pImp, &expressionNameResult);
+    bool messageTriggered = pVTable->MsgExpressionPerformedTo(pMe, &expressionNameResult);
 
     if (messageTriggered && expressionNameResult.pStringData) {
         const char* text = CCharString_ToConstChar_API(&expressionNameResult);
@@ -611,37 +573,26 @@ sol::object LuaEntityAPI::MsgExpressionPerformedTo(CScriptThing* pMe, sol::this_
 }
 
 int LuaEntityAPI::MsgHowLongWasExpressionPerformed(CScriptThing* pMe) {
-    if (!pMe) return 0; // Or return -1 to indicate error
-    // Get implementation pointer and vtable
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return 0;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return 0;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
 
-    // Check function pointer validity
     if (!pVTable->MsgHowLongWasExpressionPerformed) {
-        // LogToFile("!!! ERROR: MsgHowLongWasExpressionPerformed - function pointer is null in VTable!"); // Optional log
         return 0;
     }
-    // Call the function
-    return pVTable->MsgHowLongWasExpressionPerformed(pImp);
+    return pVTable->MsgHowLongWasExpressionPerformed(pMe);
 }
 
 sol::object LuaEntityAPI::MsgReceivedMoney(CScriptThing* pMe, sol::this_state s) {
     sol::state_view lua(s);
-    if (!pMe) return sol::make_object(lua, sol::nil);
-    // Get implementation pointer and vtable
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return sol::make_object(lua, sol::nil);
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
+    if (!pMe || !pMe->pVTable) return sol::make_object(lua, sol::nil);
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
 
-    // Check function pointer validity
     if (!pVTable->MsgReceivedMoney) {
-        // LogToFile("!!! ERROR: MsgReceivedMoney - function pointer is null in VTable!"); // Optional log
         return sol::make_object(lua, sol::nil);
     }
 
     int amountReceived = 0; // Output parameter
-    bool messageTriggered = pVTable->MsgReceivedMoney(pImp, &amountReceived);
+    bool messageTriggered = pVTable->MsgReceivedMoney(pMe, &amountReceived);
 
     if (messageTriggered) {
         return sol::make_object(lua, amountReceived); // Return the amount
@@ -1382,35 +1333,17 @@ void LuaEntityAPI::Wait(CScriptThing* pMe, float seconds) {
 }
 
 bool LuaEntityAPI::IsAlive(CScriptThing* pMe) {
-    if (!pMe) return false;
-    // Get implementation pointer and vtable
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
-    // Check function pointer validity
-    if (!pVTable->IsAlive) {
-        // LogToFile("!!! ERROR: IsAlive - function pointer is null in VTable!"); // Optional log
-        return false; // Assume not alive if check fails
-    }
-    // Call the function
-    return pVTable->IsAlive(pImp);
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->IsAlive) return false;
+    return pVTable->IsAlive(pMe);
 }
 
 bool LuaEntityAPI::IsDead(CScriptThing* pMe) {
-    if (!pMe) return true; // Treat null pointer as "dead" or invalid
-    // Get implementation pointer and vtable
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return true; // Treat invalid implementation as "dead"
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
-    // Check function pointer validity
-    if (!pVTable->IsDead) {
-        // LogToFile("!!! ERROR: IsDead - function pointer is null in VTable!"); // Optional log
-        return true; // Assume dead if check fails
-    }
-    // Call the function
-    return pVTable->IsDead(pImp);
+    if (!pMe || !pMe->pVTable) return true;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->IsDead) return true;
+    return pVTable->IsDead(pMe);
 }
 
 void LuaEntityAPI::TakeExclusiveControl(CScriptThing* pMe)
@@ -2799,89 +2732,71 @@ bool LuaEntityAPI::IsSneaking(CScriptThing* pMe) {
 }
 
 std::shared_ptr<CScriptThing> LuaEntityAPI::MsgWhoKilledMe(CScriptThing* pMe) {
-    if (!pMe) return nullptr;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return nullptr;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return nullptr;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgWhoKilledMe) return nullptr;
 
     CScriptThing* pResultBuffer = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
     if (!pResultBuffer) return nullptr;
     memset(pResultBuffer, 0, sizeof(CScriptThing));
 
-    pVTable->MsgWhoKilledMe(pImp, pResultBuffer);
+    pVTable->MsgWhoKilledMe(pMe, pResultBuffer);
 
     return WrapScriptThingOutput(pResultBuffer);
 }
 
 std::shared_ptr<CScriptThing> LuaEntityAPI::MsgWhoHitMe(CScriptThing* pMe) {
-    if (!pMe) return nullptr;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return nullptr;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return nullptr;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgWhoHitMe) return nullptr;
 
     CScriptThing* pResultBuffer = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
     if (!pResultBuffer) return nullptr;
     memset(pResultBuffer, 0, sizeof(CScriptThing));
 
-    pVTable->MsgWhoHitMe(pImp, pResultBuffer);
+    pVTable->MsgWhoHitMe(pMe, pResultBuffer);
 
     return WrapScriptThingOutput(pResultBuffer);
 }
 
 bool LuaEntityAPI::MsgIsHitByHeroWithFlourish(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsHitByWithFlourish) return false;
 
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsHitByWithFlourish(pImp, heroName);
+    return pVTable->MsgIsHitByWithFlourish(pMe, heroName.get());
 }
 
 bool LuaEntityAPI::MsgIsHitByHeroWithDecapitate(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsHitByWithDecapitate) return false;
 
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsHitByWithDecapitate(pImp, heroName);
+    return pVTable->MsgIsHitByWithDecapitate(pMe, heroName.get());
 }
 
 bool LuaEntityAPI::MsgIsHitByHeroWithWeapon(CScriptThing* pMe, const std::string& weaponName) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsHitByWithWeapon) return false;
 
     FableString heroName("SCRIPT_NAME_HERO");
     FableString fsWeapon(weaponName.c_str());
-    return pVTable->MsgIsHitByWithWeapon(pImp, heroName, fsWeapon);
+    return pVTable->MsgIsHitByWithWeapon(pMe, heroName.get(), fsWeapon.get());
 }
 
 sol::object LuaEntityAPI::MsgIsHitByHeroWithProjectileWeapon(CScriptThing* pMe, sol::this_state s) {
     sol::state_view lua(s);
-    if (!pMe) return sol::make_object(lua, sol::nil);
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return sol::make_object(lua, sol::nil);
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return sol::make_object(lua, sol::nil);
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsHitByWithProjectileWeapon) return sol::make_object(lua, sol::nil);
 
     FableString heroName("SCRIPT_NAME_HERO");
     float damageDealt = 0.0f; // Output parameter
 
-    bool result = pVTable->MsgIsHitByWithProjectileWeapon(pImp, heroName, &damageDealt);
+    bool result = pVTable->MsgIsHitByWithProjectileWeapon(pMe, heroName.get(), &damageDealt);
 
     if (result) {
         return sol::make_object(lua, damageDealt);
@@ -2891,194 +2806,143 @@ sol::object LuaEntityAPI::MsgIsHitByHeroWithProjectileWeapon(CScriptThing* pMe, 
 }
 
 bool LuaEntityAPI::MsgIsUsedByHero(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsUsedBy) return false;
 
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsUsedBy(pImp, heroName);
+    return pVTable->MsgIsUsedBy(pMe, heroName.get());
 }
 
 bool LuaEntityAPI::MsgIsTriggeredByHero(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsTriggeredBy) return false;
 
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsTriggeredBy(pImp, heroName);
+    return pVTable->MsgIsTriggeredBy(pMe, heroName.get());
 }
 
 bool LuaEntityAPI::MsgIsKnockedOutByHero(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsKnockedOutBy) return false;
 
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsKnockedOutBy(pImp, heroName);
+    return pVTable->MsgIsKnockedOutBy(pMe, heroName.get());
 }
 
 bool LuaEntityAPI::MsgPerformedSpecialAbility(CScriptThing* pMe, int abilityEnum) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgPerformedSpecialAbility) return false;
 
     EHeroAbility eAbility = static_cast<EHeroAbility>(abilityEnum);
-    return pVTable->MsgPerformedSpecialAbility(pImp, eAbility);
+    return pVTable->MsgPerformedSpecialAbility(pMe, eAbility);
 }
 
 bool LuaEntityAPI::MsgPerformedAnySpecialAbility(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgPerformedAnySpecialAbility) return false;
 
-    return pVTable->MsgPerformedAnySpecialAbility(pImp);
+    return pVTable->MsgPerformedAnySpecialAbility(pMe);
 }
 
 bool LuaEntityAPI::MsgPerformedAnyAggressiveSpecialAbility(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgPerformedAnyAggressiveSpecialAbility) return false;
 
-    return pVTable->MsgPerformedAnyAggressiveSpecialAbility(pImp);
+    return pVTable->MsgPerformedAnyAggressiveSpecialAbility(pMe);
 }
 
 bool LuaEntityAPI::MsgPerformedAnyNonAggressiveSpecialAbility(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgPerformedAnyNonAggressiveSpecialAbility) return false;
 
-    return pVTable->MsgPerformedAnyNonAggressiveSpecialAbility(pImp);
+    return pVTable->MsgPerformedAnyNonAggressiveSpecialAbility(pMe);
 }
 
 bool LuaEntityAPI::MsgReceivedInventoryItem(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgReceivedInventoryItem) return false;
 
-    return pVTable->MsgReceivedInventoryItem(pImp);
+    return pVTable->MsgReceivedInventoryItem(pMe);
 }
 
 bool LuaEntityAPI::MsgIsHitByHeroSpecialAbility(CScriptThing* pMe, int abilityEnum) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsHitBySpecialAbilityFrom) return false;
 
     EHeroAbility eAbility = static_cast<EHeroAbility>(abilityEnum);
     FableString heroName("SCRIPT_NAME_HERO");
-    return pVTable->MsgIsHitBySpecialAbilityFrom(pImp, eAbility, heroName);
+    return pVTable->MsgIsHitBySpecialAbilityFrom(pMe, eAbility, heroName.get());
 }
 
 bool LuaEntityAPI::MsgOpenedChest(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgOpenedChest) return false;
 
-    return pVTable->MsgOpenedChest(pImp);
+    return pVTable->MsgOpenedChest(pMe);
 }
 
 bool LuaEntityAPI::MsgIsKicked(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->MsgIsKicked) return false;
 
-    return pVTable->MsgIsKicked(pImp);
+    return pVTable->MsgIsKicked(pMe);
 }
 
 bool LuaEntityAPI::IsUnconscious(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->IsUnconscious) return false;
 
-    return pVTable->IsUnconscious(pImp);
+    return pVTable->IsUnconscious(pMe);
 }
 
 bool LuaEntityAPI::IsOpenDoor(CScriptThing* pMe) {
-    if (!pMe) return false;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return false;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->IsOpenDoor) return false;
 
-    return pVTable->IsOpenDoor(pImp);
+    return pVTable->IsOpenDoor(pMe);
 }
 
 void LuaEntityAPI::SetAsUsable(CScriptThing* pMe, bool isUsable) {
-    if (!pMe) return;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->SetAsUsable) return;
 
-    pVTable->SetAsUsable(pImp, isUsable);
+    pVTable->SetAsUsable(pMe, isUsable);
 }
 
 void LuaEntityAPI::SetFriendsWithEverythingFlag(CScriptThing* pMe, bool isFriends) {
-    if (!pMe) return;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->SetFriendsWithEverythingFlag) return;
 
-    pVTable->SetFriendsWithEverythingFlag(pImp, isFriends);
+    pVTable->SetFriendsWithEverythingFlag(pMe, isFriends);
 }
 
 void LuaEntityAPI::SetActivationTriggerStatus(CScriptThing* pMe, bool isActive) {
-    if (!pMe) return;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->SetActivationTriggerStatus) return;
 
-    pVTable->SetActivationTriggerStatus(pImp, isActive);
+    pVTable->SetActivationTriggerStatus(pMe, isActive);
 }
 
 void LuaEntityAPI::SetToKillOnLevelUnload(CScriptThing* pMe, bool shouldKill) {
-    if (!pMe) return;
-    CGameScriptThing* pImp = reinterpret_cast<CGameScriptThing*>(pMe->pImp.Data);
-    if (!pImp || !pImp->pVTable) return;
-    CGameScriptThingVTable* pVTable = reinterpret_cast<CGameScriptThingVTable*>(pImp->pVTable);
-
+    if (!pMe || !pMe->pVTable) return;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->SetToKillOnLevelUnload) return;
 
-    pVTable->SetToKillOnLevelUnload(pImp, shouldKill);
+    pVTable->SetToKillOnLevelUnload(pMe, shouldKill);
 }

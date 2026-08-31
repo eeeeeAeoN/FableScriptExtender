@@ -68,6 +68,20 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     cscriptThing_type["SetFriendsWithEverythingFlag"] = [entityAPI](CScriptThing* pMe, bool isFriends) {entityAPI->SetFriendsWithEverythingFlag(pMe, isFriends);};
     cscriptThing_type["SetActivationTriggerStatus"] = [entityAPI](CScriptThing* pMe, bool isActive) {entityAPI->SetActivationTriggerStatus(pMe, isActive);};
     cscriptThing_type["SetToKillOnLevelUnload"] = [entityAPI](CScriptThing* pMe, bool shouldKill) {entityAPI->SetToKillOnLevelUnload(pMe, shouldKill);};
+    cscriptThing_type["SetIsPushableByHero"] = [](CScriptThing* pMe, bool bIsPushable) {
+        if (g_pDSTGame && *g_pDSTGame && SetIsPushableByHero_API && pMe) {
+            CScriptThing thingCopy = *pMe;
+            if (thingCopy.pImp.Info) {
+                thingCopy.pImp.Info->RefCount++;
+            }
+            SetIsPushableByHero_API(*g_pDSTGame, thingCopy, bIsPushable);
+        }
+    };
+    cscriptThing_type["FadeOutAndKillEntity"] = [](CScriptThing* pMe, sol::optional<bool> bKillAfterFade, sol::optional<float> fOverThisManySeconds, sol::optional<bool> bKillPersistent) {
+        if (FadeOutAndKillEntity_API && pMe) {
+            FadeOutAndKillEntity_API(pMe, bKillAfterFade.value_or(true), fOverThisManySeconds.value_or(1.0f), bKillPersistent.value_or(true) ? 1 : 0);
+        }
+    };
 
     cscriptThing_type["SpeakAndWait"] = sol::overload([entityAPI](CScriptThing* pMe, const std::string& key) {entityAPI->SpeakAndWait(pMe, key, GROUP_SELECT_RANDOM_NO_REPEAT);},[entityAPI](CScriptThing* pMe, const std::string& key, int method) {entityAPI->SpeakAndWait(pMe, key, method);});
     cscriptThing_type["IsTalkedToByHero"] = [entityAPI](CScriptThing* pMe) {return entityAPI->IsTalkedToByHero(pMe);};
@@ -221,7 +235,15 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntitySetAllStategroupsEnabled"] = &LuaQuestState::EntitySetAllStategroupsEnabled;
     questState_type["EntitySetAsKillable"] = &LuaQuestState::EntitySetAsKillable;
     questState_type["EntitySetOpinionReactionMask"] = &LuaQuestState::EntitySetOpinionReactionMask;
-    questState_type["SetThingHasInformation"] = &LuaQuestState::SetThingHasInformation;
+    questState_type["SetThingHasInformation"] = sol::overload(
+        [&](LuaQuestState& self, sol::object thing, bool hasInfo) {
+            self.SetThingHasInformation(thing, false, hasInfo, false);
+        },
+        [&](LuaQuestState& self, sol::object thing, bool wander, bool wave, bool continue_ai) {
+            self.SetThingHasInformation(thing, wander, wave, continue_ai);
+        },
+        &LuaQuestState::SetThingHasInformation
+    );
     questState_type["EntitySetFacingAngleTowardsThing"] = &LuaQuestState::EntitySetFacingAngleTowardsThing;
     questState_type["GiveHeroYesNoQuestion"] = &LuaQuestState::GiveHeroYesNoQuestion;
     questState_type["TakeObjectFromHero"] = &LuaQuestState::TakeObjectFromHero;
@@ -303,6 +325,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["SetRegionExitAsActive"] = &LuaQuestState::SetRegionExitAsActive;
     questState_type["GetHeroFatness"] = &LuaQuestState::GetHeroFatness;
     questState_type["EntityFadeOut"] = &LuaQuestState::EntityFadeOut;
+    questState_type["FadeOutAndKillEntity"] = &LuaQuestState::FadeOutAndKillEntity;
     questState_type["OpenDoor"] = &LuaQuestState::OpenDoor;
     questState_type["GetHeroGold"] = &LuaQuestState::GetHeroGold;
     questState_type["EntitySetThingAsEnemyOfThing"] = &LuaQuestState::EntitySetThingAsEnemyOfThing;
@@ -318,12 +341,21 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["PauseAllNonScriptedEntities"] = &LuaQuestState::PauseAllNonScriptedEntities;
     questState_type["StartMovieSequence"] = &LuaQuestState::StartMovieSequence;
     questState_type["EndMovieSequence"] = &LuaQuestState::EndMovieSequence;
-    questState_type["StartAmbientConversation"] = sol::overload([&](LuaQuestState& self, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener) {return self.StartAmbientConversation(speaker, listener, sol::nullopt, sol::nullopt);},&LuaQuestState::StartAmbientConversation);
+    questState_type["StartAmbientConversation"] = sol::overload(
+        [&](LuaQuestState& self, sol::object speaker, sol::object listener) {
+            return self.StartAmbientConversation(speaker, listener, sol::nullopt, sol::nullopt);
+        },
+        &LuaQuestState::StartAmbientConversation
+    );
     questState_type["AddLineToConversation"] = sol::overload(
-        [&](LuaQuestState& self, int convoID, const std::string& key, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener) {
-            self.AddLineToConversation(convoID, key, speaker, listener, sol::nullopt);},
-        [&](LuaQuestState& self, int convoID, const std::string& key, const std::shared_ptr<CScriptThing>& speaker, const std::shared_ptr<CScriptThing>& listener, bool showSubtitle) {
-            self.AddLineToConversation(convoID, key, speaker, listener, showSubtitle);});
+        [&](LuaQuestState& self, int convoID, const std::string& key, sol::object speaker, sol::object listener) {
+            self.AddLineToConversation(convoID, key, speaker, listener, sol::nullopt);
+        },
+        [&](LuaQuestState& self, int convoID, const std::string& key, sol::object speaker, sol::object listener, bool showSubtitle) {
+            self.AddLineToConversation(convoID, key, speaker, listener, showSubtitle);
+        },
+        &LuaQuestState::AddLineToConversation
+    );
     questState_type["IsConversationActive"] = &LuaQuestState::IsConversationActive;
     questState_type["RemoveConversation"] = sol::overload([&](LuaQuestState& self, int convoID) {self.RemoveConversation(convoID, sol::nullopt);},&LuaQuestState::RemoveConversation);
 

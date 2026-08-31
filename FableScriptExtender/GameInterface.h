@@ -1639,7 +1639,7 @@ typedef void(__thiscall* tResetSeatName)(CGameScriptInterfaceBase* This, CScript
 typedef void(__thiscall* tSetDisableHeadLooking)(CGameScriptInterfaceBase* This, CScriptThing* pThing, bool bDisabled);
 typedef bool(__thiscall* tGetDisableHeadLooking)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tResetDisableHeadLooking)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tSetIsPushableByHero)(CGameScriptInterfaceBase* This, CScriptThing* pThing, bool bIsPushable);
+typedef void(__thiscall* tSetIsPushableByHero)(CGameScriptInterfaceBase* This, CScriptThing sthing, bool bIsPushable);
 typedef bool(__thiscall* tGetIsPushableByHero)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tResetIsPushableByHero)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tSetLookForFiniteTime)(CGameScriptInterfaceBase* This, CScriptThing* pThing, bool bFinite);
