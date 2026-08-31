@@ -217,6 +217,9 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["Pause"] = &LuaQuestState::Pause;
     questState_type["PlayCutscene"] = &LuaQuestState::PlayCutscene;
     questState_type["RunCutsceneWithSetup"] = &LuaQuestState::RunCutsceneWithSetup;
+    questState_type["StartCutscene"] = &LuaQuestState::StartCutscene;
+    questState_type["RunCutscene"] = &LuaQuestState::RunCutscene;
+    questState_type["EndCutscene"] = &LuaQuestState::EndCutscene;
     questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
     questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
     questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;

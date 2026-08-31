@@ -132,7 +132,29 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParent
 LuaEntityHost::~LuaEntityHost() {}
 
 void LuaEntityHost::OnPredicateFail_Stub() {
-    LogToFile("    [LuaEntityHost::OnPredicateFail] CALLED!");
+    EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
+    if (!pData) {
+        LogToFile("    [LuaEntityHost::OnPredicateFail] CALLED! (No script data)");
+        return;
+    }
+
+    LogToFile("    [LuaEntityHost::OnPredicateFail] CALLED for '" + pData->scriptName + "'");
+
+    try {
+        sol::protected_function luaOnPredicateFail = pData->env["OnPredicateFail"];
+        if (luaOnPredicateFail.valid()) {
+            sol::protected_function_result result = luaOnPredicateFail(pData->pQuestState, &this->m_Me);
+            if (!result.valid()) {
+                sol::error err = result;
+                LogToFile("!!! LUA RUNTIME ERROR in OnPredicateFail() of entity '" + pData->scriptName + "': " + std::string(err.what()));
+                pData->errorLogged = true;
+            }
+        }
+    }
+    catch (const std::exception& e) {
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::OnPredicateFail for entity '" + pData->scriptName + "': " + std::string(e.what()));
+        pData->errorLogged = true;
+    }
 }
 
 void LuaEntityHost::OnInterrupted_Stub() {

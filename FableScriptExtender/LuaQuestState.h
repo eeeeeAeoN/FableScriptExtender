@@ -12,6 +12,7 @@ class LuaQuestHost;
 class LuaQuestState {
 public:
     LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gameInterface);
+    ~LuaQuestState();
     CGameScriptInterfaceBase* GetGameInterface() { return m_pGameInterface; }
 
     void Log(const std::string& message);
@@ -30,6 +31,9 @@ public:
     void Pause(float duration);
     void PlayCutscene(sol::object cutscene_obj, sol::table actors, sol::optional<sol::table> flags = sol::nullopt);
     void RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> setupcond = sol::nullopt, sol::optional<bool> skippable = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt);
+    bool StartCutscene(sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt);
+    bool RunCutscene(const std::string& macroName, sol::optional<bool> skippable = sol::nullopt, sol::optional<bool> setupcond = sol::nullopt);
+    void EndCutscene();
     void FixMovieSequenceCamera(bool isFixed);
     void PauseAllNonScriptedEntities(bool isPaused);
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
@@ -44,10 +48,10 @@ public:
     void EntityTeleportToThing(CScriptThing* pThingToMove, CScriptThing* pTargetThing);
     void EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable);
     void GiveHeroObject(const std::string& objectDefName, int amount);
-    void RemoveThing(CScriptThing* pThing);
+    void RemoveThing(sol::object thing_obj);
     void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
     void SetQuestWorldMapOffset(const std::string& questName, int x, int y);
-    void EntitySetAsKillable(CScriptThing* pThing, bool isKillable);
+    void EntitySetAsKillable(sol::object thing_obj, bool isKillable);
     void EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName);
     void SetThingHasInformation(sol::object thing_obj, sol::optional<bool> wander, sol::optional<bool> wave, sol::optional<bool> continue_ai);
     void EntitySetFacingAngleTowardsThing(sol::object thing_obj, sol::object target_obj);
@@ -55,7 +59,7 @@ public:
     void GiveHeroGold(int amount);
     void GiveHeroMorality(float amount);
     void GiveHeroExperience(int amount);
-    void ClearThingHasInformation(CScriptThing* pThing);
+    void ClearThingHasInformation(sol::object thing_obj);
     void FadeScreenOut(float fadeTime, float holdTime);
     void FadeScreenIn();
     void HeroReceiveMessageFromGuildMaster(const std::string& messageKey, const std::string& graphicName, bool highPriority, bool alwaysPlay);
@@ -74,7 +78,7 @@ public:
     void CameraDefault();
     void EntitySetInFaction(CScriptThing* pThing, const std::string& factionName);
     void SetThingPersistent(CScriptThing* pThing, bool isPersistent);
-    void EntitySetAsDamageable(CScriptThing* pThing, bool isDamageable);
+    void EntitySetAsDamageable(sol::object thing_obj, bool isDamageable);
     void EntitySetAsToAddToComboMultiplierWhenHit(CScriptThing* pThing, bool doesAddToCombo);
     void SetRegionExitAsActive(CScriptThing* pThing, bool isActive);
     void EntityFadeOut(CScriptThing* pThing, float duration);
@@ -269,9 +273,9 @@ public:
     void EntitySetAsPickPocketed(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetAsPickLocked(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetAsStolen(const std::shared_ptr<CScriptThing>& spThing);
-    void MiniMapAddMarker(const std::shared_ptr<CScriptThing>& spThing, const std::string& markerName);
+    void MiniMapAddMarker(sol::object thing_obj, const std::string& markerName);
     void MiniMapSetMarkerGraphic(const std::shared_ptr<CScriptThing>& spThing, const std::string& graphicName);
-    void MiniMapRemoveMarker(const std::shared_ptr<CScriptThing>& spThing);
+    void MiniMapRemoveMarker(sol::object thing_obj);
     void MiniMapRemoveAllMarkers();
     void MiniMapAllowRouteBetweenRegions(const std::string& region1, const std::string& region2, bool bAllow);
     void MiniMapSetAsEnabled(bool bIsEnabled);
@@ -336,7 +340,7 @@ public:
     void EntitySetRangedTarget(const std::shared_ptr<CScriptThing>& spThing, const std::shared_ptr<CScriptThing>& spTarget);
     void EntityClearRangedTarget(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetTargetingValidTargetWithoutLOS(const std::shared_ptr<CScriptThing>& spThing, bool bIsValid);
-    void EntitySetTargetingType(const std::shared_ptr<CScriptThing>& spThing, int eType);
+    void EntitySetTargetingType(sol::object thing_obj, int eType);
     void EntityTeleportToPosition(const std::shared_ptr<CScriptThing>& spThing, sol::table pos, float f, sol::optional<bool> b1, sol::optional<bool> b2);
     void EntitySetFacingAngle(sol::object thing_obj, float angle, sol::optional<bool> bUnknown);
     void AddLogbookStoryEntry(int entryID);
@@ -366,7 +370,7 @@ public:
     void EntityUnsheatheMeleeWeapon(const std::shared_ptr<CScriptThing>& spThing, sol::optional<bool> bUnknown);
     void EntityUnsheatheRangedWeapon(const std::shared_ptr<CScriptThing>& spThing, sol::optional<bool> bUnknown);
     void EntitySetAlpha(const std::shared_ptr<CScriptThing>& spThing, float alpha, sol::optional<bool> bUnknown);
-    void EntitySetAsAbleToWalkThroughSolidObjects(const std::shared_ptr<CScriptThing>& spThing, bool bCanWalkThrough);
+    void EntitySetAsAbleToWalkThroughSolidObjects(sol::object thing_obj, bool bCanWalkThrough);
     void EntitySetAsRespondToHit(const std::shared_ptr<CScriptThing>& spThing, bool bDoesRespond);
     void EntitySetAsLocked(const std::shared_ptr<CScriptThing>& spThing, bool bIsLocked);
     void EntityDecapitate(const std::shared_ptr<CScriptThing>& spThing);
@@ -413,7 +417,7 @@ public:
     void SetThingAsConscious(const std::shared_ptr<CScriptThing>& spThing, bool bIsConscious, sol::optional<std::string> animName);
     void SetFireToThing(const std::shared_ptr<CScriptThing>& spThing);
     void ExtinguishFiresOnThing(const std::shared_ptr<CScriptThing>& spThing);
-    void AddItemToContainer(const std::shared_ptr<CScriptThing>& spContainer, const std::string& itemDefName);
+    void AddItemToContainer(sol::object container_obj, const std::string& itemDefName);
     void RemoveItemFromContainer(const std::shared_ptr<CScriptThing>& spContainer, const std::string& itemDefName);
     void EntitySetDeathContainerAsEnabled(const std::shared_ptr<CScriptThing>& spThing, bool bIsEnabled);
     void EntitySetStategroupEnabled(const std::shared_ptr<CScriptThing>& spThing, const std::string& stateGroupName, bool bEnabled);
@@ -437,7 +441,7 @@ public:
     void EntitySetPersonalityOverrideByString(const std::shared_ptr<CScriptThing>& spThing, const std::string& personalityName);
     void EntityClearPersonalityOverride(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetAsOpinionSourceByInt(const std::shared_ptr<CScriptThing>& spThing, int sourceID);
-    void EntitySetAsOpinionSourceByString(const std::shared_ptr<CScriptThing>& spThing, const std::string& sourceName);
+    void EntitySetAsOpinionSourceByString(sol::object thing_obj, const std::string& sourceName);
     void EntityUnsetAsOpinionSource(const std::shared_ptr<CScriptThing>& spThing, sol::optional<bool> bUnknown);
     void OpinionSourceSetAsExclusive(const std::shared_ptr<CScriptThing>& spSource, bool bIsExclusive);
     void OpinionSourceSetAsAttentionGrabbing(const std::shared_ptr<CScriptThing>& spSource, bool bIsGrabbing);
@@ -502,7 +506,7 @@ public:
     void SetOwnedByHero(const std::shared_ptr<CScriptThing>& spThing, bool bIsOwned);
     void SetTavernTableAvailableForUse(const std::shared_ptr<CScriptThing>& spTable, bool bIsAvailable);
     void SetIsThingTurncoatable(const std::shared_ptr<CScriptThing>& spThing, bool bIsTurncoatable);
-    void SetIsThingForcePushable(const std::shared_ptr<CScriptThing>& spThing, bool bIsPushable);
+    void SetIsThingForcePushable(sol::object thing_obj, bool bIsPushable);
     void SetIsThingLightningable(const std::shared_ptr<CScriptThing>& spThing, bool bIsLightningable);
     void SetIsThingEpicSpellable(const std::shared_ptr<CScriptThing>& spThing, bool bIsSpellable);
     void AddCreatureScriptedMode(const std::shared_ptr<CScriptThing>& spCreature, const std::string& mode);
@@ -646,8 +650,8 @@ public:
     bool MsgIsBoastMade(int boastID);
     bool AreEntitiesEnemies(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
     bool IsThingOnFire(const std::shared_ptr<CScriptThing>& spThing);
-    bool IsDiggingSpotEnabled(const std::shared_ptr<CScriptThing>& spSpot);
-    bool IsDiggingSpotHidden(const std::shared_ptr<CScriptThing>& spSpot);
+    bool IsDiggingSpotEnabled(sol::object thing_obj);
+    bool IsDiggingSpotHidden(sol::object thing_obj);
     bool CheckForCameraMessage(const std::string& message);
     bool IsDeedWitnessed(int deedID);
     bool CanThingBe_Seen_ByOtherThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
@@ -761,7 +765,7 @@ public:
     unsigned int PlaySoundAtPos(sol::table position, const std::string& soundName);
 
     float GetHeroAge();
-    float GetHealth(CScriptThing* pThing);
+    float GetHealth(sol::object thing_obj);
     float GetHeroFatness();
     float GetActionFrequencyVariation(const std::shared_ptr<CScriptThing>& spThing);
     float GetMaxHeroReactionDistance(const std::shared_ptr<CScriptThing>& spThing);
@@ -891,6 +895,17 @@ private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
     CScriptGameResourceObjectMovieBase* m_pCurrentMovieHandle = nullptr;
+
+    struct ActiveCutsceneActor {
+        CScriptGameResourceObjectScriptedThingBase handle;
+        bool acquired = false;
+    };
+    bool m_bCutsceneSessionActive = false;
+    void* m_pCutsceneMapBuffer = nullptr;
+    void* m_pCutsceneFlagsBuffer = nullptr;
+    char m_cutsceneMovieObjectBuffer[16];
+    bool m_bCutsceneCameraFixed = false;
+    std::vector<ActiveCutsceneActor> m_cutsceneAcquiredActors;
 
     struct BindingInfo {
         std::string entityName;

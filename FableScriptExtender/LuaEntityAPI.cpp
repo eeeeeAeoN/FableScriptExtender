@@ -106,6 +106,10 @@ void LuaEntityAPI::ReleaseControl() {
 
     LogToFile("    [LuaEntityAPI] Releasing script control handle...");
 
+    if (InitScriptObjectHelper2_API) {
+        InitScriptObjectHelper2_API(m_pControlHandle);
+    }
+
     CSGROSTB_Destroy_API(m_pControlHandle);
 
     Game_free(m_pControlHandle);

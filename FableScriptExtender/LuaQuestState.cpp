@@ -110,6 +110,12 @@ LuaQuestState::LuaQuestState(LuaQuestHost* parent, CGameScriptInterfaceBase* gam
     LogToFile("    LuaQuestState object created.");
 }
 
+LuaQuestState::~LuaQuestState() {
+    if (m_bCutsceneSessionActive) {
+        EndCutscene();
+    }
+}
+
 void LuaQuestState::Log(const std::string& message) {
     if (m_pParentHost) {
         std::string full_message = "[" + m_pParentHost->GetScriptName() + "] " + message;
@@ -1249,13 +1255,13 @@ void LuaQuestState::PlayCutscene(sol::object cutscene_obj, sol::table actors, so
 
     char movieObjectBuffer[16];
     memset(movieObjectBuffer, 0, 16);
-    auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(movieObjectBuffer);
+    auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectMovieBase*>(movieObjectBuffer);
     CBaseObject_Construct_API(pMovieObject);
     pMovieObject->pVTable = g_pMovieObjectVTable;
 
     FableString classString("Class");
     Log("    [PlayCutscene] Starting movie sequence...");
-    StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject));
+    StartMovieSequence_API(m_pGameInterface, classString, pMovieObject);
 
     Log("    [PlayCutscene] Pausing all non-scripted entities...");
     PauseAllNonScriptedEntities_API(m_pGameInterface, true);
@@ -1284,18 +1290,25 @@ void LuaQuestState::PlayCutscene(sol::object cutscene_obj, sol::table actors, so
     Log("    [PlayCutscene] Unpausing all non-scripted entities...");
     PauseAllNonScriptedEntities_API(m_pGameInterface, false);
 
-    typedef void(__thiscall* tMovieObject_Destructor)(void* This);
-    tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0];
-    Log("    Destructing movie object...");
-    pfnMovieDtor(pMovieObject);
+    if (CleanupMoviePImp_API) {
+        Log("    [PlayCutscene] Cleaning up movie pImp...");
+        CleanupMoviePImp_API(&pMovieObject->pImp);
+    }
+    if (CBaseObject_Destroy_API) {
+        Log("    [PlayCutscene] Destructing movie object...");
+        CBaseObject_Destroy_API(pMovieObject);
+    }
 
-    Log("    Releasing acquired actor handles...");
+    Log("    [PlayCutscene] Releasing acquired actor handles...");
     for (auto& aa : acquiredActors) {
         if (aa.acquired && InitScriptObjectHelper2_API) {
             InitScriptObjectHelper2_API(&aa.handle);
         }
-        CBaseObject_Destroy_API(&aa.handle);
+        if (CBaseObject_Destroy_API) {
+            CBaseObject_Destroy_API(&aa.handle);
+        }
     }
+    acquiredActors.clear();
 
     if (pFlagsBuffer) {
         Log("    Destructing flags map object...");
@@ -1312,6 +1325,187 @@ void LuaQuestState::PlayCutscene(sol::object cutscene_obj, sol::table actors, so
     Game_free(pMapBuffer);
 
     Log("--- Cutscene Sequence Completed ---");
+}
+
+bool LuaQuestState::StartCutscene(sol::table actors, sol::optional<sol::table> flags, sol::optional<bool> fixCamera) {
+    if (m_bCutsceneSessionActive) {
+        Log("!!! WARNING: StartCutscene called while another cutscene session is already active! Ending previous session.");
+        EndCutscene();
+    }
+
+    if (!m_pGameInterface || !RunCutsceneMacro_Func || !StdMap_Construct_API ||
+        !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API ||
+        !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free || !StartMovieSequence_API ||
+        !PauseAllNonScriptedEntities_API || !CBaseObject_Destroy_API) {
+        Log("!!! ERROR: StartCutscene failed - one or more required API functions are not initialized!");
+        return false;
+    }
+
+    m_pCutsceneMapBuffer = Game_malloc(0x24);
+    if (!m_pCutsceneMapBuffer) {
+        Log("!!! ERROR: StartCutscene failed to allocate map buffer!");
+        return false;
+    }
+    StdMap_Construct_API(m_pCutsceneMapBuffer);
+
+    m_cutsceneAcquiredActors.clear();
+
+    for (auto kvp : actors) {
+        std::string actorName = kvp.first.as<std::string>();
+        CScriptThing* actorThing = nullptr;
+        if (kvp.second.is<CScriptThing*>()) {
+            actorThing = kvp.second.as<CScriptThing*>();
+        } else if (kvp.second.is<std::shared_ptr<CScriptThing>>()) {
+            actorThing = kvp.second.as<std::shared_ptr<CScriptThing>>().get();
+        }
+
+        if (!actorThing) {
+            Log("!!! ERROR: StartCutscene received a nil actor for name: " + actorName);
+            continue;
+        }
+
+        ActiveCutsceneActor aa;
+        memset(&aa.handle, 0, sizeof(CScriptGameResourceObjectScriptedThingBase));
+        CBaseObject_Construct_API(&aa.handle);
+        aa.handle.pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
+        aa.handle.pImp.Data = nullptr;
+        aa.handle.pImp.Info = nullptr;
+
+        if (InitScriptObjectHelper1_API && InitScriptObjectHelper2_API) {
+            if (InitScriptObjectHelper1_API(&aa.handle)) {
+                InitScriptObjectHelper2_API(&aa.handle);
+            }
+        }
+
+        if (StartScriptingEntity_API) {
+            aa.acquired = StartScriptingEntity_API(m_pGameInterface, actorThing, &aa.handle, SCRIPT_AI_PRIORITY_HIGHEST);
+            if (aa.acquired) {
+                Log("    [StartCutscene] Script control acquired for actor '" + actorName + "'.");
+            } else {
+                Log("    [StartCutscene] WARNING: Failed to acquire script control for actor '" + actorName + "'.");
+            }
+        }
+
+        FableString fsActorName(actorName.c_str());
+        CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(m_pCutsceneMapBuffer, fsActorName);
+        CBaseObject_Assign_API(pMapEntry, &aa.handle);
+
+        m_cutsceneAcquiredActors.push_back(aa);
+        Log("    [StartCutscene] Actor '" + actorName + "' assigned to map.");
+    }
+
+    m_pCutsceneFlagsBuffer = nullptr;
+    if (flags.has_value() && StdMap_Bool_OperatorBracket_API) {
+        m_pCutsceneFlagsBuffer = Game_malloc(0x24);
+        if (m_pCutsceneFlagsBuffer) {
+            StdMap_Construct_API(m_pCutsceneFlagsBuffer);
+            sol::table flagTable = flags.value();
+            for (auto kvp : flagTable) {
+                std::string flagName = kvp.first.as<std::string>();
+                bool flagVal = kvp.second.as<bool>();
+                FableString fsFlagName(flagName.c_str());
+                bool* pVal = StdMap_Bool_OperatorBracket_API(m_pCutsceneFlagsBuffer, fsFlagName);
+                if (pVal) {
+                    *pVal = flagVal;
+                }
+            }
+        }
+    }
+
+    memset(m_cutsceneMovieObjectBuffer, 0, sizeof(m_cutsceneMovieObjectBuffer));
+    auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(m_cutsceneMovieObjectBuffer);
+    CBaseObject_Construct_API(pMovieObject);
+    pMovieObject->pVTable = g_pMovieObjectVTable;
+
+    FableString classString("Class");
+    Log("    [StartCutscene] Starting movie sequence...");
+    StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject));
+
+    Log("    [StartCutscene] Pausing all non-scripted entities...");
+    PauseAllNonScriptedEntities_API(m_pGameInterface, true);
+
+    m_bCutsceneCameraFixed = fixCamera.value_or(true);
+    if (m_bCutsceneCameraFixed && FixMovieSequenceCamera_API) {
+        Log("    [StartCutscene] Fixing movie sequence camera...");
+        FixMovieSequenceCamera_API(m_pGameInterface, true);
+    }
+
+    m_bCutsceneSessionActive = true;
+    return true;
+}
+
+bool LuaQuestState::RunCutscene(const std::string& macroName, sol::optional<bool> skippable, sol::optional<bool> setupcond) {
+    if (!m_bCutsceneSessionActive || !RunCutsceneMacro_Func) {
+        Log("!!! ERROR: RunCutscene called without an active cutscene session!");
+        return false;
+    }
+
+    bool bSkippable = skippable.value_or(true);
+    bool bSetupCond = setupcond.value_or(false);
+
+    Log("    [RunCutscene] >>>>> ENTERING BLOCKING RunCutsceneMacro_Func for '" + macroName + "' (skippable=" + (bSkippable ? "true" : "false") + ") <<<<<");
+    FableString cutsceneNameStr(macroName.c_str());
+    RunCutsceneMacro_Func(cutsceneNameStr, m_pCutsceneMapBuffer, m_pCutsceneFlagsBuffer, nullptr, bSetupCond, bSkippable);
+    Log("    [RunCutscene] >>>>> EXITED BLOCKING RunCutsceneMacro_Func for '" + macroName + "' <<<<<");
+    return true;
+}
+
+void LuaQuestState::EndCutscene() {
+    if (!m_bCutsceneSessionActive) {
+        return;
+    }
+
+    if (m_bCutsceneCameraFixed && FixMovieSequenceCamera_API) {
+        Log("    [EndCutscene] Releasing movie sequence camera...");
+        FixMovieSequenceCamera_API(m_pGameInterface, false);
+    }
+
+    if (PauseAllNonScriptedEntities_API && m_pGameInterface) {
+        Log("    [EndCutscene] Unpausing all non-scripted entities...");
+        PauseAllNonScriptedEntities_API(m_pGameInterface, false);
+    }
+
+    auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectMovieBase*>(m_cutsceneMovieObjectBuffer);
+    if (CleanupMoviePImp_API) {
+        Log("    [EndCutscene] Cleaning up movie pImp...");
+        CleanupMoviePImp_API(&pMovieObject->pImp);
+    }
+    if (CBaseObject_Destroy_API) {
+        Log("    [EndCutscene] Destructing movie object...");
+        CBaseObject_Destroy_API(pMovieObject);
+    }
+
+    Log("    [EndCutscene] Releasing acquired actor handles...");
+    for (auto& aa : m_cutsceneAcquiredActors) {
+        if (aa.acquired && InitScriptObjectHelper2_API) {
+            InitScriptObjectHelper2_API(&aa.handle);
+        }
+        if (CBaseObject_Destroy_API) {
+            CBaseObject_Destroy_API(&aa.handle);
+        }
+    }
+    m_cutsceneAcquiredActors.clear();
+
+    if (m_pCutsceneFlagsBuffer) {
+        Log("    [EndCutscene] Destructing flags map object...");
+        if (StdMap_Bool_Destroy_API) {
+            StdMap_Bool_Destroy_API(m_pCutsceneFlagsBuffer);
+        } else if (StdMap_Destroy_API) {
+            StdMap_Destroy_API(m_pCutsceneFlagsBuffer);
+        }
+        Game_free(m_pCutsceneFlagsBuffer);
+        m_pCutsceneFlagsBuffer = nullptr;
+    }
+
+    if (m_pCutsceneMapBuffer) {
+        Log("    [EndCutscene] Destructing actor map object...");
+        StdMap_Destroy_API(m_pCutsceneMapBuffer);
+        Game_free(m_pCutsceneMapBuffer);
+        m_pCutsceneMapBuffer = nullptr;
+    }
+
+    m_bCutsceneSessionActive = false;
+    Log("--- Cutscene Session Ended ---");
 }
 
 void LuaQuestState::RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags, sol::optional<bool> setupcond, sol::optional<bool> skippable, sol::optional<bool> fixCamera) {
@@ -1688,7 +1882,8 @@ void LuaQuestState::EntityTeleportToThing(CScriptThing* pThingToMove, CScriptThi
     }
 }
 
-float LuaQuestState::GetHealth(CScriptThing* pThing) {
+float LuaQuestState::GetHealth(sol::object thing_obj) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && GetHealth_API && pThing) {
         return GetHealth_API(m_pGameInterface, pThing);
     }
@@ -1728,13 +1923,15 @@ bool LuaQuestState::IsDistanceBetweenThingsUnder(sol::object obj1, sol::object o
     }
 }
 
-void LuaQuestState::RemoveThing(CScriptThing* pThing) {
+void LuaQuestState::RemoveThing(sol::object thing_obj) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && RemoveThing_API && pThing) {
         RemoveThing_API(m_pGameInterface, pThing, false, true);
     }
 }
 
-void LuaQuestState::EntitySetAsKillable(CScriptThing* pThing, bool isKillable) {
+void LuaQuestState::EntitySetAsKillable(sol::object thing_obj, bool isKillable) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && EntitySetAsKillable_API && pThing) EntitySetAsKillable_API(m_pGameInterface, pThing, isKillable, true);
 }
 
@@ -1836,7 +2033,8 @@ void LuaQuestState::GiveHeroExperience(int amount) {
     if (m_pGameInterface && GiveHeroExperience_API) GiveHeroExperience_API(m_pGameInterface, amount);
 }
 
-void LuaQuestState::ClearThingHasInformation(CScriptThing* pThing) {
+void LuaQuestState::ClearThingHasInformation(sol::object thing_obj) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && ClearThingHasInformation_API && pThing) ClearThingHasInformation_API(m_pGameInterface, pThing);
 }
 
@@ -2303,8 +2501,8 @@ void LuaQuestState::SetThingPersistent(CScriptThing* pThing, bool isPersistent) 
     }
 }
 
-void LuaQuestState::EntitySetAsDamageable(CScriptThing* pThing, bool isDamageable) {
-    // Note: CScriptThing* is passed directly to the API
+void LuaQuestState::EntitySetAsDamageable(sol::object thing_obj, bool isDamageable) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && EntitySetAsDamageable_API && pThing) {
         bool isNull = true;
         if (pThing->pVTable) {
@@ -5191,12 +5389,12 @@ void LuaQuestState::EntitySetAsStolen(const std::shared_ptr<CScriptThing>& spThi
     EntitySetAsStolen_API(m_pGameInterface, pThing);
 }
 
-void LuaQuestState::MiniMapAddMarker(const std::shared_ptr<CScriptThing>& spThing, const std::string& markerName) {
+void LuaQuestState::MiniMapAddMarker(sol::object thing_obj, const std::string& markerName) {
     if (!m_pGameInterface || !MiniMapAddMarker_API) {
         Log("!!! ERROR: MiniMapAddMarker - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: MiniMapAddMarker - pThing is null!");
         return;
@@ -5219,12 +5417,12 @@ void LuaQuestState::MiniMapSetMarkerGraphic(const std::shared_ptr<CScriptThing>&
     MiniMapSetMarkerGraphic_API(m_pGameInterface, pThing, fsGraphic.get());
 }
 
-void LuaQuestState::MiniMapRemoveMarker(const std::shared_ptr<CScriptThing>& spThing) {
+void LuaQuestState::MiniMapRemoveMarker(sol::object thing_obj) {
     if (!m_pGameInterface || !MiniMapRemoveMarker_API) {
         Log("!!! ERROR: MiniMapRemoveMarker - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: MiniMapRemoveMarker - pThing is null!");
         return;
@@ -6172,12 +6370,12 @@ void LuaQuestState::EntitySetTargetingValidTargetWithoutLOS(const std::shared_pt
     EntitySetTargetingValidTargetWithoutLOS_API(m_pGameInterface, pThing, bIsValid);
 }
 
-void LuaQuestState::EntitySetTargetingType(const std::shared_ptr<CScriptThing>& spThing, int eType) {
+void LuaQuestState::EntitySetTargetingType(sol::object thing_obj, int eType) {
     if (!m_pGameInterface || !EntitySetTargetingType_API) {
         Log("!!! ERROR: EntitySetTargetingType - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: EntitySetTargetingType - pThing is null!");
         return;
@@ -6730,12 +6928,12 @@ void LuaQuestState::EntitySetAlpha(const std::shared_ptr<CScriptThing>& spThing,
     EntitySetAlpha_API(m_pGameInterface, pThing, alpha, bFinalUnknown);
 }
 
-void LuaQuestState::EntitySetAsAbleToWalkThroughSolidObjects(const std::shared_ptr<CScriptThing>& spThing, bool bCanWalkThrough) {
+void LuaQuestState::EntitySetAsAbleToWalkThroughSolidObjects(sol::object thing_obj, bool bCanWalkThrough) {
     if (!m_pGameInterface || !EntitySetAsAbleToWalkThroughSolidObjects_API) {
         Log("!!! ERROR: EntitySetAsAbleToWalkThroughSolidObjects - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: EntitySetAsAbleToWalkThroughSolidObjects - pThing is null!");
         return;
@@ -7441,12 +7639,12 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetNearestEnabledDiggingSpot(const 
     return WrapScriptThingOutput(pResult);
 }
 
-bool LuaQuestState::IsDiggingSpotEnabled(const std::shared_ptr<CScriptThing>& spSpot) {
+bool LuaQuestState::IsDiggingSpotEnabled(sol::object thing_obj) {
     if (!m_pGameInterface || !IsDiggingSpotEnabled_API) {
         Log("!!! ERROR: IsDiggingSpotEnabled - API not available!");
         return false;
     }
-    CScriptThing* pSpot = spSpot.get();
+    CScriptThing* pSpot = GetScriptThingFromSolObject(thing_obj);
     if (!pSpot) {
         Log("!!! ERROR: IsDiggingSpotEnabled - pSpot is null!");
         return false;
@@ -7454,12 +7652,12 @@ bool LuaQuestState::IsDiggingSpotEnabled(const std::shared_ptr<CScriptThing>& sp
     return IsDiggingSpotEnabled_API(m_pGameInterface, pSpot);
 }
 
-bool LuaQuestState::IsDiggingSpotHidden(const std::shared_ptr<CScriptThing>& spSpot) {
+bool LuaQuestState::IsDiggingSpotHidden(sol::object thing_obj) {
     if (!m_pGameInterface || !IsDiggingSpotHidden_API) {
         Log("!!! ERROR: IsDiggingSpotHidden - API not available!");
         return false;
     }
-    CScriptThing* pSpot = spSpot.get();
+    CScriptThing* pSpot = GetScriptThingFromSolObject(thing_obj);
     if (!pSpot) {
         Log("!!! ERROR: IsDiggingSpotHidden - pSpot is null!");
         return false;
@@ -7576,12 +7774,12 @@ bool LuaQuestState::IsThingOnFire(const std::shared_ptr<CScriptThing>& spThing) 
     return IsThingOnFire_API(m_pGameInterface, pThing);
 }
 
-void LuaQuestState::AddItemToContainer(const std::shared_ptr<CScriptThing>& spContainer, const std::string& itemDefName) {
+void LuaQuestState::AddItemToContainer(sol::object container_obj, const std::string& itemDefName) {
     if (!m_pGameInterface || !AddItemToContainer_API) {
         Log("!!! ERROR: AddItemToContainer - API not available!");
         return;
     }
-    CScriptThing* pContainer = spContainer.get();
+    CScriptThing* pContainer = GetScriptThingFromSolObject(container_obj);
     if (!pContainer) {
         Log("!!! ERROR: AddItemToContainer - pContainer is null!");
         return;
@@ -8049,12 +8247,12 @@ void LuaQuestState::EntitySetAsOpinionSourceByInt(const std::shared_ptr<CScriptT
     EntitySetAsOpinionSourceByInt_API(m_pGameInterface, pThing, sourceID);
 }
 
-void LuaQuestState::EntitySetAsOpinionSourceByString(const std::shared_ptr<CScriptThing>& spThing, const std::string& sourceName) {
+void LuaQuestState::EntitySetAsOpinionSourceByString(sol::object thing_obj, const std::string& sourceName) {
     if (!m_pGameInterface || !EntitySetAsOpinionSourceByString_API) {
         Log("!!! ERROR: EntitySetAsOpinionSourceByString - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: EntitySetAsOpinionSourceByString - pThing is null!");
         return;
@@ -9236,12 +9434,12 @@ void LuaQuestState::SetIsThingTurncoatable(const std::shared_ptr<CScriptThing>& 
     SetIsThingTurncoatable_API(m_pGameInterface, pThing, bIsTurncoatable);
 }
 
-void LuaQuestState::SetIsThingForcePushable(const std::shared_ptr<CScriptThing>& spThing, bool bIsPushable) {
+void LuaQuestState::SetIsThingForcePushable(sol::object thing_obj, bool bIsPushable) {
     if (!m_pGameInterface || !SetIsThingForcePushable_API) {
         Log("!!! ERROR: SetIsThingForcePushable - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: SetIsThingForcePushable - pThing is null!");
         return;
