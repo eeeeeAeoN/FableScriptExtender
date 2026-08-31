@@ -95,6 +95,7 @@ public:
 
     sol::table GetPos(CScriptThing* pMe, sol::this_state s);
     sol::table GetHomePos(CScriptThing* pMe, sol::this_state s);
+    float GetAngleXY(CScriptThing* pMe);
 
     std::shared_ptr<CScriptThing> MsgWhoKilledMe(CScriptThing* pMe);
     std::shared_ptr<CScriptThing> MsgWhoHitMe(CScriptThing* pMe);

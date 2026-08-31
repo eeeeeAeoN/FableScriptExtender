@@ -2678,6 +2678,15 @@ sol::table LuaEntityAPI::GetHomePos(CScriptThing* pMe, sol::this_state s) {
     return pos_table;
 }
 
+float LuaEntityAPI::GetAngleXY(CScriptThing* pMe) {
+    if (!pMe || !pMe->pVTable) return 0.0f;
+    CScriptThingVTable* pVTable = (CScriptThingVTable*)pMe->pVTable;
+
+    if (!pVTable->GetAngleXY) return 0.0f;
+
+    return pVTable->GetAngleXY(pMe);
+}
+
 std::string LuaEntityAPI::GetCurrentMapName(CScriptThing* pMe) {
     // Pattern from GetDataString
     if (!pMe || !pMe->pVTable) return "";

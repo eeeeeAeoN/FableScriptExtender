@@ -1134,7 +1134,7 @@ bool LuaQuestState::GiveHeroTutorial(int category) {
     return false;
 }
 
-void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags) {
+void LuaQuestState::PlayCutscene(sol::object cutscene_obj, sol::table actors, sol::optional<sol::table> flags) {
     if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
         Log("!!! PlayCutscene aborted - Thread is terminating.");
         return; 
@@ -1148,7 +1148,28 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
         return;
     }
 
-    Log("--- Playing Cutscene: " + cutsceneName + " ---");
+    std::vector<std::string> cutsceneList;
+    if (cutscene_obj.is<std::string>()) {
+        cutsceneList.push_back(cutscene_obj.as<std::string>());
+    } else if (cutscene_obj.is<sol::table>()) {
+        sol::table t = cutscene_obj.as<sol::table>();
+        for (size_t i = 1; i <= t.size(); ++i) {
+            sol::object item = t[i];
+            if (item.is<std::string>()) {
+                cutsceneList.push_back(item.as<std::string>());
+            }
+        }
+    } else {
+        Log("!!! ERROR: PlayCutscene received invalid cutscene argument (expected string or table of strings).");
+        return;
+    }
+
+    if (cutsceneList.empty()) {
+        Log("!!! ERROR: PlayCutscene received empty cutscene list.");
+        return;
+    }
+
+    Log("--- Playing Cutscene Sequence (" + std::to_string(cutsceneList.size()) + " macro(s)) ---");
 
     void* pMapBuffer = Game_malloc(0x24);
     if (!pMapBuffer) {
@@ -1165,7 +1186,12 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
 
     for (auto kvp : actors) {
         std::string actorName = kvp.first.as<std::string>();
-        CScriptThing* actorThing = kvp.second.as<CScriptThing*>();
+        CScriptThing* actorThing = nullptr;
+        if (kvp.second.is<CScriptThing*>()) {
+            actorThing = kvp.second.as<CScriptThing*>();
+        } else if (kvp.second.is<std::shared_ptr<CScriptThing>>()) {
+            actorThing = kvp.second.as<std::shared_ptr<CScriptThing>>().get();
+        }
 
         if (!actorThing) {
             Log("!!! ERROR: PlayCutscene received a nil actor for name: " + actorName);
@@ -1228,16 +1254,32 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
     pMovieObject->pVTable = g_pMovieObjectVTable;
 
     FableString classString("Class");
-    Log("    Starting movie sequence...");
+    Log("    [PlayCutscene] Starting movie sequence...");
     StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject));
 
     Log("    [PlayCutscene] Pausing all non-scripted entities...");
     PauseAllNonScriptedEntities_API(m_pGameInterface, true);
 
-    Log("    [PlayCutscene] >>>>> ENTERING BLOCKING RunCutsceneMacro_Func for '" + cutsceneName + "' <<<<<");
-    FableString cutsceneNameStr(cutsceneName.c_str());
-    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, pFlagsBuffer, nullptr, false, true);
-    Log("    [PlayCutscene] >>>>> EXITED BLOCKING RunCutsceneMacro_Func <<<<<");
+    if (FixMovieSequenceCamera_API) {
+        Log("    [PlayCutscene] Fixing movie sequence camera...");
+        FixMovieSequenceCamera_API(m_pGameInterface, true);
+    }
+
+    for (size_t i = 0; i < cutsceneList.size(); ++i) {
+        const std::string& currentMacro = cutsceneList[i];
+        bool isFirstSetup = (cutsceneList.size() > 1 && i == 0);
+        bool skippable = !isFirstSetup;
+
+        Log("    [PlayCutscene] >>>>> ENTERING BLOCKING RunCutsceneMacro_Func for '" + currentMacro + "' (skippable=" + (skippable ? "true" : "false") + ") <<<<<");
+        FableString cutsceneNameStr(currentMacro.c_str());
+        RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, pFlagsBuffer, nullptr, false, skippable);
+        Log("    [PlayCutscene] >>>>> EXITED BLOCKING RunCutsceneMacro_Func for '" + currentMacro + "' <<<<<");
+    }
+
+    if (FixMovieSequenceCamera_API) {
+        Log("    [PlayCutscene] Releasing movie sequence camera...");
+        FixMovieSequenceCamera_API(m_pGameInterface, false);
+    }
 
     Log("    [PlayCutscene] Unpausing all non-scripted entities...");
     PauseAllNonScriptedEntities_API(m_pGameInterface, false);
@@ -1265,11 +1307,168 @@ void LuaQuestState::PlayCutscene(const std::string& cutsceneName, sol::table act
         Game_free(pFlagsBuffer);
     }
 
-    Log("    Destructing map object...");
+    Log("    Destructing actor map object...");
     StdMap_Destroy_API(pMapBuffer);
     Game_free(pMapBuffer);
 
-    Log("--- Cutscene Finished ---");
+    Log("--- Cutscene Sequence Completed ---");
+}
+
+void LuaQuestState::RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags, sol::optional<bool> setupcond, sol::optional<bool> skippable, sol::optional<bool> fixCamera) {
+    if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
+        Log("!!! RunCutsceneWithSetup aborted - Thread is terminating.");
+        return; 
+    }
+
+    if (!m_pGameInterface || !RunCutsceneMacro_Func || !StdMap_Construct_API ||
+        !StdMap_OperatorBracket_API || !CBaseObject_Construct_API || !CBaseObject_Assign_API ||
+        !g_pMovieObjectVTable || !StdMap_Destroy_API || !Game_free || !StartMovieSequence_API ||
+        !PauseAllNonScriptedEntities_API || !CBaseObject_Destroy_API) {
+        Log("!!! ERROR: RunCutsceneWithSetup failed - one or more required API functions are not initialized!");
+        return;
+    }
+
+    Log("--- Running Cutscene with Custom Setup: " + cutsceneName + " ---");
+
+    void* pMapBuffer = Game_malloc(0x24);
+    if (!pMapBuffer) {
+        Log("!!! ERROR: Failed to allocate map buffer!");
+        return;
+    }
+    StdMap_Construct_API(pMapBuffer);
+
+    struct AcquiredActor {
+        CScriptGameResourceObjectScriptedThingBase handle;
+        bool acquired = false;
+    };
+    std::vector<AcquiredActor> acquiredActors;
+
+    for (auto kvp : actors) {
+        std::string actorName = kvp.first.as<std::string>();
+        CScriptThing* actorThing = nullptr;
+        if (kvp.second.is<CScriptThing*>()) {
+            actorThing = kvp.second.as<CScriptThing*>();
+        } else if (kvp.second.is<std::shared_ptr<CScriptThing>>()) {
+            actorThing = kvp.second.as<std::shared_ptr<CScriptThing>>().get();
+        }
+
+        if (!actorThing) {
+            Log("!!! ERROR: RunCutsceneWithSetup received a nil actor for name: " + actorName);
+            continue;
+        }
+
+        AcquiredActor aa;
+        memset(&aa.handle, 0, sizeof(CScriptGameResourceObjectScriptedThingBase));
+        CBaseObject_Construct_API(&aa.handle);
+        aa.handle.pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
+        aa.handle.pImp.Data = nullptr;
+        aa.handle.pImp.Info = nullptr;
+
+        if (InitScriptObjectHelper1_API && InitScriptObjectHelper2_API) {
+            if (InitScriptObjectHelper1_API(&aa.handle)) {
+                InitScriptObjectHelper2_API(&aa.handle);
+            }
+        }
+
+        if (StartScriptingEntity_API) {
+            aa.acquired = StartScriptingEntity_API(m_pGameInterface, actorThing, &aa.handle, SCRIPT_AI_PRIORITY_HIGHEST);
+            if (aa.acquired) {
+                Log("    [RunCutsceneWithSetup] Script control acquired for actor '" + actorName + "'.");
+            } else {
+                Log("    [RunCutsceneWithSetup] WARNING: Failed to acquire script control for actor '" + actorName + "'.");
+            }
+        }
+
+        FableString fsActorName(actorName.c_str());
+        CScriptGameResourceObjectScriptedThingBase* pMapEntry = StdMap_OperatorBracket_API(pMapBuffer, fsActorName);
+        CBaseObject_Assign_API(pMapEntry, &aa.handle);
+
+        acquiredActors.push_back(aa);
+        Log("    [RunCutsceneWithSetup] Actor '" + actorName + "' assigned to map.");
+    }
+
+    void* pFlagsBuffer = nullptr;
+    if (flags.has_value() && StdMap_Bool_OperatorBracket_API) {
+        pFlagsBuffer = Game_malloc(0x24);
+        if (pFlagsBuffer) {
+            StdMap_Construct_API(pFlagsBuffer);
+            sol::table flagTable = flags.value();
+            for (auto kvp : flagTable) {
+                std::string flagName = kvp.first.as<std::string>();
+                bool flagVal = kvp.second.as<bool>();
+                FableString fsFlagName(flagName.c_str());
+                bool* pVal = StdMap_Bool_OperatorBracket_API(pFlagsBuffer, fsFlagName);
+                if (pVal) {
+                    *pVal = flagVal;
+                }
+                Log("    [RunCutsceneWithSetup] Flag '" + flagName + "' set to " + (flagVal ? "true" : "false"));
+            }
+        }
+    }
+
+    char movieObjectBuffer[16];
+    memset(movieObjectBuffer, 0, 16);
+    auto* pMovieObject = reinterpret_cast<CScriptGameResourceObjectScriptedThingBase*>(movieObjectBuffer);
+    CBaseObject_Construct_API(pMovieObject);
+    pMovieObject->pVTable = g_pMovieObjectVTable;
+
+    FableString classString("Class");
+    Log("    [RunCutsceneWithSetup] Starting movie sequence...");
+    StartMovieSequence_API(m_pGameInterface, classString, reinterpret_cast<CScriptGameResourceObjectMovieBase*>(pMovieObject));
+
+    Log("    [RunCutsceneWithSetup] Pausing all non-scripted entities...");
+    PauseAllNonScriptedEntities_API(m_pGameInterface, true);
+
+    bool bFixCamera = fixCamera.value_or(true);
+    if (bFixCamera && FixMovieSequenceCamera_API) {
+        Log("    [RunCutsceneWithSetup] Fixing movie sequence camera...");
+        FixMovieSequenceCamera_API(m_pGameInterface, true);
+    }
+
+    bool bSetupCond = setupcond.value_or(false);
+    bool bSkippable = skippable.value_or(true);
+
+    Log("    [RunCutsceneWithSetup] >>>>> ENTERING BLOCKING RunCutsceneMacro_Func for '" + cutsceneName + "' <<<<<");
+    FableString cutsceneNameStr(cutsceneName.c_str());
+    RunCutsceneMacro_Func(cutsceneNameStr, pMapBuffer, pFlagsBuffer, nullptr, bSetupCond, bSkippable);
+    Log("    [RunCutsceneWithSetup] >>>>> EXITED BLOCKING RunCutsceneMacro_Func <<<<<");
+
+    if (bFixCamera && FixMovieSequenceCamera_API) {
+        Log("    [RunCutsceneWithSetup] Releasing movie sequence camera...");
+        FixMovieSequenceCamera_API(m_pGameInterface, false);
+    }
+
+    Log("    [RunCutsceneWithSetup] Unpausing all non-scripted entities...");
+    PauseAllNonScriptedEntities_API(m_pGameInterface, false);
+
+    typedef void(__thiscall* tMovieObject_Destructor)(void* This);
+    tMovieObject_Destructor pfnMovieDtor = (tMovieObject_Destructor)pMovieObject->pVTable[0];
+    Log("    Destructing movie object...");
+    pfnMovieDtor(pMovieObject);
+
+    Log("    Releasing acquired actor handles...");
+    for (auto& aa : acquiredActors) {
+        if (aa.acquired && InitScriptObjectHelper2_API) {
+            InitScriptObjectHelper2_API(&aa.handle);
+        }
+        CBaseObject_Destroy_API(&aa.handle);
+    }
+
+    if (pFlagsBuffer) {
+        Log("    Destructing flags map object...");
+        if (StdMap_Bool_Destroy_API) {
+            StdMap_Bool_Destroy_API(pFlagsBuffer);
+        } else if (StdMap_Destroy_API) {
+            StdMap_Destroy_API(pFlagsBuffer);
+        }
+        Game_free(pFlagsBuffer);
+    }
+
+    Log("    Destructing actor map object...");
+    StdMap_Destroy_API(pMapBuffer);
+    Game_free(pMapBuffer);
+
+    Log("--- Cutscene Execution Completed ---");
 }
 
 void LuaQuestState::FixMovieSequenceCamera(bool isFixed) {
@@ -1346,46 +1545,13 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetThingWithScriptName(const std::s
 
     LogCScriptThingDetails("    Heap Buffer After API", pHeapResult);
 
-    bool isNull = true;
-    if (pHeapResult->pVTable == g_pCScriptThingVTable) {
-        CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pHeapResult->pVTable);
-        if (pVTable->IsNull) {
-            isNull = pVTable->IsNull(pHeapResult);
-        }
-    }
-
-    if (!isNull && pHeapResult->pImp.Info) {
-        LogToFile("    Object is valid. Incrementing RefCount...");
-        pHeapResult->pImp.Info->RefCount++;
-        LogToFile("    New RefCount: " + std::to_string(pHeapResult->pImp.Info->RefCount));
+    auto result = WrapScriptThingOutput(pHeapResult);
+    if (result) {
         LogToFile("===== GetThingWithScriptName END (Success) =====");
-
-        // Return shared_ptr with custom deleter
-        return std::shared_ptr<CScriptThing>(pHeapResult, [](CScriptThing* p) {
-            LogToFile("===== shared_ptr Deleter Called =====");
-            std::stringstream ss;
-            ss << "    Cleaning up CScriptThing* = 0x" << std::hex << reinterpret_cast<uintptr_t>(p);
-            LogToFile(ss.str());
-
-            if (p && p->pImp.Info && p->pImp.Info->RefCount > 0) {
-                LogToFile("    Current RefCount: " + std::to_string(p->pImp.Info->RefCount));
-                p->pImp.Info->RefCount--;
-                LogToFile("    Decremented to: " + std::to_string(p->pImp.Info->RefCount));
-            }
-
-            if (p && Game_free) {
-                Game_free(p);
-                LogToFile("    Freed heap allocation.");
-            }
-            LogToFile("===== shared_ptr Deleter Complete =====");
-            });
-    }
-    else {
-        LogToFile("    Object not found or is null.");
-        Game_free(pHeapResult);
+    } else {
         LogToFile("===== GetThingWithScriptName END (Not Found) =====");
-        return nullptr;
     }
+    return result;
 }
 
 sol::table LuaQuestState::GetThingDebugInfo(CScriptThing* pThing, sol::this_state s) {
@@ -6102,18 +6268,31 @@ void LuaQuestState::EntityTeleportToPosition(const std::shared_ptr<CScriptThing>
     EntityTeleportToPosition_API(m_pGameInterface, pThing, &vecPos, f, bFinal1, bFinal2);
 }
 
-void LuaQuestState::EntitySetFacingAngle(const std::shared_ptr<CScriptThing>& spThing, float angle, sol::optional<bool> bUnknown) {
+void LuaQuestState::EntitySetFacingAngle(sol::object thing_obj, float angle, sol::optional<bool> bUnknown) {
     if (!m_pGameInterface || !EntitySetFacingAngle_API) {
         Log("!!! ERROR: EntitySetFacingAngle - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = nullptr;
+    if (thing_obj.is<CScriptThing*>()) {
+        pThing = thing_obj.as<CScriptThing*>();
+    } else if (thing_obj.is<std::shared_ptr<CScriptThing>>()) {
+        pThing = thing_obj.as<std::shared_ptr<CScriptThing>>().get();
+    }
     if (!pThing) {
         Log("!!! ERROR: EntitySetFacingAngle - pThing is null!");
         return;
     }
-    bool bFinalUnknown = bUnknown.value_or(true);
+    bool bFinalUnknown = bUnknown.value_or(false);
     EntitySetFacingAngle_API(m_pGameInterface, pThing, angle, bFinalUnknown);
+}
+
+void LuaQuestState::AddLogbookStoryEntry(int entryID) {
+    if (AddLogbookStoryEntry_API) {
+        AddLogbookStoryEntry_API(entryID);
+    } else {
+        Log("!!! ERROR: AddLogbookStoryEntry - API not available!");
+    }
 }
 
 void LuaQuestState::EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float f1, float f2, float f3) {

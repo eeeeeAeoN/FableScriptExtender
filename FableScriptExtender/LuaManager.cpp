@@ -41,6 +41,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     cscriptThing_type["IsPerformingScriptTask"] = [entityAPI]() {return entityAPI->IsPerformingScriptTask();};
 
     cscriptThing_type["GetDefName"] = [entityAPI](CScriptThing* pMe) {return entityAPI->GetDefName(pMe);};
+    cscriptThing_type["GetAngleXY"] = [entityAPI](CScriptThing* pMe) {return entityAPI->GetAngleXY(pMe);};
     cscriptThing_type["GetHomePos"] = [entityAPI](CScriptThing* pMe, sol::this_state s) {return entityAPI->GetHomePos(pMe, s);};
     cscriptThing_type["GetCurrentMapName"] = [entityAPI](CScriptThing* pMe) {return entityAPI->GetCurrentMapName(pMe);};
     cscriptThing_type["GetHomeMapName"] = [entityAPI](CScriptThing* pMe) {return entityAPI->GetHomeMapName(pMe);};
@@ -215,6 +216,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["DeactivateQuest"] = &LuaQuestState::DeactivateQuest;
     questState_type["Pause"] = &LuaQuestState::Pause;
     questState_type["PlayCutscene"] = &LuaQuestState::PlayCutscene;
+    questState_type["RunCutsceneWithSetup"] = &LuaQuestState::RunCutsceneWithSetup;
     questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
     questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
     questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;
@@ -660,8 +662,10 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntityTeleportToPosition"] = sol::overload([](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, sol::table pos, float f) {self.EntityTeleportToPosition(spThing, pos, f, sol::nullopt, sol::nullopt);},
         [](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, sol::table pos, float f, bool b1) {
             self.EntityTeleportToPosition(spThing, pos, f, b1, sol::nullopt);},sol::resolve<void(const std::shared_ptr<CScriptThing>&, sol::table, float, sol::optional<bool>, sol::optional<bool>)>(&LuaQuestState::EntityTeleportToPosition));
-    questState_type["EntitySetFacingAngle"] = sol::overload([](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, float angle) {
-            self.EntitySetFacingAngle(spThing, angle, sol::nullopt);},sol::resolve<void(const std::shared_ptr<CScriptThing>&, float, sol::optional<bool>)>(&LuaQuestState::EntitySetFacingAngle));
+    questState_type["EntitySetFacingAngle"] = sol::overload([](LuaQuestState& self, sol::object thing_obj, float angle) {
+            self.EntitySetFacingAngle(thing_obj, angle, sol::nullopt);},
+        sol::resolve<void(sol::object, float, sol::optional<bool>)>(&LuaQuestState::EntitySetFacingAngle));
+    questState_type["AddLogbookStoryEntry"] = &LuaQuestState::AddLogbookStoryEntry;
     questState_type["EntitySetPerceptionVariables"] = &LuaQuestState::EntitySetPerceptionVariables;
     questState_type["EntitySetThingAsWantingMoney"] = &LuaQuestState::EntitySetThingAsWantingMoney;
     questState_type["EntitySetAppearanceMorphSeed"] = &LuaQuestState::EntitySetAppearanceMorphSeed;

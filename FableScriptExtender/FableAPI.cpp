@@ -151,6 +151,7 @@ tCPersistContext_Transfer_float         CPersistContext_Transfer_float_API = nul
 tCPersistContext_Transfer_uint          CPersistContext_Transfer_uint_API = nullptr;
 tCSGROSTB_Destructor                    CSGROSTB_Destroy_API = nullptr;
 tFadeOutAndKillEntity                   FadeOutAndKillEntity_API = nullptr;
+tAddLogbookStoryEntry                   AddLogbookStoryEntry_API = nullptr;
 
 void InitializeFableAPI() {
     LogToFile("--- Initializing Fable API Pointers ---");
@@ -215,6 +216,7 @@ void InitializeFableAPI() {
     CPersistContext_Transfer_uint_API = ASLR<tCPersistContext_Transfer_uint>(0x4106F0);
     CSGROSTB_Destroy_API = ASLR<tCSGROSTB_Destructor>(0x7E74D0);
     FadeOutAndKillEntity_API = ASLR<tFadeOutAndKillEntity>(0x00CBE716);
+    AddLogbookStoryEntry_API = ASLR<tAddLogbookStoryEntry>(0x00CBE87F);
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

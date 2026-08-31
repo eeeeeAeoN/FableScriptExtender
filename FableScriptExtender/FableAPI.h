@@ -218,6 +218,7 @@ typedef void(__thiscall* tCPersistContext_Transfer_float)(CPersistContext* This,
 typedef void(__thiscall* tCPersistContext_Transfer_uint)(CPersistContext* This, const char* name, unsigned int* value, const unsigned int* defaultValue);
 typedef void(__thiscall* tCSGROSTB_Destructor)(void* This);
 typedef void(__fastcall* tFadeOutAndKillEntity)(const CScriptThing* pEntity, bool bKillAfterFade, float fOverThisManySeconds, BOOL bKillPersistent);
+typedef void(__thiscall* tAddLogbookStoryEntry)(int entryID);
 
 extern t_malloc                         Game_malloc;
 extern tCCharString_Constructor_Literal CCharString_Construct_Literal;
@@ -265,6 +266,7 @@ extern tCPersistContext_Transfer_float  CPersistContext_Transfer_float_API;
 extern tCPersistContext_Transfer_uint   CPersistContext_Transfer_uint_API;
 extern tCSGROSTB_Destructor CSGROSTB_Destroy_API;
 extern tFadeOutAndKillEntity FadeOutAndKillEntity_API;
+extern tAddLogbookStoryEntry AddLogbookStoryEntry_API;
 
 std::shared_ptr<CScriptThing> WrapScriptThingOutput(CScriptThing* pThingBuffer);
 

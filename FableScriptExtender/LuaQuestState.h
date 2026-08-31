@@ -28,7 +28,8 @@ public:
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
     void DeactivateQuest(const std::string& questName, unsigned int delay);
     void Pause(float duration);
-    void PlayCutscene(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags = sol::nullopt);
+    void PlayCutscene(sol::object cutscene_obj, sol::table actors, sol::optional<sol::table> flags = sol::nullopt);
+    void RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> setupcond = sol::nullopt, sol::optional<bool> skippable = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt);
     void FixMovieSequenceCamera(bool isFixed);
     void PauseAllNonScriptedEntities(bool isPaused);
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
@@ -337,7 +338,8 @@ public:
     void EntitySetTargetingValidTargetWithoutLOS(const std::shared_ptr<CScriptThing>& spThing, bool bIsValid);
     void EntitySetTargetingType(const std::shared_ptr<CScriptThing>& spThing, int eType);
     void EntityTeleportToPosition(const std::shared_ptr<CScriptThing>& spThing, sol::table pos, float f, sol::optional<bool> b1, sol::optional<bool> b2);
-    void EntitySetFacingAngle(const std::shared_ptr<CScriptThing>& spThing, float angle, sol::optional<bool> bUnknown);
+    void EntitySetFacingAngle(sol::object thing_obj, float angle, sol::optional<bool> bUnknown);
+    void AddLogbookStoryEntry(int entryID);
     void EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float f1, float f2, float f3);
     void EntitySetThingAsWantingMoney(const std::shared_ptr<CScriptThing>& spThing, int amount);
     void EntitySetAppearanceMorphSeed(const std::shared_ptr<CScriptThing>& spThing, int seed);
