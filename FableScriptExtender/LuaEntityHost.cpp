@@ -20,6 +20,9 @@ void LuaEntityHost::Main() {
     if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
         return;
     }
+    if (pInterface && IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(pInterface)) {
+        return;
+    }
 
     EntityScriptData* pData = nullptr;
     std::string scriptNameForLog = "UNKNOWN";

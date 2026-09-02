@@ -12,6 +12,13 @@ struct CScriptDataBase;
 
 extern void* g_LuaQuestHostVTable[];
 
+struct QuestThreadInfo {
+    std::string functionName;
+    std::vector<sol::object> args;
+    lua_State* threadState = nullptr;
+    int registryRef = LUA_NOREF;
+};
+
 class LuaQuestHost {
 public:
     CScriptBase_Retail base;
@@ -41,13 +48,17 @@ public:
 
     template<int N> void ThreadRunner();
 
+    void CleanupThreads();
+
 private:
     std::string m_scriptName;
     std::unique_ptr<LuaQuestState> m_pQuestState;
     std::unique_ptr<sol::state> m_pLuaState;
     sol::environment m_env;
 
-    int m_threadCount;
-    std::map<int, std::string> m_threadFunctions;
-    std::map<int, std::vector<sol::object>> m_threadArgs;
+    lua_State* m_mainThreadState = nullptr;
+    int m_mainThreadRef = LUA_NOREF;
+
+    int m_threadCount = 0;
+    std::map<int, QuestThreadInfo> m_threads;
 };

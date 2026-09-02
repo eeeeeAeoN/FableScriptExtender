@@ -1,6 +1,7 @@
 #include "LuaQuestHost.h"
 #include "LuaQuestState.h"
 #include "LuaManager.h"
+#include "GameInterface.h"
 
 constexpr int MAX_QUEST_THREADS = 20;
 typedef void(LuaQuestHost::* tThreadRunner)();
@@ -15,11 +16,19 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
     : m_scriptName(scriptName),
     m_pQuestState(nullptr),
     m_pLuaState(std::make_unique<sol::state>()), // Create the isolated state
-    m_env(*m_pLuaState, sol::create, m_pLuaState->globals()) // Use the new state to init the env
+    m_env(*m_pLuaState, sol::create, m_pLuaState->globals()), // Use the new state to init the env
+    m_mainThreadState(nullptr),
+    m_mainThreadRef(LUA_NOREF),
+    m_threadCount(0)
 {
     // Now that the state and env are created, open libs and register bindings
     m_pLuaState->open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
     LuaManager::GetInstance().RegisterBindingsInState(*m_pLuaState);
+
+    // Allocate dedicated coroutine stack for Main()
+    lua_State* mainL = m_pLuaState->lua_state();
+    m_mainThreadState = lua_newthread(mainL);
+    m_mainThreadRef = luaL_ref(mainL, LUA_REGISTRYINDEX);
 
     // Continue with original constructor logic
     CScriptBase_Construct(&this->base);
@@ -27,12 +36,30 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
     this->base.pVTable = g_LuaQuestHostVTable;
     this->pInterface = interface;
     this->m_pMasterData = static_cast<CQ_SunnyvaleMasterData*>(data);
-    this->m_threadCount = 0;
     m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
-    LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state AND isolated Lua VM.");
+    LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state AND isolated Lua VM (Fiber-to-Lua-Thread enabled).");
 }
 
-LuaQuestHost::~LuaQuestHost() {}
+void LuaQuestHost::CleanupThreads() {
+    if (m_pLuaState) {
+        lua_State* mainL = m_pLuaState->lua_state();
+        for (auto& pair : m_threads) {
+            if (pair.second.registryRef != LUA_NOREF) {
+                luaL_unref(mainL, LUA_REGISTRYINDEX, pair.second.registryRef);
+                pair.second.registryRef = LUA_NOREF;
+            }
+        }
+        if (m_mainThreadRef != LUA_NOREF) {
+            luaL_unref(mainL, LUA_REGISTRYINDEX, m_mainThreadRef);
+            m_mainThreadRef = LUA_NOREF;
+        }
+    }
+    m_threads.clear();
+}
+
+LuaQuestHost::~LuaQuestHost() {
+    CleanupThreads();
+}
 
 void LuaQuestHost::SetMasterData(CScriptDataBase* pdata)
 {
@@ -69,14 +96,26 @@ void LuaQuestHost::Init() {
 
 void LuaQuestHost::Main() {
     LogToFile("--- Quest '" + m_scriptName + "': C++ Main() phase ---");
+    if (IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&this->base)) {
+        return;
+    }
+    if (this->pInterface && IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(this->pInterface)) {
+        return;
+    }
+
     try {
-        sol::protected_function luaMain = m_env["Main"];
+        lua_State* threadL = m_mainThreadState ? m_mainThreadState : m_pLuaState->lua_state();
+        sol::environment env(threadL, m_env);
+        sol::protected_function luaMain = env["Main"];
         if (luaMain.valid()) {
             sol::protected_function_result result = luaMain(this->m_pQuestState.get());
             if (!result.valid()) {
                 sol::error err = result;
                 LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + m_scriptName + "': " + std::string(err.what()));
             }
+        }
+        else {
+            LogToFile("--- Quest '" + m_scriptName + "': No Lua Main() function found. ---");
         }
     }
     catch (const std::exception& e) {
@@ -86,17 +125,24 @@ void LuaQuestHost::Main() {
 
 void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName, const std::vector<sol::object>& args) {
     if (m_threadCount >= MAX_QUEST_THREADS) {
-        LogToFile("!!! ERROR: Max threads reached for '" + m_scriptName + "'");
+        LogToFile("!!! ERROR: Max threads reached (" + std::to_string(MAX_QUEST_THREADS) + ") for '" + m_scriptName + "'");
         return;
     }
     int threadIndex = m_threadCount++;
-    m_threadFunctions[threadIndex] = luaFunctionName;
 
-    // *** Directly assign the vector ***
-    m_threadArgs[threadIndex] = args; // Assign the vector directly
+    lua_State* mainL = m_pLuaState->lua_state();
+    lua_State* threadL = lua_newthread(mainL);
+    int threadRef = luaL_ref(mainL, LUA_REGISTRYINDEX);
+
+    QuestThreadInfo info;
+    info.functionName = luaFunctionName;
+    info.args = args;
+    info.threadState = threadL;
+    info.registryRef = threadRef;
+    m_threads[threadIndex] = std::move(info);
 
     std::string logMessage = "    Thread '" + luaFunctionName + "' registered in slot #" + std::to_string(threadIndex) + " for region '" + regionName + "'";
-    if (!args.empty()) { // Check if the vector is empty
+    if (!args.empty()) {
         logMessage += " with " + std::to_string(args.size()) + " argument(s).";
     }
 
@@ -117,16 +163,29 @@ template<int N> void LuaQuestHost::ThreadRunner() {
     if (IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&this->base)) {
         return;
     }
+    if (this->pInterface && IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(this->pInterface)) {
+        return;
+    }
 
     try {
-        if (m_threadFunctions.count(N)) {
-            const std::string& funcName = m_threadFunctions.at(N);
-            sol::protected_function luaFunc = m_env[funcName];
+        auto it = m_threads.find(N);
+        if (it != m_threads.end()) {
+            QuestThreadInfo& info = it->second;
+            const std::string& funcName = info.functionName;
+            lua_State* threadL = info.threadState;
+
+            if (!threadL) {
+                LogToFile("!!! ERROR: ThreadRunner<" + std::to_string(N) + "> has null threadState!");
+                return;
+            }
+
+            sol::environment env(threadL, m_env);
+            sol::protected_function luaFunc = env[funcName];
             if (luaFunc.valid()) {
                 sol::protected_function_result result;
 
-                if (m_threadArgs.count(N)) {
-                    result = luaFunc(this->m_pQuestState.get(), sol::as_args(m_threadArgs.at(N)));
+                if (!info.args.empty()) {
+                    result = luaFunc(this->m_pQuestState.get(), sol::as_args(info.args));
                 }
                 else {
                     result = luaFunc(this->m_pQuestState.get());
@@ -137,9 +196,13 @@ template<int N> void LuaQuestHost::ThreadRunner() {
                     LogToFile("!!! LUA RUNTIME ERROR in thread '" + funcName + "': " + std::string(err.what()));
                 }
             }
+            else {
+                LogToFile("!!! ERROR: Function '" + funcName + "' not found in quest environment for thread slot #" + std::to_string(N));
+            }
         }
     }
-    catch (const std::exception&) {
+    catch (const std::exception& e) {
+        LogToFile("!!!!!!!!!! C++ EXCEPTION in ThreadRunner<" + std::to_string(N) + ">: " + std::string(e.what()));
     }
 }
 
@@ -151,7 +214,10 @@ template void LuaQuestHost::ThreadRunner<12>(); template void LuaQuestHost::Thre
 template void LuaQuestHost::ThreadRunner<15>(); template void LuaQuestHost::ThreadRunner<16>(); template void LuaQuestHost::ThreadRunner<17>();
 template void LuaQuestHost::ThreadRunner<18>(); template void LuaQuestHost::ThreadRunner<19>();
 
-void LuaQuestHost::Destructor(bool bDelete) {}
+void LuaQuestHost::Destructor(bool bDelete) {
+    LogToFile("    (Quest) LuaQuestHost::Destructor called for '" + m_scriptName + "' (bDelete=" + std::to_string(bDelete) + ")");
+    CleanupThreads();
+}
 
 void LuaQuestHost::OnPersist(void* pCtx) {
     LogToFile("--- Quest '" + m_scriptName + "': C++ OnPersist() triggered. ---");

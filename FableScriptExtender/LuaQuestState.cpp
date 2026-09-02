@@ -2335,8 +2335,16 @@ bool LuaQuestState::NewScriptFrame(CScriptThing* pMe) {
         NewScriptFrame_API(m_pGameInterface);
     }
 
+    if (m_pGameInterface && IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
+        LogToFile("    [NewScriptFrame(pMe)] IsActiveThreadTerminating_API(m_pGameInterface) returned TRUE! Returning false.");
+        return false;
+    }
+
     if (m_pParentHost && IsActiveThreadTerminating_Quest_API) {
-        return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
+        if (IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
+            LogToFile("    [NewScriptFrame(pMe)] IsActiveThreadTerminating_Quest_API(&m_pParentHost->base) returned TRUE! Returning false.");
+            return false;
+        }
     }
     return true;
 }
@@ -2351,8 +2359,16 @@ bool LuaQuestState::NewScriptFrame() {
         NewScriptFrame_API(m_pGameInterface);
     }
 
-    if (IsActiveThreadTerminating_Quest_API) {
-        return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
+    if (m_pGameInterface && IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
+        LogToFile("    [NewScriptFrame()] IsActiveThreadTerminating_API(m_pGameInterface) returned TRUE for '" + scriptName + "'! Returning false.");
+        return false;
+    }
+
+    if (m_pParentHost && IsActiveThreadTerminating_Quest_API) {
+        if (IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
+            LogToFile("    [NewScriptFrame()] IsActiveThreadTerminating_Quest_API(&m_pParentHost->base) returned TRUE for '" + scriptName + "'! Returning false.");
+            return false;
+        }
     }
 
     return true;

@@ -10,7 +10,7 @@ class CGameScriptInterfaceBase;
 class LuaEntityAPI {
 public:
     void SetGameInterface(CGameScriptInterfaceBase* pInterface);
-    void AcquireControl(CScriptThing* pMe, sol::optional<int> priority = sol::nullopt);
+    bool AcquireControl(CScriptThing* pMe, sol::optional<int> priority = sol::nullopt);
     void ReleaseControl();
     void MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType);
     void PlayAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName,sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking);

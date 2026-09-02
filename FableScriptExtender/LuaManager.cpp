@@ -36,7 +36,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
 
     auto cscriptThing_type = lua.new_usertype<CScriptThing>("CScriptThing", sol::no_constructor);
 
-    cscriptThing_type["AcquireControl"] = [entityAPI](CScriptThing* pMe, sol::optional<int> priority) {entityAPI->AcquireControl(pMe, priority);};
+    cscriptThing_type["AcquireControl"] = [entityAPI](CScriptThing* pMe, sol::optional<int> priority) -> bool { return entityAPI->AcquireControl(pMe, priority); };
     cscriptThing_type["ReleaseControl"] = [entityAPI]() {entityAPI->ReleaseControl();};
     cscriptThing_type["IsPerformingScriptTask"] = [entityAPI]() {return entityAPI->IsPerformingScriptTask();};
 

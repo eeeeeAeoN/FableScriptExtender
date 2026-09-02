@@ -36,19 +36,25 @@ void LuaEntityAPI::SetGameInterface(CGameScriptInterfaceBase* pInterface)
     m_pGameInterface = pInterface;
 }
 
-void LuaEntityAPI::AcquireControl(CScriptThing* pMe, sol::optional<int> priority) {
+bool LuaEntityAPI::AcquireControl(CScriptThing* pMe, sol::optional<int> priority) {
     if (m_pControlHandle) {
         LogToFile("    [LuaEntityAPI::AcquireControl] Warning: Handle already acquired.");
-        return;
+        return true;
     }
 
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API ||
+        !IsActiveThreadTerminating_API ||
         !CBaseObject_Construct_API || !CSGROSTB_Destroy_API || !Game_malloc ||
         !g_pCScriptGameResourceObjectScriptedThingBaseVTable ||
         !InitScriptObjectHelper1_API || !InitScriptObjectHelper2_API)
     {
         LogToFile("!!! ERROR: AcquireControl - one or more required game API functions are null!");
-        return;
+        return false;
+    }
+
+    if (IsActiveThreadTerminating_API(m_pGameInterface)) {
+        LogToFile("    [LuaEntityAPI] AcquireControl: Thread is terminating before acquisition. Aborting.");
+        return false;
     }
 
     EScriptAIPriority aiPriority = SCRIPT_AI_PRIORITY_HIGHEST;
@@ -59,7 +65,7 @@ void LuaEntityAPI::AcquireControl(CScriptThing* pMe, sol::optional<int> priority
     m_pControlHandle = static_cast<CScriptGameResourceObjectScriptedThingBase*>(Game_malloc(sizeof(CScriptGameResourceObjectScriptedThingBase)));
     if (!m_pControlHandle) {
         LogToFile("!!! ERROR: AcquireControl - Failed to malloc handle!");
-        return;
+        return false;
     }
 
     CBaseObject_Construct_API(m_pControlHandle);
@@ -80,9 +86,14 @@ void LuaEntityAPI::AcquireControl(CScriptThing* pMe, sol::optional<int> priority
     while (true) {
         if (StartScriptingEntity_API(m_pGameInterface, pMe, m_pControlHandle, aiPriority)) {
             LogToFile("    [LuaEntityAPI] ...Control acquired successfully.");
-            break;
+            return true;
         }
         NewScriptFrame_API(m_pGameInterface);
+        if (IsActiveThreadTerminating_API(m_pGameInterface)) {
+            LogToFile("    [LuaEntityAPI] ...Thread is terminating during control acquisition. Aborting.");
+            ReleaseControl();
+            return false;
+        }
     }
 }
 
