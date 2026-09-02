@@ -75,7 +75,7 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
         if (pMgmtBlock) {
             pResult[1] = (int)pMgmtBlock;
 
-            *pMgmtBlock = 2;
+            *pMgmtBlock = 1;
 
             pMgmtBlock[1] = (DWORD)&CustomEntityHostDeleter;
 

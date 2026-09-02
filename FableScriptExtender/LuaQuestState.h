@@ -34,6 +34,8 @@ public:
     bool StartCutscene(sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt);
     bool RunCutscene(const std::string& macroName, sol::optional<bool> skippable = sol::nullopt, sol::optional<bool> setupcond = sol::nullopt);
     void EndCutscene();
+    bool GetCutsceneFlag(const std::string& flagName);
+    void SetCutsceneActionMode(bool isActionMode, const std::string& actionName);
     void FixMovieSequenceCamera(bool isFixed);
     void PauseAllNonScriptedEntities(bool isPaused);
     void AddEntityBinding(const std::string& entityScriptName, const std::string& scriptFileName);
@@ -74,9 +76,9 @@ public:
     void AddRumourCategory(const std::string& categoryName);
     void AddNewRumourToCategory(const std::string& categoryName, const std::string& rumourTextKey);
     void AddGossipFactionToCategory(const std::string& categoryName, const std::string& factionName);
-    void EntitySetCutsceneBehaviour(CScriptThing* pThing, int behaviour);
+    void EntitySetCutsceneBehaviour(sol::object thing_obj, int behaviour);
     void CameraDefault();
-    void EntitySetInFaction(CScriptThing* pThing, const std::string& factionName);
+    void EntitySetInFaction(sol::object thing_obj, const std::string& factionName);
     void SetThingPersistent(CScriptThing* pThing, bool isPersistent);
     void EntitySetAsDamageable(sol::object thing_obj, bool isDamageable);
     void EntitySetAsToAddToComboMultiplierWhenHit(CScriptThing* pThing, bool doesAddToCombo);
@@ -235,7 +237,7 @@ public:
     void TeleportAllFollowersToHeroPosition();
     void EntityTeleportToHeroPosition(const std::shared_ptr<CScriptThing>& spThing);
     void SendEntityEvent(int eventType, const std::shared_ptr<CScriptThing>& spSender, const std::shared_ptr<CScriptThing>& spReceiver);
-    void ModifyThingHealth(const std::shared_ptr<CScriptThing>& spThing, float amount, sol::optional<bool> bUnknown);
+    void ModifyThingHealth(sol::object thing_obj, float amount, sol::optional<bool> bUnknown);
     void EntitySetMaxHealth(const std::shared_ptr<CScriptThing>& spThing, float maxHealth, bool bSetCurrentToMax);
     void SetThingAsKilled(const std::shared_ptr<CScriptThing>& spThing);
     void GiveHeroNewQuestObjective(const std::string& pObjectiveText, unsigned int objectiveID);
@@ -321,7 +323,7 @@ public:
     void ClearHeroEnemyOfGuards(const std::shared_ptr<CScriptThing>& spVillage);
     void SetThingAsUsable(const std::shared_ptr<CScriptThing>& spThing, bool bIsUsable);
     void SetThingHomeBuilding(const std::shared_ptr<CScriptThing>& spThing, const std::shared_ptr<CScriptThing>& spHouse);
-    void GiveThingBestEnemyTarget(const std::shared_ptr<CScriptThing>& spThing, const std::shared_ptr<CScriptThing>& spTarget);
+    void GiveThingBestEnemyTarget(sol::object thing_obj, sol::object target_obj);
     void ClearThingBestEnemyTarget(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetInLimbo(const std::shared_ptr<CScriptThing>& spThing, bool bIsInLimbo, sol::optional<bool> bUnknown);
     void AddCrimeCommitted(const std::shared_ptr<CScriptThing>& spVillage, int crimeType, sol::optional<bool> bUnknown, const std::shared_ptr<CScriptThing>& spCriminal, const std::shared_ptr<CScriptThing>& spVictim, int deedType);
@@ -344,6 +346,7 @@ public:
     void EntityTeleportToPosition(const std::shared_ptr<CScriptThing>& spThing, sol::table pos, float f, sol::optional<bool> b1, sol::optional<bool> b2);
     void EntitySetFacingAngle(sol::object thing_obj, float angle, sol::optional<bool> bUnknown);
     void AddLogbookStoryEntry(int entryID);
+    void AddLogbookStoryEntryString(const std::string& textKey);
     void EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float f1, float f2, float f3);
     void EntitySetThingAsWantingMoney(const std::shared_ptr<CScriptThing>& spThing, int amount);
     void EntitySetAppearanceMorphSeed(const std::shared_ptr<CScriptThing>& spThing, int seed);
@@ -357,7 +360,7 @@ public:
     void EntitySetAsSittingOnFloor(const std::shared_ptr<CScriptThing>& spThing, bool bIsSitting);
     void EntitySetAsHavingBoundHands(const std::shared_ptr<CScriptThing>& spThing, bool bIsBound);
     void EntitySetAsRemoveAllMovementBlockingModes(const std::shared_ptr<CScriptThing>& spThing);
-    void EntitySetAsScared(const std::shared_ptr<CScriptThing>& spThing, bool bIsScared);
+    void EntitySetAsScared(sol::object thing_obj, bool bIsScared);
     void EntitySetAsDrunk(const std::shared_ptr<CScriptThing>& spThing, bool bIsDrunk);
     void EntityForceToLookAtThing(const std::shared_ptr<CScriptThing>& spLooker, const std::shared_ptr<CScriptThing>& spTarget);
     void EntityForceToLookAtCamera(const std::shared_ptr<CScriptThing>& spLooker, bool bLook);
@@ -557,6 +560,7 @@ public:
     bool NewScriptFrame(CScriptThing* pMe);
     bool IsRegionLoaded(const std::string& regionName);
     bool IsDistanceBetweenThingsUnder(sol::object obj1, sol::object obj2, float distance);
+    float GetDistanceBetweenThings(sol::object obj1, sol::object obj2);
     bool IsLevelLoaded(const std::string& levelName);
     bool IsObjectInHeroPossession(const std::string& objectDefName);
     bool GiveHeroTutorial(int category);
@@ -640,7 +644,7 @@ public:
     bool CreatureGeneratorIsDestroyed(const std::shared_ptr<CScriptThing>& spGenerator);
     bool CreatureGeneratorAreAllCreaturesAlive(const std::shared_ptr<CScriptThing>& spGenerator);
     bool IsCreatureGenerationEnabledForRegion(const std::string& regionName);
-    bool IsCreatureFlying(const std::shared_ptr<CScriptThing>& spCreature);
+    bool IsCreatureFlying(sol::object creature_obj);
     bool IsTeleporterActive(const std::shared_ptr<CScriptThing>& spTeleporter);
     bool IsTeleportingActive();
     bool IsHeroSleepingEnabled();
@@ -694,7 +698,7 @@ public:
     int GiveHeroYesNoQuestion(const std::string& question, const std::string& button1, const std::string& button2, const std::string& button3);
     int RegisterTimer();
     int GetTimer(int timerId);
-    int EntityGetBossPhase(CScriptThing* pThing);
+    int EntityGetBossPhase(sol::object thing_obj);
     int GetHeroGold();
     int GetHeroRenownLevel();
     int GetHeroTitle();
@@ -723,7 +727,7 @@ public:
     int StartAmbientConversation(sol::object speaker_obj, sol::object listener_obj,
         sol::optional<bool> soundIn2D, sol::optional<bool> playDuringCutscene);
     int AddQuestInfoBar(float current, float max, sol::table color1, sol::table color2, const std::string& texture, const std::string& text, float scale);
-    int AddQuestInfoBarHealth(const std::shared_ptr<CScriptThing>& spThing, sol::table color, const std::string& texture, float scale);
+    int AddQuestInfoBarHealth(sol::object thing_obj, sol::table color, const std::string& texture, float scale);
     int AddQuestInfoCounter(const std::string& text, int count, float scale);
     int GetHeroStrengthLevel();
     int GetHeroSkillLevel();
@@ -798,6 +802,7 @@ public:
 
     sol::object MsgOnHeroCastSpell(sol::this_state s);
     sol::object GetMasterGameState(const std::string& flagName, sol::this_state s);
+    void SetMasterGameState(const std::string& flagName, sol::object value);
     sol::object GetActiveGossipCategories(sol::this_state s);
     sol::object GetActiveGossipCategories(const std::string& category, sol::this_state s);
     sol::object GetIsGossipForPlayer(sol::this_state s);
@@ -828,11 +833,11 @@ public:
     std::shared_ptr<CScriptThing> GetThingWithScriptName(const std::string& scriptName);
     std::shared_ptr<CScriptThing> GetThingWithUID(const std::string& uid_str);
     std::shared_ptr<CScriptThing> GetThingWithScriptNameAtRegion(const std::string& scriptName, const std::string& regionName);
-    std::shared_ptr<CScriptThing> GetNearestWithDefName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName);
+    std::shared_ptr<CScriptThing> GetNearestWithDefName(sol::object relative_obj, const std::string& defName);
     std::shared_ptr<CScriptThing> GetHeroTargetedThing();
-    std::shared_ptr<CScriptThing> GetNearestWithScriptName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& scriptName);
-    std::shared_ptr<CScriptThing> GetFurthestWithScriptName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& scriptName);
-    std::shared_ptr<CScriptThing> GetFurthestWithDefName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName);
+    std::shared_ptr<CScriptThing> GetNearestWithScriptName(sol::object relative_obj, const std::string& scriptName);
+    std::shared_ptr<CScriptThing> GetFurthestWithScriptName(sol::object relative_obj, const std::string& scriptName);
+    std::shared_ptr<CScriptThing> GetFurthestWithDefName(sol::object relative_obj, const std::string& defName);
     std::shared_ptr<CScriptThing> CreateLight(sol::table position, sol::table color, const std::string& scriptName, float innerRadius, float outerRadius, sol::optional<float> flicker);
     std::shared_ptr<CScriptThing> CreateObjectOnEntity(const std::string& defName, const std::shared_ptr<CScriptThing>& spOnThing, const std::string& scriptName);
     std::shared_ptr<CScriptThing> CreateCreatureOnEntity(const std::string& defName, const std::shared_ptr<CScriptThing>& spOnThing, const std::string& scriptName);

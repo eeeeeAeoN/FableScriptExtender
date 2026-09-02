@@ -36,7 +36,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
 
     auto cscriptThing_type = lua.new_usertype<CScriptThing>("CScriptThing", sol::no_constructor);
 
-    cscriptThing_type["AcquireControl"] = [entityAPI](CScriptThing* pMe) {entityAPI->AcquireControl(pMe);};
+    cscriptThing_type["AcquireControl"] = [entityAPI](CScriptThing* pMe, sol::optional<int> priority) {entityAPI->AcquireControl(pMe, priority);};
     cscriptThing_type["ReleaseControl"] = [entityAPI]() {entityAPI->ReleaseControl();};
     cscriptThing_type["IsPerformingScriptTask"] = [entityAPI]() {return entityAPI->IsPerformingScriptTask();};
 
@@ -220,6 +220,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["StartCutscene"] = &LuaQuestState::StartCutscene;
     questState_type["RunCutscene"] = &LuaQuestState::RunCutscene;
     questState_type["EndCutscene"] = &LuaQuestState::EndCutscene;
+    questState_type["GetCutsceneFlag"] = &LuaQuestState::GetCutsceneFlag;
+    questState_type["SetCutsceneActionMode"] = &LuaQuestState::SetCutsceneActionMode;
     questState_type["FixMovieSequenceCamera"] = &LuaQuestState::FixMovieSequenceCamera;
     questState_type["AddEntityBinding"] = &LuaQuestState::AddEntityBinding;
     questState_type["FinalizeEntityBindings"] = &LuaQuestState::FinalizeEntityBindings;
@@ -235,6 +237,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntitySetAsDrawable"] = &LuaQuestState::EntitySetAsDrawable;
     questState_type["GiveHeroObject"] = &LuaQuestState::GiveHeroObject;
     questState_type["IsDistanceBetweenThingsUnder"] = &LuaQuestState::IsDistanceBetweenThingsUnder;
+    questState_type["GetDistanceBetweenThings"] = &LuaQuestState::GetDistanceBetweenThings;
     questState_type["RemoveThing"] = &LuaQuestState::RemoveThing;
     questState_type["CreateCreatureNearby"] = &LuaQuestState::CreateCreatureNearby;
     questState_type["EntitySetAllStategroupsEnabled"] = &LuaQuestState::EntitySetAllStategroupsEnabled;
@@ -314,6 +317,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["GetGlobalString"] = &LuaQuestState::GetGlobalString;
 
     questState_type["GetMasterGameState"] = &LuaQuestState::GetMasterGameState;
+    questState_type["SetMasterGameState"] = &LuaQuestState::SetMasterGameState;
     questState_type["PersistTransferBool"] = &LuaQuestState::PersistTransferBool;
     questState_type["PersistTransferInt"] = &LuaQuestState::PersistTransferInt;
     questState_type["PersistTransferString"] = &LuaQuestState::PersistTransferString;
@@ -382,7 +386,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["SetQuestInfoName"] = [&](LuaQuestState& self, const std::string& name) {self.SetQuestInfoName(name); };
     questState_type["SetQuestInfoText"] = [&](LuaQuestState& self, const std::string& text) {self.SetQuestInfoText(text); };
     questState_type["AddQuestInfoBar"] = &LuaQuestState::AddQuestInfoBar;
-    questState_type["AddQuestInfoBarHealth"] = [&](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, sol::table color, const std::string& texture, float scale) {return self.AddQuestInfoBarHealth(spThing, color, texture, scale); };
+    questState_type["AddQuestInfoBarHealth"] = &LuaQuestState::AddQuestInfoBarHealth;
     questState_type["AddQuestInfoCounter"] = &LuaQuestState::AddQuestInfoCounter;
     questState_type["UpdateQuestInfoCounter"] = &LuaQuestState::UpdateQuestInfoCounter;
 
@@ -509,8 +513,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["GetHeroWillEnergy"] = &LuaQuestState::GetHeroWillEnergy;
     questState_type["GetHeroWillEnergyMax"] = &LuaQuestState::GetHeroWillEnergyMax;
     questState_type["GetHeroWillEnergyPercentage"] = &LuaQuestState::GetHeroWillEnergyPercentage;
-    questState_type["ModifyThingHealth"] = sol::overload([](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, float amount) {self.ModifyThingHealth(spThing, amount, sol::nullopt);},
-        sol::resolve<void(const std::shared_ptr<CScriptThing>&, float, sol::optional<bool>)>(&LuaQuestState::ModifyThingHealth));
+    questState_type["ModifyThingHealth"] = sol::overload([](LuaQuestState& self, sol::object thing_obj, float amount) {self.ModifyThingHealth(thing_obj, amount, sol::nullopt);},
+        sol::resolve<void(sol::object, float, sol::optional<bool>)>(&LuaQuestState::ModifyThingHealth));
     questState_type["EntitySetMaxHealth"] = &LuaQuestState::EntitySetMaxHealth;
     questState_type["SetThingAsKilled"] = &LuaQuestState::SetThingAsKilled;
     questState_type["GiveHeroNewQuestObjective"] = &LuaQuestState::GiveHeroNewQuestObjective;
@@ -668,7 +672,11 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntitySetFacingAngle"] = sol::overload([](LuaQuestState& self, sol::object thing_obj, float angle) {
             self.EntitySetFacingAngle(thing_obj, angle, sol::nullopt);},
         sol::resolve<void(sol::object, float, sol::optional<bool>)>(&LuaQuestState::EntitySetFacingAngle));
-    questState_type["AddLogbookStoryEntry"] = &LuaQuestState::AddLogbookStoryEntry;
+    questState_type["AddLogbookStoryEntry"] = sol::overload(
+        sol::resolve<void(int)>(&LuaQuestState::AddLogbookStoryEntry),
+        sol::resolve<void(const std::string&)>(&LuaQuestState::AddLogbookStoryEntryString)
+    );
+    questState_type["AddLogbookStoryEntryString"] = &LuaQuestState::AddLogbookStoryEntryString;
     questState_type["EntitySetPerceptionVariables"] = &LuaQuestState::EntitySetPerceptionVariables;
     questState_type["EntitySetThingAsWantingMoney"] = &LuaQuestState::EntitySetThingAsWantingMoney;
     questState_type["EntitySetAppearanceMorphSeed"] = &LuaQuestState::EntitySetAppearanceMorphSeed;

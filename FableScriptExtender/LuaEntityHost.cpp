@@ -17,7 +17,7 @@ void LuaEntityHost::Destructor(bool bDelete) {
 }
 
 void LuaEntityHost::Main() {
-    if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(this)) {
+    if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
         return;
     }
 
@@ -119,17 +119,32 @@ void LuaEntityHost::OnPersist(void* pCtx) {
 }
 
 LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParentQuest, const CScriptThing* thing, const std::string& scriptName)
-    : pInterface(pParentQuest->pInterface), m_pParentHost(pParentQuest), pData(pMasterData), unknown_1C(0)
+    : pInterface(pParentQuest ? pParentQuest->pInterface : nullptr), m_pParentHost(pParentQuest), pData(pMasterData), unknown_1C(0)
 {
     this->pVTable = g_LuaEntityHostVTable;
-    memcpy(&this->m_Me, thing, sizeof(CScriptThing));
+    this->m_Me.pVTable = g_pCScriptThingVTable;
+    this->m_Me.pImp.Data = thing ? thing->pImp.Data : nullptr;
+    this->m_Me.pImp.Info = thing ? thing->pImp.Info : nullptr;
+    if (this->m_Me.pImp.Info) {
+        this->m_Me.pImp.Info->RefCount++;
+    }
 
-    // <-- MODIFY THIS CALL to match the new prototype
-    // We just pass the quest state. The manager will create the new sol::state.
-    LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest->GetQuestState());
+    LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest ? pParentQuest->GetQuestState() : nullptr);
 }
 
-LuaEntityHost::~LuaEntityHost() {}
+LuaEntityHost::~LuaEntityHost() {
+    if (this->m_Me.pImp.Info) {
+        if (--this->m_Me.pImp.Info->RefCount == 0) {
+            if (this->m_Me.pImp.Info->DeleteFunc) {
+                this->m_Me.pImp.Info->DeleteFunc(this->m_Me.pImp.Info->Data);
+            }
+            operator delete(this->m_Me.pImp.Info);
+        }
+        this->m_Me.pImp.Data = nullptr;
+        this->m_Me.pImp.Info = nullptr;
+    }
+    LuaManager::GetInstance().UnregisterEntityScriptData(this);
+}
 
 void LuaEntityHost::OnPredicateFail_Stub() {
     EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);

@@ -496,7 +496,8 @@ void LuaQuestState::AddGossipFactionToCategory(const std::string& categoryName, 
     }
 }
 
-void LuaQuestState::EntitySetCutsceneBehaviour(CScriptThing* pThing, int behaviour) {
+void LuaQuestState::EntitySetCutsceneBehaviour(sol::object thing_obj, int behaviour) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && EntitySetCutsceneBehaviour_API && pThing) {
         EntitySetCutsceneBehaviour_API(m_pGameInterface, pThing, static_cast<ECutsceneBehaviour>(behaviour));
     }
@@ -515,13 +516,13 @@ void LuaQuestState::CameraDefault() {
     }
 }
 
-std::shared_ptr<CScriptThing> LuaQuestState::GetNearestWithDefName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName) {
+std::shared_ptr<CScriptThing> LuaQuestState::GetNearestWithDefName(sol::object relative_obj, const std::string& defName) {
     if (!m_pGameInterface || !GetNearestWithDefName_API || !Game_malloc) {
         Log("!!! ERROR: GetNearestWithDefName - API or memory allocator not available!");
         return nullptr;
     }
 
-    CScriptThing* pRelativeTo = spRelativeTo.get();
+    CScriptThing* pRelativeTo = GetScriptThingFromSolObject(relative_obj);
     if (!pRelativeTo) {
         Log("!!! ERROR: GetNearestWithDefName - pRelativeTo is null!");
         return nullptr;
@@ -565,13 +566,13 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetHeroTargetedThing() {
     return WrapScriptThingOutput(pHeapResult);
 }
 
-std::shared_ptr<CScriptThing> LuaQuestState::GetNearestWithScriptName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& scriptName) {
+std::shared_ptr<CScriptThing> LuaQuestState::GetNearestWithScriptName(sol::object relative_obj, const std::string& scriptName) {
     if (!m_pGameInterface || !GetNearestWithScriptName_API || !Game_malloc) {
         Log("!!! ERROR: GetNearestWithScriptName - API or memory allocator not available!");
         return nullptr;
     }
 
-    CScriptThing* pRelativeTo = spRelativeTo.get();
+    CScriptThing* pRelativeTo = GetScriptThingFromSolObject(relative_obj);
     if (!pRelativeTo) {
         Log("!!! ERROR: GetNearestWithScriptName - pRelativeTo is null!");
         return nullptr;
@@ -594,13 +595,13 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetNearestWithScriptName(const std:
     return WrapScriptThingOutput(pHeapResult);
 }
 
-std::shared_ptr<CScriptThing> LuaQuestState::GetFurthestWithScriptName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& scriptName) {
+std::shared_ptr<CScriptThing> LuaQuestState::GetFurthestWithScriptName(sol::object relative_obj, const std::string& scriptName) {
     if (!m_pGameInterface || !GetFurthestWithScriptName_API || !Game_malloc) {
         Log("!!! ERROR: GetFurthestWithScriptName - API or memory allocator not available!");
         return nullptr;
     }
 
-    CScriptThing* pRelativeTo = spRelativeTo.get();
+    CScriptThing* pRelativeTo = GetScriptThingFromSolObject(relative_obj);
     if (!pRelativeTo) {
         Log("!!! ERROR: GetFurthestWithScriptName - pRelativeTo is null!");
         return nullptr;
@@ -766,13 +767,13 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetThingWithScriptNameAtRegion(cons
     return WrapScriptThingOutput(pHeapResult);
 }
 
-std::shared_ptr<CScriptThing> LuaQuestState::GetFurthestWithDefName(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName) {
+std::shared_ptr<CScriptThing> LuaQuestState::GetFurthestWithDefName(sol::object relative_obj, const std::string& defName) {
     if (!m_pGameInterface || !GetFurthestWithDefName_API || !Game_malloc) {
         Log("!!! ERROR: GetFurthestWithDefName - API or memory allocator not available!");
         return nullptr;
     }
 
-    CScriptThing* pRelativeTo = spRelativeTo.get();
+    CScriptThing* pRelativeTo = GetScriptThingFromSolObject(relative_obj);
     if (!pRelativeTo) {
         Log("!!! ERROR: GetFurthestWithDefName - pRelativeTo is null!");
         return nullptr;
@@ -795,7 +796,8 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetFurthestWithDefName(const std::s
     return WrapScriptThingOutput(pHeapResult);
 }
 
-void LuaQuestState::EntitySetInFaction(CScriptThing* pThing, const std::string& factionName) {
+void LuaQuestState::EntitySetInFaction(sol::object thing_obj, const std::string& factionName) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: EntitySetInFaction - pThing is null!");
         return;
@@ -1123,7 +1125,8 @@ void LuaQuestState::SetHeroGuideShowsQuestCards(bool show) {
     }
 }
 
-int LuaQuestState::EntityGetBossPhase(CScriptThing* pThing) {
+int LuaQuestState::EntityGetBossPhase(sol::object thing_obj) {
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && EntityGetBossPhase_API && pThing) {
         return EntityGetBossPhase_API(m_pGameInterface, pThing);
     }
@@ -1395,18 +1398,20 @@ bool LuaQuestState::StartCutscene(sol::table actors, sol::optional<sol::table> f
     }
 
     m_pCutsceneFlagsBuffer = nullptr;
-    if (flags.has_value() && StdMap_Bool_OperatorBracket_API) {
+    if (StdMap_Construct_API) {
         m_pCutsceneFlagsBuffer = Game_malloc(0x24);
         if (m_pCutsceneFlagsBuffer) {
             StdMap_Construct_API(m_pCutsceneFlagsBuffer);
-            sol::table flagTable = flags.value();
-            for (auto kvp : flagTable) {
-                std::string flagName = kvp.first.as<std::string>();
-                bool flagVal = kvp.second.as<bool>();
-                FableString fsFlagName(flagName.c_str());
-                bool* pVal = StdMap_Bool_OperatorBracket_API(m_pCutsceneFlagsBuffer, fsFlagName);
-                if (pVal) {
-                    *pVal = flagVal;
+            if (flags.has_value() && StdMap_Bool_OperatorBracket_API) {
+                sol::table flagTable = flags.value();
+                for (auto kvp : flagTable) {
+                    std::string flagName = kvp.first.as<std::string>();
+                    bool flagVal = kvp.second.as<bool>();
+                    FableString fsFlagName(flagName.c_str());
+                    bool* pVal = StdMap_Bool_OperatorBracket_API(m_pCutsceneFlagsBuffer, fsFlagName);
+                    if (pVal) {
+                        *pVal = flagVal;
+                    }
                 }
             }
         }
@@ -1506,6 +1511,26 @@ void LuaQuestState::EndCutscene() {
 
     m_bCutsceneSessionActive = false;
     Log("--- Cutscene Session Ended ---");
+}
+
+bool LuaQuestState::GetCutsceneFlag(const std::string& flagName) {
+    if (m_pCutsceneFlagsBuffer && StdMap_Bool_OperatorBracket_API) {
+        FableString fsFlagName(flagName.c_str());
+        bool* pVal = StdMap_Bool_OperatorBracket_API(m_pCutsceneFlagsBuffer, fsFlagName);
+        if (pVal) {
+            return *pVal;
+        }
+    }
+    return false;
+}
+
+void LuaQuestState::SetCutsceneActionMode(bool isActionMode, const std::string& actionName) {
+    if (m_pGameInterface && SetCutsceneActionMode_API) {
+        FableString fsActionName(actionName.c_str());
+        SetCutsceneActionMode_API(m_pGameInterface, isActionMode, fsActionName.get());
+    } else {
+        Log("!!! ERROR: SetCutsceneActionMode - API function not available!");
+    }
 }
 
 void LuaQuestState::RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags, sol::optional<bool> setupcond, sol::optional<bool> skippable, sol::optional<bool> fixCamera) {
@@ -1904,10 +1929,6 @@ void LuaQuestState::GiveHeroObject(const std::string& objectDefName, int amount)
 }
 
 bool LuaQuestState::IsDistanceBetweenThingsUnder(sol::object obj1, sol::object obj2, float distance) {
-    if (!IsDistanceBetweenThingsUnder_API) {
-        return false;
-    }
-
     CScriptThing* pThing1 = GetScriptThingFromSolObject(obj1);
     CScriptThing* pThing2 = GetScriptThingFromSolObject(obj2);
 
@@ -1915,12 +1936,30 @@ bool LuaQuestState::IsDistanceBetweenThingsUnder(sol::object obj1, sol::object o
         return false;
     }
 
-    try {
-        return IsDistanceBetweenThingsUnder_API(pThing1, pThing2, distance);
+    float actualDistance = GetDistanceBetweenThings(obj1, obj2);
+    return actualDistance <= distance;
+}
+
+float LuaQuestState::GetDistanceBetweenThings(sol::object obj1, sol::object obj2) {
+    CScriptThing* pThing1 = GetScriptThingFromSolObject(obj1);
+    CScriptThing* pThing2 = GetScriptThingFromSolObject(obj2);
+    if (!pThing1 || !pThing2 || !pThing1->pVTable || !pThing2->pVTable) {
+        return 0.0f;
     }
-    catch (...) {
-        return false;
+    CScriptThingVTable* pVTable1 = reinterpret_cast<CScriptThingVTable*>(pThing1->pVTable);
+    CScriptThingVTable* pVTable2 = reinterpret_cast<CScriptThingVTable*>(pThing2->pVTable);
+    if (!pVTable1->GetPos || !pVTable2->GetPos) {
+        return 0.0f;
     }
+    const C3DVector* pos1 = pVTable1->GetPos(pThing1);
+    const C3DVector* pos2 = pVTable2->GetPos(pThing2);
+    if (!pos1 || !pos2) {
+        return 0.0f;
+    }
+    float dx = pos1->x - pos2->x;
+    float dy = pos1->y - pos2->y;
+    float dz = pos1->z - pos2->z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 void LuaQuestState::RemoveThing(sol::object thing_obj) {
@@ -2296,10 +2335,8 @@ bool LuaQuestState::NewScriptFrame(CScriptThing* pMe) {
         NewScriptFrame_API(m_pGameInterface);
     }
 
-    if (IsActiveThreadTerminating_Entity_API) {
-        LuaEntityHost* pEntityHost = (LuaEntityHost*)((char*)pMe - offsetof(LuaEntityHost, m_Me));
-
-        return !IsActiveThreadTerminating_Entity_API(pEntityHost);
+    if (m_pParentHost && IsActiveThreadTerminating_Quest_API) {
+        return !IsActiveThreadTerminating_Quest_API(&m_pParentHost->base);
     }
     return true;
 }
@@ -2479,6 +2516,156 @@ sol::object LuaQuestState::GetMasterGameState(const std::string& flagName, sol::
 
     Log("! GetMasterGameState WARNING: Unknown flag requested: '" + flagName + "'");
     return sol::make_object(lua, sol::nil);
+}
+
+void LuaQuestState::SetMasterGameState(const std::string& flagName, sol::object value) {
+    if (!m_pParentHost) { return; }
+    CQ_SunnyvaleMasterData* pMaster = m_pParentHost->GetMasterData();
+    if (!pMaster) { return; }
+
+    if (value.is<bool>()) {
+        bool bVal = value.as<bool>();
+        if (flagName == "HenchmanSacrificedBodge") { pMaster->HenchmanSacrificedBodge = bVal; return; }
+        if (flagName == "HauntedBarrowFieldsCompleted") { pMaster->HauntedBarrowFieldsCompleted = bVal; return; }
+        if (flagName == "RandomEntitySheriffAlive") { pMaster->RandomEntitySheriffAlive = bVal; return; }
+        if (flagName == "RandomEntityLieutenantAlive") { pMaster->RandomEntityLieutenantAlive = bVal; return; }
+        if (flagName == "BanditCampTwinbladeKilled") { pMaster->BanditCampTwinbladeKilled = bVal; return; }
+        if (flagName == "FriendOfForeman") { pMaster->FriendOfForeman = bVal; return; }
+        if (flagName == "BridgeOpened") { pMaster->BridgeOpened = bVal; return; }
+        if (flagName == "GrannyMemoryReturned") { pMaster->GrannyMemoryReturned = bVal; return; }
+        if (flagName == "IsLunaHuman") { pMaster->IsLunaHuman = bVal; return; }
+        if (flagName == "CondemnedManDead") { pMaster->CondemnedManDead = bVal; return; }
+        if (flagName == "CondemnedManForgiven") { pMaster->CondemnedManForgiven = bVal; return; }
+        if (flagName == "CondemnedManMeetsBodyGuard") { pMaster->CondemnedManMeetsBodyGuard = bVal; return; }
+        if (flagName == "CondemnedManMeetsBodyGuardCutSceneStart") { pMaster->CondemnedManMeetsBodyGuardCutSceneStart = bVal; return; }
+        if (flagName == "CondemnedManMeetsBodyGuardCutSceneFinished") { pMaster->CondemnedManMeetsBodyGuardCutSceneFinished = bVal; return; }
+        if (flagName == "SeenAbbeyMotherAtGuild") { pMaster->SeenAbbeyMotherAtGuild = bVal; return; }
+        if (flagName == "DefeatedThunder") { pMaster->DefeatedThunder = bVal; return; }
+        if (flagName == "LostToThunder") { pMaster->LostToThunder = bVal; return; }
+        if (flagName == "KilledThunder") { pMaster->KilledThunder = bVal; return; }
+        if (flagName == "CollectedSoulFromArena") { pMaster->CollectedSoulFromArena = bVal; return; }
+        if (flagName == "KilledBriar") { pMaster->KilledBriar = bVal; return; }
+        if (flagName == "CollectedSoulFromMother") { pMaster->CollectedSoulFromMother = bVal; return; }
+        if (flagName == "KilledGM") { pMaster->KilledGM = bVal; return; }
+        if (flagName == "CollectedSoulFromNostro") { pMaster->CollectedSoulFromNostro = bVal; return; }
+        if (flagName == "WhisperKilledByHero") { pMaster->WhisperKilledByHero = bVal; return; }
+        if (flagName == "ArenaFinished") { pMaster->ArenaFinished = bVal; return; }
+        if (flagName == "GatesRequireClosing") { pMaster->GatesRequireClosing = bVal; return; }
+        if (flagName == "GatesRequireOpening") { pMaster->GatesRequireOpening = bVal; return; }
+        if (flagName == "TrophyDealerHeroSpokenToDemonDoors") { pMaster->TrophyDealerHeroSpokenToDemonDoors = bVal; return; }
+        if (flagName == "MotherDodgingKraken") { pMaster->MotherDodgingKraken = bVal; return; }
+        if (flagName == "JackBossBattleHeroGoodAtEnd") { pMaster->JackBossBattleHeroGoodAtEnd = bVal; return; }
+        if (flagName == "WifeLeavingYou") { pMaster->WifeLeavingYou = bVal; return; }
+        if (flagName == "WifeLeftYou") { pMaster->WifeLeftYou = bVal; return; }
+        if (flagName == "StartNextScene") { pMaster->StartNextScene = bVal; return; }
+        if (flagName == "ScorpionsDestroyed") { pMaster->ScorpionsDestroyed = bVal; return; }
+        if (flagName == "ScorpionsDestroyedCutscenePlayed") { pMaster->ScorpionsDestroyedCutscenePlayed = bVal; return; }
+        if (flagName == "SkillTrainingStarted") { pMaster->SkillTrainingStarted = bVal; return; }
+        if (flagName == "WillTrainingStarted") { pMaster->WillTrainingStarted = bVal; return; }
+        if (flagName == "MovingDummiesNeeded") { pMaster->MovingDummiesNeeded = bVal; return; }
+        if (flagName == "MeleeApprenticeNeededForCutscene") { pMaster->MeleeApprenticeNeededForCutscene = bVal; return; }
+        if (flagName == "GuildWarningOccuring") { pMaster->GuildWarningOccuring = bVal; return; }
+        if (flagName == "SkillTestOccuring") { pMaster->SkillTestOccuring = bVal; return; }
+        if (flagName == "WillTestOccuring") { pMaster->WillTestOccuring = bVal; return; }
+        if (flagName == "SkillRepeating") { pMaster->SkillRepeating = bVal; return; }
+        if (flagName == "SkillRepeatKnown") { pMaster->SkillRepeatKnown = bVal; return; }
+        if (flagName == "SkillDummyReset") { pMaster->SkillDummyReset = bVal; return; }
+        if (flagName == "HeroTakingGuildTest") { pMaster->HeroTakingGuildTest = bVal; return; }
+        if (flagName == "SwordInTheStoneComplete") { pMaster->SwordInTheStoneComplete = bVal; return; }
+        if (flagName == "AmbushTradersAllGuardsDead") { pMaster->AmbushTradersAllGuardsDead = bVal; return; }
+        if (flagName == "AmbushTradersAllTradersDead") { pMaster->AmbushTradersAllTradersDead = bVal; return; }
+        if (flagName == "AmbushTradersSpyDead") { pMaster->AmbushTradersSpyDead = bVal; return; }
+        if (flagName == "StruckDealWithLadyGrey") { pMaster->StruckDealWithLadyGrey = bVal; return; }
+        if (flagName == "HeroExposedLadyGrey") { pMaster->HeroExposedLadyGrey = bVal; return; }
+        if (flagName == "HeroMarriedLadyGrey") { pMaster->HeroMarriedLadyGrey = bVal; return; }
+        if (flagName == "BountyHuntWithinTimeLimit") { pMaster->BountyHuntWithinTimeLimit = bVal; return; }
+        if (flagName == "BountyHuntDecapitation") { pMaster->BountyHuntDecapitation = bVal; return; }
+        if (flagName == "BountyHuntTimeLimitExceeded") { pMaster->BountyHuntTimeLimitExceeded = bVal; return; }
+        if (flagName == "BreakSiegeFinished") { pMaster->BreakSiegeFinished = bVal; return; }
+        if (flagName == "WhiteBalverineFinished") { pMaster->WhiteBalverineFinished = bVal; return; }
+        if (flagName == "MadBomberFinished") { pMaster->MadBomberFinished = bVal; return; }
+        if (flagName == "BodyGuardsMustStandAndWait") { pMaster->BodyGuardsMustStandAndWait = bVal; return; }
+        if (flagName == "BodyGuardsInLimbo") { pMaster->BodyGuardsInLimbo = bVal; return; }
+        if (flagName == "WifeHeroFlirting") { pMaster->WifeHeroFlirting = bVal; return; }
+        if (flagName == "PrisonRaceWonByHero") { pMaster->PrisonRaceWonByHero = bVal; return; }
+        if (flagName == "WasPrisonRaceEverWonByHero") { pMaster->WasPrisonRaceEverWonByHero = bVal; return; }
+        if (flagName == "PrisonKeyStolenByHero") { pMaster->PrisonKeyStolenByHero = bVal; return; }
+        if (flagName == "PrisonTorturedBefore") { pMaster->PrisonTorturedBefore = bVal; return; }
+        if (flagName == "PrisonGameDoneBefore") { pMaster->PrisonGameDoneBefore = bVal; return; }
+        if (flagName == "HeroDollsScriptUsingTeacher") { pMaster->HeroDollsScriptUsingTeacher = bVal; return; }
+        if (flagName == "TimeAdvancePointTriggered") { pMaster->TimeAdvancePointTriggered = bVal; return; }
+        if (flagName == "OFBRCratesStolen") { pMaster->OFBRCratesStolen = bVal; return; }
+        if (flagName == "OFBR_NoCratesWereStolen") { pMaster->OFBR_NoCratesWereStolen = bVal; return; }
+        if (flagName == "DarkwoodAllTradersAlive") { pMaster->DarkwoodAllTradersAlive = bVal; return; }
+        if (flagName == "MadBomberNoBombsExplode") { pMaster->MadBomberNoBombsExplode = bVal; return; }
+        if (flagName == "HobbeCavePerpertratorKilled") { pMaster->HobbeCavePerpertratorKilled = bVal; return; }
+        if (flagName == "HobbeCaveBoyUnharmed") { pMaster->HobbeCaveBoyUnharmed = bVal; return; }
+        if (flagName == "BanditCampKillNoBandits") { pMaster->BanditCampKillNoBandits = bVal; return; }
+        if (flagName == "BreakSiegeNoAssistance") { pMaster->BreakSiegeNoAssistance = bVal; return; }
+        if (flagName == "BreakSiegeKilledLeader") { pMaster->BreakSiegeKilledLeader = bVal; return; }
+        if (flagName == "OrchardFarmBanditKilled") { pMaster->OrchardFarmBanditKilled = bVal; return; }
+        if (flagName == "OrchardFarmGuardKilled") { pMaster->OrchardFarmGuardKilled = bVal; return; }
+        if (flagName == "BanditCampKillManyBandits") { pMaster->BanditCampKillManyBandits = bVal; return; }
+        if (flagName == "HobbeContestKillMoreHobbes") { pMaster->HobbeContestKillMoreHobbes = bVal; return; }
+        if (flagName == "GraveyardKillAllInnocents") { pMaster->GraveyardKillAllInnocents = bVal; return; }
+        if (flagName == "HangingTreeBanditKilled") { pMaster->HangingTreeBanditKilled = bVal; return; }
+        if (flagName == "HangingTreeGuardKilled") { pMaster->HangingTreeGuardKilled = bVal; return; }
+        if (flagName == "TCGKillNoBandits") { pMaster->TCGKillNoBandits = bVal; return; }
+        if (flagName == "TCGMadeTimeLimit") { pMaster->TCGMadeTimeLimit = bVal; return; }
+        if (flagName == "TCEKeepBanditFollowerAlive") { pMaster->TCEKeepBanditFollowerAlive = bVal; return; }
+        if (flagName == "TCEMadeTimeLimit") { pMaster->TCEMadeTimeLimit = bVal; return; }
+        if (flagName == "RansomVictimVictimNoDamage") { pMaster->RansomVictimVictimNoDamage = bVal; return; }
+        if (flagName == "RansomVictimKidnappersKilled") { pMaster->RansomVictimKidnappersKilled = bVal; return; }
+        if (flagName == "RansomVictimSaveVictim") { pMaster->RansomVictimSaveVictim = bVal; return; }
+        if (flagName == "RansomVictimHaveVictimKilled") { pMaster->RansomVictimHaveVictimKilled = bVal; return; }
+        if (flagName == "MinionCampBriarNoDamage") { pMaster->MinionCampBriarNoDamage = bVal; return; }
+        if (flagName == "FireHeartFreeAllPrisoners") { pMaster->FireHeartFreeAllPrisoners = bVal; return; }
+        if (flagName == "FireHeartKillAllPrisoners") { pMaster->FireHeartKillAllPrisoners = bVal; return; }
+        if (flagName == "TCETimeLimitBoastTaken") { pMaster->TCETimeLimitBoastTaken = bVal; return; }
+        if (flagName == "HeroWoreMask") { pMaster->HeroWoreMask = bVal; return; }
+    }
+    else if (value.is<int>()) {
+        int iVal = value.as<int>();
+        if (flagName == "RandomEntityVillagerMax") { pMaster->RandomEntityVillagerMax = iVal; return; }
+        if (flagName == "RandomEntityGuardMax") { pMaster->RandomEntityGuardMax = iVal; return; }
+        if (flagName == "RandomEntityBanditMax") { pMaster->RandomEntityBanditMax = iVal; return; }
+        if (flagName == "RandomEntityVillagerCount") { pMaster->RandomEntityVillagerCount = iVal; return; }
+        if (flagName == "RandomEntityGuardCount") { pMaster->RandomEntityGuardCount = iVal; return; }
+        if (flagName == "RandomEntityBanditCount") { pMaster->RandomEntityBanditCount = iVal; return; }
+        if (flagName == "ArcheryStateCurrent") { pMaster->ArcheryStateCurrent = iVal; return; }
+        if (flagName == "ArcheryStateRequired") { pMaster->ArcheryStateRequired = iVal; return; }
+        if (flagName == "ArcheryHighScore") { pMaster->ArcheryHighScore = iVal; return; }
+        if (flagName == "OrchardFarmRaidLastCompleted") { pMaster->OrchardFarmRaidLastCompleted = iVal; return; }
+        if (flagName == "OrchardFarmTraderEscortCounter") { pMaster->OrchardFarmTraderEscortCounter = iVal; return; }
+        if (flagName == "DeliveredSoul") { pMaster->DeliveredSoul = iVal; return; }
+        if (flagName == "HeroDrunkness") { pMaster->HeroDrunkness = iVal; return; }
+        if (flagName == "JackBossBattleResult") { pMaster->JackBossBattleResult = iVal; return; }
+        if (flagName == "CurrentScene") { pMaster->CurrentScene = iVal; return; }
+        if (flagName == "CurrentChapter") { pMaster->CurrentChapter = iVal; return; }
+        if (flagName == "SkillScore") { pMaster->SkillScore = iVal; return; }
+        if (flagName == "HighestSkillScore") { pMaster->HighestSkillScore = iVal; return; }
+        if (flagName == "WillScore") { pMaster->WillScore = iVal; return; }
+        if (flagName == "GlobalMeleeGrade") { pMaster->GlobalMeleeGrade = iVal; return; }
+        if (flagName == "GlobalSkillGrade") { pMaster->GlobalSkillGrade = iVal; return; }
+        if (flagName == "GlobalWillGrade") { pMaster->GlobalWillGrade = iVal; return; }
+        if (flagName == "AmbushTradersKillCount") { pMaster->AmbushTradersKillCount = iVal; return; }
+        if (flagName == "AmbushTradersBanditHireCount") { pMaster->AmbushTradersBanditHireCount = iVal; return; }
+        if (flagName == "AchievementsWorthyOfSong") { pMaster->AchievementsWorthyOfSong = iVal; return; }
+        if (flagName == "PrisonRaceNumber") { pMaster->PrisonRaceNumber = iVal; return; }
+        if (flagName == "MaxChickenKickingScore") { pMaster->MaxChickenKickingScore = iVal; return; }
+        if (flagName == "StoryTellerSpecialStories") { pMaster->StoryTellerSpecialStories = iVal; return; }
+        if (flagName == "StoryTellerToldSpecialStories") { pMaster->StoryTellerToldSpecialStories = iVal; return; }
+        if (flagName == "HobbeCaveInnocentSacrificed") { pMaster->HobbeCaveInnocentSacrificed = iVal; return; }
+        if (flagName == "DarkwoodPickpocketedAllTraders") { pMaster->DarkwoodPickpocketedAllTraders = iVal; return; }
+    }
+    else if (value.is<float>()) {
+        float fVal = value.as<float>();
+        if (flagName == "RandomEntityVillagerPercentage") { pMaster->RandomEntityVillagerPercentage = fVal; return; }
+        if (flagName == "RandomEntityGuardPercentage") { pMaster->RandomEntityGuardPercentage = fVal; return; }
+        if (flagName == "RandomEntityBanditPercentage") { pMaster->RandomEntityBanditPercentage = fVal; return; }
+        if (flagName == "VillagerAngryRating") { pMaster->VillagerAngryRating = fVal; return; }
+    }
+    Log("! SetMasterGameState WARNING: Unknown flag or unsupported type: '" + flagName + "'");
 }
 
 void LuaQuestState::SetThingPersistent(CScriptThing* pThing, bool isPersistent) {
@@ -3229,14 +3416,13 @@ int LuaQuestState::AddQuestInfoBar(float current, float max, sol::table color1, 
     return AddQuestInfoBar_API(m_pGameInterface, current, max, &c1, &c2, fsTexture, fsText, scale);
 }
 
-int LuaQuestState::AddQuestInfoBarHealth(const std::shared_ptr<CScriptThing>& spThing, sol::table color, const std::string& texture, float scale) {
+int LuaQuestState::AddQuestInfoBarHealth(sol::object thing_obj, sol::table color, const std::string& texture, float scale) {
     if (!m_pGameInterface || !AddQuestInfoBarHealth_API) {
         Log("!!! ERROR: AddQuestInfoBarHealth - API function not available!");
         return -1; // Return invalid ID
     }
 
-    // Get raw pointer from shared_ptr
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: AddQuestInfoBarHealth - pThing is null!");
         return -1;
@@ -4745,12 +4931,12 @@ int LuaQuestState::GetHeroWillEnergyPercentage() {
     return 0;
 }
 
-void LuaQuestState::ModifyThingHealth(const std::shared_ptr<CScriptThing>& spThing, float amount, sol::optional<bool> bUnknown) {
+void LuaQuestState::ModifyThingHealth(sol::object thing_obj, float amount, sol::optional<bool> bUnknown) {
     if (!m_pGameInterface || !ModifyThingHealth_API) {
         Log("!!! ERROR: ModifyThingHealth - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: ModifyThingHealth - pThing is null!");
         return;
@@ -6109,17 +6295,17 @@ void LuaQuestState::SetThingHomeBuilding(const std::shared_ptr<CScriptThing>& sp
     SetThingHomeBuilding_API(m_pGameInterface, pThing, pHouse);
 }
 
-void LuaQuestState::GiveThingBestEnemyTarget(const std::shared_ptr<CScriptThing>& spThing, const std::shared_ptr<CScriptThing>& spTarget) {
+void LuaQuestState::GiveThingBestEnemyTarget(sol::object thing_obj, sol::object target_obj) {
     if (!m_pGameInterface || !GiveThingBestEnemyTarget_API) {
         Log("!!! ERROR: GiveThingBestEnemyTarget - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: GiveThingBestEnemyTarget - pThing is null!");
         return;
     }
-    CScriptThing* pTarget = spTarget.get();
+    CScriptThing* pTarget = GetScriptThingFromSolObject(target_obj);
     if (!pTarget) {
         Log("!!! ERROR: GiveThingBestEnemyTarget - pTarget is null!");
         return;
@@ -6493,6 +6679,15 @@ void LuaQuestState::AddLogbookStoryEntry(int entryID) {
     }
 }
 
+void LuaQuestState::AddLogbookStoryEntryString(const std::string& textKey) {
+    if (AddLogbookStoryEntryString_API) {
+        FableString fsKey(textKey.c_str());
+        AddLogbookStoryEntryString_API(fsKey.get());
+    } else {
+        Log("!!! ERROR: AddLogbookStoryEntryString - API not available!");
+    }
+}
+
 void LuaQuestState::EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float f1, float f2, float f3) {
     if (!m_pGameInterface || !EntitySetPerceptionVariables_API) {
         Log("!!! ERROR: EntitySetPerceptionVariables - API not available!");
@@ -6703,12 +6898,12 @@ void LuaQuestState::EntitySetAsRemoveAllMovementBlockingModes(const std::shared_
     EntitySetAsRemoveAllMovementBlockingModes_API(m_pGameInterface, pThing);
 }
 
-void LuaQuestState::EntitySetAsScared(const std::shared_ptr<CScriptThing>& spThing, bool bIsScared) {
+void LuaQuestState::EntitySetAsScared(sol::object thing_obj, bool bIsScared) {
     if (!m_pGameInterface || !EntitySetAsScared_API) {
         Log("!!! ERROR: EntitySetAsScared - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: EntitySetAsScared - pThing is null!");
         return;
@@ -7494,12 +7689,12 @@ bool LuaQuestState::IsCreatureGenerationEnabledForRegion(const std::string& regi
     return false;
 }
 
-bool LuaQuestState::IsCreatureFlying(const std::shared_ptr<CScriptThing>& spCreature) {
+bool LuaQuestState::IsCreatureFlying(sol::object creature_obj) {
     if (!m_pGameInterface || !IsCreatureFlying_API) {
         Log("!!! ERROR: IsCreatureFlying - API not available!");
         return false;
     }
-    CScriptThing* pCreature = spCreature.get();
+    CScriptThing* pCreature = GetScriptThingFromSolObject(creature_obj);
     if (!pCreature) {
         Log("!!! ERROR: IsCreatureFlying - pCreature is null!");
         return false;

@@ -36,19 +36,24 @@ void LuaEntityAPI::SetGameInterface(CGameScriptInterfaceBase* pInterface)
     m_pGameInterface = pInterface;
 }
 
-void LuaEntityAPI::AcquireControl(CScriptThing* pMe) {
+void LuaEntityAPI::AcquireControl(CScriptThing* pMe, sol::optional<int> priority) {
     if (m_pControlHandle) {
         LogToFile("    [LuaEntityAPI::AcquireControl] Warning: Handle already acquired.");
         return;
     }
 
-    if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_Entity_API ||
+    if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API ||
         !CBaseObject_Construct_API || !CSGROSTB_Destroy_API || !Game_malloc ||
         !g_pCScriptGameResourceObjectScriptedThingBaseVTable ||
         !InitScriptObjectHelper1_API || !InitScriptObjectHelper2_API)
     {
         LogToFile("!!! ERROR: AcquireControl - one or more required game API functions are null!");
         return;
+    }
+
+    EScriptAIPriority aiPriority = SCRIPT_AI_PRIORITY_HIGHEST;
+    if (priority.has_value()) {
+        aiPriority = static_cast<EScriptAIPriority>(priority.value());
     }
 
     m_pControlHandle = static_cast<CScriptGameResourceObjectScriptedThingBase*>(Game_malloc(sizeof(CScriptGameResourceObjectScriptedThingBase)));
@@ -71,25 +76,13 @@ void LuaEntityAPI::AcquireControl(CScriptThing* pMe) {
         LogToFile("    [LuaEntityAPI] ...Helper1 returned false, skipped Helper2.");
     }
 
-    LogToFile("    [LuaEntityAPI] Acquiring script control for entity...");
+    LogToFile("    [LuaEntityAPI] Acquiring script control for entity (priority=" + std::to_string(aiPriority) + ")...");
     while (true) {
-        if (StartScriptingEntity_API(m_pGameInterface, pMe, m_pControlHandle, SCRIPT_AI_PRIORITY_HIGHEST)) {
+        if (StartScriptingEntity_API(m_pGameInterface, pMe, m_pControlHandle, aiPriority)) {
             LogToFile("    [LuaEntityAPI] ...Control acquired successfully.");
             break;
         }
         NewScriptFrame_API(m_pGameInterface);
-
-        // We MUST use the IsActiveThreadTerminating_Entity_API here.
-        // We pass the *base entity's* pImp.Data, NOT the handle's.
-        if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(pMe->pImp.Data)) {
-            LogToFile("    [LuaEntityAPI] ...Thread terminating during control acquisition.");
-
-            CSGROSTB_Destroy_API(m_pControlHandle);
-            Game_free(m_pControlHandle);
-            m_pControlHandle = nullptr;
-
-            break;
-        }
     }
 }
 
