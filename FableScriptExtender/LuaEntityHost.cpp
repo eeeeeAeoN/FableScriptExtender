@@ -5,13 +5,10 @@
 #include "GameInterface.h"
 #include <sstream> 
 
+thread_local LuaEntityHost* g_pCurrentRunningEntityHost = nullptr;
+
 void LuaEntityHost::Destructor(bool bDelete) {
     if (bDelete) {
-
-        std::stringstream ss;
-        ss << "    [LuaEntityHost::Destructor] Cleaning up host 0x" << std::hex << (DWORD)this;
-        LogToFile(ss.str());
-
         LuaManager::GetInstance().UnregisterEntityScriptData(this);
     }
 }
@@ -24,6 +21,11 @@ void LuaEntityHost::Main() {
         return;
     }
 
+    struct ScopedRunningEntity {
+        ScopedRunningEntity(LuaEntityHost* pHost) { g_pCurrentRunningEntityHost = pHost; }
+        ~ScopedRunningEntity() { g_pCurrentRunningEntityHost = nullptr; }
+    } scopedHost(this);
+
     EntityScriptData* pData = nullptr;
     std::string scriptNameForLog = "UNKNOWN";
 
@@ -34,11 +36,8 @@ void LuaEntityHost::Main() {
         }
 
         scriptNameForLog = pData->scriptName;
-        LogToFile("    [LuaEntityHost::Main] >>>>> ENTERING LUA CALL for '" + scriptNameForLog + "' <<<<<");
 
         sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
-
-        LogToFile("    [LuaEntityHost::Main] >>>>> EXITED LUA CALL for '" + scriptNameForLog + "' <<<<<");
 
         if (!result.valid()) {
             if (!pData->errorLogged) {
@@ -47,14 +46,10 @@ void LuaEntityHost::Main() {
                 pData->errorLogged = true;
             }
         }
-
-        LogToFile("    [DEBUG] LuaEntityHost::Main: About to return from C++ Main function.");
     }
     catch (const std::exception& e) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::Main for '" + scriptNameForLog + "': " + std::string(e.what()));
     }
-
-    LogToFile("    [DEBUG] LuaEntityHost::Main: FINAL EXIT POINT.");
 }
 
 void LuaEntityHost::Init() {

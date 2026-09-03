@@ -95,6 +95,10 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     cscriptThing_type["MsgIsHitByHero"] = [entityAPI](CScriptThing* pMe) {return entityAPI->MsgIsHitByHero(pMe);};
     cscriptThing_type["MsgIsHitByAnySpecialAbilityFromHero"] = [entityAPI](CScriptThing* pMe) {return entityAPI->MsgIsHitByAnySpecialAbilityFromHero(pMe);};
     cscriptThing_type["MsgIsHitByHealLifeFromHero"] = [entityAPI](CScriptThing* pMe) {return entityAPI->MsgIsHitByHealLifeFromHero(pMe);};
+    cscriptThing_type["MsgIsHitBy"] = [entityAPI](CScriptThing* pMe, const std::string& hitterName) {return entityAPI->MsgIsHitBy(pMe, hitterName);};
+    cscriptThing_type["MsgIsHitByAnySpecialAbilityFrom"] = [entityAPI](CScriptThing* pMe, const std::string& sourceName) {return entityAPI->MsgIsHitByAnySpecialAbilityFrom(pMe, sourceName);};
+    cscriptThing_type["MsgIsHitBySpecialAbilityFrom"] = [entityAPI](CScriptThing* pMe, int abilityEnum, const std::string& sourceName) {return entityAPI->MsgIsHitBySpecialAbilityFrom(pMe, abilityEnum, sourceName);};
+    cscriptThing_type["GetCurrentStateGroupType"] = [entityAPI](CScriptThing* pMe) {return entityAPI->GetCurrentStateGroupType(pMe);};
     cscriptThing_type["IsNull"] = [entityAPI](CScriptThing* pMe) {return entityAPI->IsNull(pMe);};
     cscriptThing_type["GetPos"] = [entityAPI](CScriptThing* pMe, sol::this_state s) {return entityAPI->GetPos(pMe, s);};
     cscriptThing_type["MsgIsKilledBy"] = [entityAPI](CScriptThing* pMe, const std::string& killerName) {return entityAPI->MsgIsKilledBy(pMe, killerName);};
@@ -147,8 +151,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
 
     cscriptThing_type["MoveToThing"] = [entityAPI](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, float radius, sol::optional<int> moveType) {
         entityAPI->MoveToThing_NonBlocking(pMe, target, radius, moveType.value_or(ENTITY_MOVE_WALK));};
-    cscriptThing_type["PlayAnimation"] = [entityAPI](CScriptThing* pMe, const std::string& animName, sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking) {
-        entityAPI->PlayAnimation_NonBlocking(pMe, animName, stayOnLastFrame, allowLooking);};
+    cscriptThing_type["PlayAnimation"] = [entityAPI](CScriptThing* pMe, const std::string& animName, sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking, sol::optional<bool> waitForFinish) {
+        entityAPI->PlayAnimation_NonBlocking(pMe, animName, stayOnLastFrame, allowLooking, waitForFinish);};
     cscriptThing_type["PlayLoopingAnimation"] = [entityAPI](CScriptThing* pMe, const std::string& animName, int loopCount, sol::optional<bool> useMovement, sol::optional<bool> allowLooking) {
         entityAPI->PlayLoopingAnimation_NonBlocking(pMe, animName, loopCount, useMovement, allowLooking);};
     cscriptThing_type["PlayCombatAnimation"] = [entityAPI](CScriptThing* pMe, const std::string& animName, sol::optional<bool> allowLooking) {
@@ -179,10 +183,35 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
         entityAPI->ClearAllActionsIncludingLoopingAnimations_NonBlocking(pMe);};
     cscriptThing_type["UnsheatheWeapons"] = [entityAPI](CScriptThing* pMe) {
         entityAPI->UnsheatheWeapons_NonBlocking(pMe);};
-    cscriptThing_type["SummonerLightningOrbAttackTarget"] = [entityAPI](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target) {
-        entityAPI->SummonerLightningOrbAttackTarget_NonBlocking(pMe, target);};
-    cscriptThing_type["FireProjectileWeaponAtTarget"] = [entityAPI](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target) {
-        entityAPI->FireProjectileWeaponAtTarget_NonBlocking(pMe, target);};
+    auto summonerAttack = [entityAPI](CScriptThing* pMe, sol::object target_obj) {
+        CScriptThing* pTarget = nullptr;
+        if (target_obj.is<std::shared_ptr<CScriptThing>>()) {
+            pTarget = target_obj.as<std::shared_ptr<CScriptThing>>().get();
+        } else if (target_obj.is<CScriptThing*>()) {
+            pTarget = target_obj.as<CScriptThing*>();
+        }
+        if (pTarget) {
+            std::shared_ptr<CScriptThing> spTarget(pTarget, [](CScriptThing*) {});
+            entityAPI->SummonerLightningOrbAttackTarget_NonBlocking(pMe, spTarget);
+        }
+    };
+    cscriptThing_type["SummonerLightningOrbAttackTarget"] = summonerAttack;
+    cscriptThing_type["SummonerLightningOrbAttackTarget_NonBlocking"] = summonerAttack;
+
+    auto fireProj = [entityAPI](CScriptThing* pMe, sol::object target_obj) {
+        CScriptThing* pTarget = nullptr;
+        if (target_obj.is<std::shared_ptr<CScriptThing>>()) {
+            pTarget = target_obj.as<std::shared_ptr<CScriptThing>>().get();
+        } else if (target_obj.is<CScriptThing*>()) {
+            pTarget = target_obj.as<CScriptThing*>();
+        }
+        if (pTarget) {
+            std::shared_ptr<CScriptThing> spTarget(pTarget, [](CScriptThing*) {});
+            entityAPI->FireProjectileWeaponAtTarget_NonBlocking(pMe, spTarget);
+        }
+    };
+    cscriptThing_type["FireProjectileWeaponAtTarget"] = fireProj;
+    cscriptThing_type["FireProjectileWeaponAtTarget_NonBlocking"] = fireProj;
     cscriptThing_type["Speak"] = sol::overload(
         [entityAPI](CScriptThing* pMe, const std::shared_ptr<CScriptThing>& target, const std::string& key) {
             entityAPI->Speak_Blocking(pMe, target, key, GROUP_SELECT_RANDOM_NO_REPEAT, false, true, false);},
@@ -199,8 +228,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["Log"] = &LuaQuestState::Log;
     questState_type["CreateThread"] = sol::overload([](LuaQuestState& self, const std::string& func) {self.CreateThread(func, sol::lua_nil); }, [](LuaQuestState& self, const std::string& func, sol::table args) {self.CreateThread(func, args); });
     questState_type["GetHero"] = &LuaQuestState::GetHero;
-    questState_type["CreateEffectAtPos"] = [](LuaQuestState& self, const std::string& effectName, sol::table position, sol::optional<float> angle, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) {self.CreateEffectAtPos(effectName, position, angle, independent, alwaysUpdate); };
-    questState_type["CreateEffectOnThing"] = [](LuaQuestState& self, const std::string& effectName, CScriptThing* pTarget, const std::string& boneName, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) {self.CreateEffectOnThing(effectName, pTarget, boneName, independent, alwaysUpdate); };
+    questState_type["CreateEffectAtPos"] = [](LuaQuestState& self, const std::string& effectName, sol::table position, sol::optional<float> angle, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) { return self.CreateEffectAtPos(effectName, position, angle, independent, alwaysUpdate); };
+    questState_type["CreateEffectOnThing"] = [](LuaQuestState& self, const std::string& effectName, CScriptThing* pTarget, const std::string& boneName, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate) { return self.CreateEffectOnThing(effectName, pTarget, boneName, independent, alwaysUpdate); };
     questState_type["ShowMessage"] = &LuaQuestState::ShowMessage;
     questState_type["ShowMessageWithButtons"] = &LuaQuestState::ShowMessageWithButtons;
     questState_type["AddQuestRegion"] = &LuaQuestState::AddQuestRegion;
@@ -336,6 +365,10 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntityFadeOut"] = &LuaQuestState::EntityFadeOut;
     questState_type["FadeOutAndKillEntity"] = &LuaQuestState::FadeOutAndKillEntity;
     questState_type["OpenDoor"] = &LuaQuestState::OpenDoor;
+    questState_type["CloseDoor"] = &LuaQuestState::CloseDoor;
+    questState_type["IsFishingSpotEnabled"] = &LuaQuestState::IsFishingSpotEnabled;
+    questState_type["IsXbox"] = &LuaQuestState::IsXbox;
+    questState_type["GetValidTextEntryNameWithAttitude"] = &LuaQuestState::GetValidTextEntryNameWithAttitude;
     questState_type["GetHeroGold"] = &LuaQuestState::GetHeroGold;
     questState_type["EntitySetThingAsEnemyOfThing"] = &LuaQuestState::EntitySetThingAsEnemyOfThing;
     questState_type["ChangeHeroHealthBy"] = &LuaQuestState::ChangeHeroHealthBy;
@@ -635,8 +668,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["GiveThingBestEnemyTarget"] = &LuaQuestState::GiveThingBestEnemyTarget;
     questState_type["ClearThingBestEnemyTarget"] = &LuaQuestState::ClearThingBestEnemyTarget;
     questState_type["EntitySetInLimbo"] = sol::overload(
-        [](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, bool bIsInLimbo) {self.EntitySetInLimbo(spThing, bIsInLimbo, sol::nullopt);},
-        sol::resolve<void(const std::shared_ptr<CScriptThing>&, bool, sol::optional<bool>)>(&LuaQuestState::EntitySetInLimbo));
+        [](LuaQuestState& self, sol::object thing_obj, bool bIsInLimbo) {self.EntitySetInLimbo(thing_obj, bIsInLimbo, sol::nullopt);},
+        sol::resolve<void(sol::object, bool, sol::optional<bool>)>(&LuaQuestState::EntitySetInLimbo));
     questState_type["IsEntityInLimbo"] = &LuaQuestState::IsEntityInLimbo;
     questState_type["AddCrimeCommitted"] = sol::overload(
         sol::resolve<void(const std::shared_ptr<CScriptThing>&, int, sol::optional<bool>, const std::shared_ptr<CScriptThing>&, const std::shared_ptr<CScriptThing>&, int)>(&LuaQuestState::AddCrimeCommitted),
@@ -705,20 +738,20 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntityGetStandingInsideBuilding"] = &LuaQuestState::EntityGetStandingInsideBuilding;
     questState_type["EntityDropGenericBox"] = &LuaQuestState::EntityDropGenericBox;
     questState_type["EntitySheatheWeapons"] = sol::overload(
-        [](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing) { self.EntitySheatheWeapons(spThing, sol::nullopt); },
-        sol::resolve<void(const std::shared_ptr<CScriptThing>&, sol::optional<bool>)>(&LuaQuestState::EntitySheatheWeapons));
+        [](LuaQuestState& self, sol::object thing_obj) { self.EntitySheatheWeapons(thing_obj, sol::nullopt); },
+        sol::resolve<void(sol::object, sol::optional<bool>)>(&LuaQuestState::EntitySheatheWeapons));
     questState_type["EntityUnsheatheWeapons"] = sol::overload(
-        [](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing) { self.EntityUnsheatheWeapons(spThing, sol::nullopt); },
-        sol::resolve<void(const std::shared_ptr<CScriptThing>&, sol::optional<bool>)>(&LuaQuestState::EntityUnsheatheWeapons));
+        [](LuaQuestState& self, sol::object thing_obj) { self.EntityUnsheatheWeapons(thing_obj, sol::nullopt); },
+        sol::resolve<void(sol::object, sol::optional<bool>)>(&LuaQuestState::EntityUnsheatheWeapons));
     questState_type["EntityUnsheatheMeleeWeapon"] = sol::overload(
-        [](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing) { self.EntityUnsheatheMeleeWeapon(spThing, sol::nullopt); },
-        sol::resolve<void(const std::shared_ptr<CScriptThing>&, sol::optional<bool>)>(&LuaQuestState::EntityUnsheatheMeleeWeapon));
+        [](LuaQuestState& self, sol::object thing_obj) { self.EntityUnsheatheMeleeWeapon(thing_obj, sol::nullopt); },
+        sol::resolve<void(sol::object, sol::optional<bool>)>(&LuaQuestState::EntityUnsheatheMeleeWeapon));
     questState_type["EntityUnsheatheRangedWeapon"] = sol::overload(
-        [](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing) { self.EntityUnsheatheRangedWeapon(spThing, sol::nullopt); },
-        sol::resolve<void(const std::shared_ptr<CScriptThing>&, sol::optional<bool>)>(&LuaQuestState::EntityUnsheatheRangedWeapon));
+        [](LuaQuestState& self, sol::object thing_obj) { self.EntityUnsheatheRangedWeapon(thing_obj, sol::nullopt); },
+        sol::resolve<void(sol::object, sol::optional<bool>)>(&LuaQuestState::EntityUnsheatheRangedWeapon));
     questState_type["EntitySetAlpha"] = sol::overload(
-        [](LuaQuestState& self, const std::shared_ptr<CScriptThing>& spThing, float alpha) { self.EntitySetAlpha(spThing, alpha, sol::nullopt); },
-        sol::resolve<void(const std::shared_ptr<CScriptThing>&, float, sol::optional<bool>)>(&LuaQuestState::EntitySetAlpha));
+        [](LuaQuestState& self, sol::object thing_obj, float alpha) { self.EntitySetAlpha(thing_obj, alpha, sol::nullopt); },
+        sol::resolve<void(sol::object, float, sol::optional<bool>)>(&LuaQuestState::EntitySetAlpha));
     questState_type["EntitySetAsAbleToWalkThroughSolidObjects"] = &LuaQuestState::EntitySetAsAbleToWalkThroughSolidObjects;
     questState_type["EntitySetAsRespondToHit"] = &LuaQuestState::EntitySetAsRespondToHit;
     questState_type["EntitySetAsLocked"] = &LuaQuestState::EntitySetAsLocked;
@@ -738,6 +771,10 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntityEnableGravity"] = &LuaQuestState::EntityEnableGravity;
     questState_type["EntitySetLightAsOn"] = &LuaQuestState::EntitySetLightAsOn;
     questState_type["EntityFadeIn"] = &LuaQuestState::EntityFadeIn;
+    questState_type["EntityFollowThing"] = sol::overload(
+        [](LuaQuestState& self, sol::object follower_obj, sol::object target_obj, float distance) { self.EntityFollowThing(follower_obj, target_obj, distance, true); },
+        sol::resolve<void(sol::object, sol::object, float, bool)>(&LuaQuestState::EntityFollowThing));
+    questState_type["EntityStopFollowing"] = &LuaQuestState::EntityStopFollowing;
     questState_type["EntityBeginLoadingAnimation"] = &LuaQuestState::EntityBeginLoadingAnimation;
     questState_type["EntityBeginLoadingBasicAnimations"] = &LuaQuestState::EntityBeginLoadingBasicAnimations;
     questState_type["EntityCastForcePush"] = sol::overload(

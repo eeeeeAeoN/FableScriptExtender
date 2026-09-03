@@ -517,6 +517,37 @@ bool LuaEntityAPI::MsgIsHitByHealLifeFromHero(CScriptThing* pMe) {
     return pVTable->MsgIsHitBySpecialAbilityFrom(pMe, HERO_ABILITY_HEAL_LIFE_SPELL, heroName.get());
 }
 
+bool LuaEntityAPI::MsgIsHitBy(CScriptThing* pMe, const std::string& hitterName) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitBy) return false;
+    FableString fsHitterName(hitterName.c_str());
+    return pVTable->MsgIsHitBy(pMe, fsHitterName.get());
+}
+
+bool LuaEntityAPI::MsgIsHitByAnySpecialAbilityFrom(CScriptThing* pMe, const std::string& sourceName) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitByAnySpecialAbilityFrom) return false;
+    FableString fsSourceName(sourceName.c_str());
+    return pVTable->MsgIsHitByAnySpecialAbilityFrom(pMe, fsSourceName.get());
+}
+
+bool LuaEntityAPI::MsgIsHitBySpecialAbilityFrom(CScriptThing* pMe, int abilityEnum, const std::string& sourceName) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitBySpecialAbilityFrom) return false;
+    FableString fsSourceName(sourceName.c_str());
+    return pVTable->MsgIsHitBySpecialAbilityFrom(pMe, static_cast<EHeroAbility>(abilityEnum), fsSourceName.get());
+}
+
+int LuaEntityAPI::GetCurrentStateGroupType(CScriptThing* pMe) {
+    if (!pMe || !pMe->pVTable) return 0;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->GetCurrentStateGroupType) return 0;
+    return static_cast<int>(pVTable->GetCurrentStateGroupType(pMe));
+}
+
 bool LuaEntityAPI::IsAwareOfHero(CScriptThing* pMe) {
     if (!pMe || !pMe->pVTable) return false;
     CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
@@ -698,9 +729,9 @@ void LuaEntityAPI::MoveToPosition(CScriptThing* pMe, sol::table position, float 
                 LogToFile("    [MoveToPosition] STEP 4: Issuing MoveToPosition command...");
                 EScriptEntityMoveType eMoveType = static_cast<EScriptEntityMoveType>(moveType);
 
-                // Parameters: b1 = avoid_obstacles (true), b2 = ignore_path_preferability (false)
-                bool bAvoidObstacles = true;
-                bool bIgnorePathPref = false;
+                // Parameters: wait = nullptr (false for FSE-managed wait loop), avoid_dynamic_obstacles = true
+                CTCScriptedControl* pWait = nullptr;
+                bool bAvoidDynamicObstacles = true;
 
                 ss_log.str("");
                 ss_log << "  Parameters for API call:"
@@ -708,12 +739,11 @@ void LuaEntityAPI::MoveToPosition(CScriptThing* pMe, sol::table position, float 
                     << "\n    position: (" << std::dec << pos.x << ", " << pos.y << ", " << pos.z << ")"
                     << "\n    radius: " << radius
                     << "\n    moveType: " << moveType
-                    << "\n    avoid_obstacles: " << (bAvoidObstacles ? "true" : "false")
-                    << "\n    ignore_path_pref: " << (bIgnorePathPref ? "true" : "false");
+                    << "\n    avoid_dynamic_obstacles: " << (bAvoidDynamicObstacles ? "true" : "false");
                 LogToFile(ss_log.str());
 
                 try {
-                    pVTable->MoveToPosition(pExpert, &pos, radius, eMoveType, bAvoidObstacles, bIgnorePathPref);
+                    pVTable->MoveToPosition(pExpert, &pos, radius, eMoveType, pWait, bAvoidDynamicObstacles);
                     LogToFile("    [MoveToPosition] ...MoveToPosition command issued successfully.");
 
                     // *** CRITICAL: Wait for the action to complete ***
@@ -1658,7 +1688,7 @@ void LuaEntityAPI::MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_
 }
 
 void LuaEntityAPI::PlayAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName,
-    sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking)
+    sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking, sol::optional<bool> waitForFinish)
 {
     LogToFile("===== PlayAnimation_NonBlocking Wrapper START =====");
     std::stringstream ss_log;
@@ -1690,11 +1720,11 @@ void LuaEntityAPI::PlayAnimation_NonBlocking(CScriptThing* pMe, const std::strin
             // Set parameters based on Lua input or defaults
             bool bStayOnLastFrame = stayOnLastFrame.value_or(false);
             bool bAllowLooking = allowLooking.value_or(false);
+            bool bWaitForFinish = waitForFinish.value_or(true);
 
             // --- Set hardcoded parameters for non-blocking ---
             CTCScriptedControl* overwrite_actions = nullptr;
             bool add_as_queued = false;
-            bool bWaitForFinish = false; // <<< THE MOST IMPORTANT CHANGE
             bool use_physics = true;
             bool camera_update = false;
 
@@ -1706,7 +1736,7 @@ void LuaEntityAPI::PlayAnimation_NonBlocking(CScriptThing* pMe, const std::strin
                     bStayOnLastFrame,
                     overwrite_actions,
                     add_as_queued,
-                    bWaitForFinish,      // <<< Must be false
+                    bWaitForFinish,
                     use_physics,
                     camera_update,
                     bAllowLooking
@@ -1822,11 +1852,11 @@ void LuaEntityAPI::MoveToPosition_NonBlocking(CScriptThing* pMe, sol::table posi
 
         if (pVTable->MoveToPosition) {
             EScriptEntityMoveType eMoveType = static_cast<EScriptEntityMoveType>(moveType);
-            bool bAvoidObstacles = true;
-            bool bIgnorePathPref = false;
+            CTCScriptedControl* pWait = nullptr; // Non-blocking: do not block in WaitWhilePerformingTasks
+            bool bAvoidDynamicObstacles = true;
 
             try {
-                pVTable->MoveToPosition(pExpert, &pos, radius, eMoveType, bAvoidObstacles, bIgnorePathPref);
+                pVTable->MoveToPosition(pExpert, &pos, radius, eMoveType, pWait, bAvoidDynamicObstacles);
                 // Log success
             }
             catch (...) { /* Log Exception */ }
@@ -2073,12 +2103,11 @@ void LuaEntityAPI::FollowPreCalculatedRoute_NonBlocking(CScriptThing* pMe, const
             EScriptEntityMoveType eMoveType = static_cast<EScriptEntityMoveType>(moveType);
             const CScriptThing* pConstRoute = pRoute;
 
-            // Parameters based on function signature
-            bool b1 = avoidObstacles.value_or(true);
-            bool b2 = ignorePathPreferability.value_or(false);
+            CTCScriptedControl* pWait = nullptr; // Non-blocking: do not block in WaitWhilePerformingTasks
+            bool bAvoidDynamicObstacles = avoidObstacles.value_or(true);
 
             try {
-                pVTable->FollowPreCalculatedRoute(pExpert, pConstRoute, eMoveType, b1, b2);
+                pVTable->FollowPreCalculatedRoute(pExpert, pConstRoute, eMoveType, pWait, bAvoidDynamicObstacles);
                 LogToFile("    [FollowPreCalculatedRoute_NonBlocking] ...Command issued successfully.");
             }
             catch (...) {
@@ -2342,36 +2371,25 @@ void LuaEntityAPI::UnsheatheWeapons_NonBlocking(CScriptThing* pMe) {
 }
 
 void LuaEntityAPI::SummonerLightningOrbAttackTarget_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing) {
-    LogToFile("===== SummonerLightningOrbAttackTarget_NonBlocking Wrapper START =====");
-
-    // 1. Check if we have the handle
     if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
         LogToFile("!!! ERROR: SummonerLightningOrbAttackTarget_NonBlocking - No control handle! Did you call AcquireControl()?");
-        LogToFile("===== SummonerLightningOrbAttackTarget_NonBlocking Wrapper END (Failure) =====");
         return;
     }
 
-    // 2. Input Validation
     CScriptThing* pTargetThing = spTargetThing.get();
     if (!pTargetThing) {
         LogToFile("!!! ERROR: SummonerLightningOrbAttackTarget_NonBlocking - pTargetThing is NULL!");
-        LogToFile("===== SummonerLightningOrbAttackTarget_NonBlocking Wrapper END (Failure) =====");
         return;
     }
 
-    // 3. Get Expert and VTable
     CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
-        // --- Issue SummonerLightningOrbAttackTarget Command ---
         if (pVTable->SummonerLightningOrbAttackTarget) {
-            LogToFile("    [SummonerLightningOrbAttackTarget_NonBlocking] Issuing command...");
             try {
-                // The API expects a const CScriptThing*
                 pVTable->SummonerLightningOrbAttackTarget(pExpert, pTargetThing);
-                LogToFile("    [SummonerLightningOrbAttackTarget_NonBlocking] ...Command issued successfully.");
             }
             catch (...) {
                 LogToFile("!!! EXCEPTION during SummonerLightningOrbAttackTarget_NonBlocking call!");
@@ -2384,8 +2402,6 @@ void LuaEntityAPI::SummonerLightningOrbAttackTarget_NonBlocking(CScriptThing* pM
     else {
         LogToFile("!!! ERROR: Failed to get valid Expert object or derived VTable!");
     }
-
-    LogToFile("===== SummonerLightningOrbAttackTarget_NonBlocking Wrapper END =====");
 }
 
 void LuaEntityAPI::FireProjectileWeaponAtTarget_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing) {

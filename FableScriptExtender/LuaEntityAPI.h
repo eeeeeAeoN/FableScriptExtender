@@ -13,7 +13,7 @@ public:
     bool AcquireControl(CScriptThing* pMe, sol::optional<int> priority = sol::nullopt);
     void ReleaseControl();
     void MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType);
-    void PlayAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName,sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking);
+    void PlayAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName, sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking, sol::optional<bool> waitForFinish = sol::nullopt);
     void PlayLoopingAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName, int loopCount, sol::optional<bool> useMovement, sol::optional<bool> allowLooking);
     void PlayCombatAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName, sol::optional<bool> allowLooking);
     void MoveToPosition_NonBlocking(CScriptThing* pMe, sol::table position, float radius, int moveType);
@@ -86,7 +86,11 @@ public:
     bool MsgIsHitByHero(CScriptThing* pMe);
     bool MsgIsHitByAnySpecialAbilityFromHero(CScriptThing* pMe);
     bool MsgIsHitByHealLifeFromHero(CScriptThing* pMe);
+    bool MsgIsHitBy(CScriptThing* pMe, const std::string& hitterName);
+    bool MsgIsHitByAnySpecialAbilityFrom(CScriptThing* pMe, const std::string& sourceName);
+    bool MsgIsHitBySpecialAbilityFrom(CScriptThing* pMe, int abilityEnum, const std::string& sourceName);
     bool MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName);
+    int GetCurrentStateGroupType(CScriptThing* pMe);
 
     std::string GetDataString(CScriptThing* pMe);
     std::string GetCurrentMapName(CScriptThing* pMe);

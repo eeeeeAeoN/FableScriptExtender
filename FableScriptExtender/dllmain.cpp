@@ -45,42 +45,27 @@ void* __fastcall QuestAllocator(CScriptDataBase* pData, CGameScriptInterfaceBase
 
 template<int N>
 void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDataBase* pdata, const CScriptThing* thing) {
-    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] === ENTRY ===");
-
     if (N >= g_entityScriptFileNames.size()) {
         LogToFile("[EntityAllocator<" + std::to_string(N) + ">] ERROR: Index out of range");
         return nullptr;
     }
 
     const std::string& scriptName = g_entityScriptFileNames[N];
-    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Script: " + scriptName);
-
     LuaQuestHost* pParentHost = reinterpret_cast<LuaQuestHost*>(parent);
 
-    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Creating LuaEntityHost...");
-
     LuaEntityHost* pNewEntityHost = new LuaEntityHost(pdata, pParentHost, thing, scriptName);
-
-    std::stringstream ss;
-    ss << "[EntityAllocator<" + std::to_string(N) + ">] LuaEntityHost created: this = 0x" << std::hex << (DWORD)pNewEntityHost;
-    LogToFile(ss.str());
 
     int* pResult = static_cast<int*>(a1);
     *pResult = (int)pNewEntityHost;
 
     if (pNewEntityHost) {
-        LogToFile("[EntityAllocator<" + std::to_string(N) + ">] Allocating RefCount block...");
         DWORD* pMgmtBlock = (DWORD*)Game_malloc(0x0C);
 
         if (pMgmtBlock) {
             pResult[1] = (int)pMgmtBlock;
-
             *pMgmtBlock = 1;
-
             pMgmtBlock[1] = (DWORD)&CustomEntityHostDeleter;
-
             pMgmtBlock[2] = (DWORD)pNewEntityHost;
-            LogToFile("[EntityAllocator<" + std::to_string(N) + ">] RefCount block created successfully (using CustomEntityHostDeleter).");
         }
         else {
             LogToFile("[EntityAllocator<" + std::to_string(N) + ">] ERROR: RefCount malloc failed!");
@@ -92,7 +77,6 @@ void* __fastcall EntityAllocator(void* a1, CScriptBase_Retail* parent, CScriptDa
         pResult[1] = 0;
     }
 
-    LogToFile("[EntityAllocator<" + std::to_string(N) + ">] === EXIT ===");
     return a1;
 }
 

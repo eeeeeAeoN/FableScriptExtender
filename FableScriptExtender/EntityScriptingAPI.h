@@ -250,9 +250,9 @@ struct CScriptGameResourceObjectScriptedThingBaseVTable {
     void(__thiscall* Validate)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                             // 0x04 (Index 1)
     void(__thiscall* SummonerLightningOrbAttackTarget)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget);                                       // 0x08 (Index 2)
     void(__thiscall* FireProjectileWeaponAtTarget)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget);                                           // 0x0C (Index 3)
-    void(__thiscall* MoveToPosition)(CScriptGameResourceObjectScriptedThingBase* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, bool b1, bool b2); // 0x10 (Index 4)
+    void(__thiscall* MoveToPosition)(CScriptGameResourceObjectScriptedThingBase* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles); // 0x10 (Index 4)
     void(__thiscall* MoveToThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing, float radius, EScriptEntityMoveType moveType, bool b1, bool b2, bool b3, bool b4); // 0x14 (Index 5)
-    void(__thiscall* FollowPreCalculatedRoute)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, bool b1, bool b2); // 0x18 (Index 6)
+    void(__thiscall* FollowPreCalculatedRoute)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles); // 0x18 (Index 6)
     void(__thiscall* FollowThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing, float distance, bool b1);                                    // 0x1C (Index 7)
     void(__thiscall* StopFollowingThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing);                                                      // 0x20 (Index 8)
     bool(__thiscall* IsFollowActionRunning)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing);                                                   // 0x24 (Index 9)
@@ -470,9 +470,9 @@ typedef void(__thiscall* tCSGrost_Destructor)(void* This);
 typedef void(__thiscall* tCSGrost_Validate)(void* This);
 typedef void(__thiscall* tCSGrost_SummonerLightningOrbAttackTarget)(void* This, const CScriptThing* pTarget);
 typedef void(__thiscall* tCSGrost_FireProjectileWeaponAtTarget)(void* This, const CScriptThing* pTarget);
-typedef void(__thiscall* tCSGrost_MoveToPosition)(void* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, bool b1, bool b2);
+typedef void(__thiscall* tCSGrost_MoveToPosition)(void* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles);
 typedef void(__thiscall* tCSGrost_MoveToThing)(void* This,const CScriptThing* target,float proximity,EScriptEntityMoveType move_type,CTCScriptedControl* wait,bool avoid_dynamic_obstacles,bool ignore_path_preferability,bool face_movement); 
-typedef void(__thiscall* tCSGrost_FollowPreCalculatedRoute)(void* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, bool b1, bool b2);
+typedef void(__thiscall* tCSGrost_FollowPreCalculatedRoute)(void* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles);
 typedef void(__thiscall* tCSGrost_FollowThing)(void* This, const CScriptThing* pThing, float distance, bool b1);
 typedef void(__thiscall* tCSGrost_StopFollowingThing)(void* This, const CScriptThing* pThing);
 typedef bool(__thiscall* tCSGrost_IsFollowActionRunning)(void* This, const CScriptThing* pThing);

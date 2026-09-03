@@ -7,6 +7,7 @@ class LuaQuestHost;
 class LuaQuestState;
 
 extern void* g_LuaEntityHostVTable[];
+extern thread_local LuaEntityHost* g_pCurrentRunningEntityHost;
 
 class LuaEntityHost {
 public:
