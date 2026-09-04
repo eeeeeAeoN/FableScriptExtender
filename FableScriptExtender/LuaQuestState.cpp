@@ -59,6 +59,41 @@ static CRGBFloatColour ParseFloatColorTable(sol::table colorTable) {
     };
 }
 
+struct FableVectorCScriptThing {
+    CScriptThing* _Myfirst = nullptr;
+    CScriptThing* _Mylast  = nullptr;
+    CScriptThing* _Myend   = nullptr;
+};
+
+static sol::table FableVectorToLuaTable(FableVectorCScriptThing& fableVector, sol::state_view lua) {
+    sol::table resultTable = lua.create_table();
+    if (fableVector._Myfirst && fableVector._Mylast) {
+        int luaTableIndex = 1;
+        for (CScriptThing* pCur = fableVector._Myfirst; pCur < fableVector._Mylast; ++pCur) {
+            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
+            if (pHeapCopy) {
+                memcpy(pHeapCopy, pCur, sizeof(CScriptThing));
+                std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
+                if (spThing) {
+                    resultTable[luaTableIndex++] = spThing;
+                }
+            }
+            if (pCur->pVTable) {
+                auto* pVTable = reinterpret_cast<CScriptThingVTable*>(pCur->pVTable);
+                if (pVTable->Destructor) {
+                    pVTable->Destructor(pCur, 0);
+                }
+            }
+        }
+        if (Game_free) {
+            Game_free(fableVector._Myfirst);
+        }
+    }
+    return resultTable;
+}
+
+
+
 static CRGBColour ParseColorTable(sol::table colorTable) {
     sol::optional<unsigned char> optR = colorTable["R"];
     sol::optional<unsigned char> optG = colorTable["G"];
@@ -597,84 +632,37 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetFurthestWithScriptName(sol::obje
 
 sol::table LuaQuestState::GetAllThingsWithDefName(const std::string& defName, sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     if (!m_pGameInterface || !GetAllThingsWithDefName_API || !Game_malloc) {
         Log("!!! ERROR: GetAllThingsWithDefName - API or memory allocator not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
     FableString fsName(defName.c_str());
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(10); // Reserve some space
+    FableVectorCScriptThing fableVector;
 
-    // Call API - Fills the vector with COPIES
-    int count = GetAllThingsWithDefName_API(m_pGameInterface, fsName, &thingsVectorCopies);
+    // Call API - Fills fableVector with COPIES using Fable's internal allocator
+    GetAllThingsWithDefName_API(m_pGameInterface, fsName, reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    if (count > 0) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            // 1. Malloc a new buffer for this copy
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: GetAllThingsWithDefName - Failed to allocate heap buffer for vector item!");
-                continue; // Skip this one
-            }
-            // 2. Copy the data from the vector into our heap buffer
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing));
-
-            // 3. Wrap the heap buffer in our smart pointer
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-
-            // 4. Add to table if valid
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-            // (WrapScriptThingOutput handles freeing pHeapCopy if it's invalid)
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 sol::table LuaQuestState::GetAllThingsWithScriptName(const std::string& scriptName, sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     // Check prerequisites
     if (!m_pGameInterface || !GetAllThingsWithScriptName_API || !Game_malloc) {
         Log("!!! ERROR: GetAllThingsWithScriptName prerequisites (API func or malloc) not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
     FableString fsName(scriptName.c_str());
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(10); // Reserve some space
+    FableVectorCScriptThing fableVector;
 
-    // Call game API - Fills thingsVectorCopies with COPIES
-    int count = GetAllThingsWithScriptName_API(m_pGameInterface, fsName.get(), &thingsVectorCopies);
-    Log("GetAllThingsWithScriptName: API returned " + std::to_string(count) + " copies for '" + scriptName + "'.");
+    // Call game API - Fills fableVector with COPIES using Fable's internal allocator
+    GetAllThingsWithScriptName_API(m_pGameInterface, fsName.get(), reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    if (count > 0) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            // 1. Allocate a NEW stable copy on the heap
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: Failed to allocate heap memory for shared_ptr copy!");
-                continue;
-            }
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing)); // Copy the validated data
-
-            // 2. Wrap, validate, and get shared_ptr (WrapScriptThingOutput handles frees on failure)
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-
-            // 3. Add to table if valid
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 std::shared_ptr<CScriptThing> LuaQuestState::GetThingWithUID(const std::string& uid_str) { // Parameter changed
@@ -11882,82 +11870,46 @@ std::shared_ptr<CScriptThing> LuaQuestState::GetRandomThingWithScriptName(const 
 
 sol::table LuaQuestState::GetAllCreaturesExcludingHero(sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     if (!m_pGameInterface || !GetAllCreaturesExcludingHero_API || !Game_malloc) {
         Log("!!! ERROR: GetAllCreaturesExcludingHero - API or memory allocator not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(20); // Reserve space
+    FableVectorCScriptThing fableVector;
+    GetAllCreaturesExcludingHero_API(m_pGameInterface, reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    int count = GetAllCreaturesExcludingHero_API(m_pGameInterface, &thingsVectorCopies);
-
-    if (count > 0) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: GetAllCreaturesExcludingHero - Failed to allocate heap buffer for vector item!");
-                continue;
-            }
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing));
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 sol::table LuaQuestState::GetAllThingsWithDefNameByDistanceFrom(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName, sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     if (!m_pGameInterface || !GetAllThingsWithDefNameByDistanceFrom_API || !Game_malloc) {
         Log("!!! ERROR: GetAllThingsWithDefNameByDistanceFrom - API or memory allocator not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
     CScriptThing* pRelativeTo = spRelativeTo.get();
     if (!pRelativeTo) {
         Log("!!! ERROR: GetAllThingsWithDefNameByDistanceFrom - pRelativeTo is null!");
-        return resultTable;
+        return lua.create_table();
     }
 
     FableString fsDefName(defName.c_str());
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(20);
+    FableVectorCScriptThing fableVector;
 
-    int count = GetAllThingsWithDefNameByDistanceFrom_API(m_pGameInterface, pRelativeTo, fsDefName.get(), &thingsVectorCopies);
+    GetAllThingsWithDefNameByDistanceFrom_API(m_pGameInterface, pRelativeTo, fsDefName.get(), reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    if (count > 0) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: GetAllThingsWithDefNameByDistanceFrom - Failed to allocate heap buffer for vector item!");
-                continue;
-            }
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing));
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 sol::table LuaQuestState::GetAllCreaturesInAreaWithScriptName(const std::string& scriptName, sol::table position, float radius, sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     if (!m_pGameInterface || !GetAllCreaturesInAreaWithScriptName_API || !Game_malloc) {
         Log("!!! ERROR: GetAllCreaturesInAreaWithScriptName - API or memory allocator not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
     FableString fsName(scriptName.c_str());
@@ -11966,27 +11918,11 @@ sol::table LuaQuestState::GetAllCreaturesInAreaWithScriptName(const std::string&
         position["y"].get_or(0.0f),
         position["z"].get_or(0.0f)
     };
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(20);
+    FableVectorCScriptThing fableVector;
 
-    int count = GetAllCreaturesInAreaWithScriptName_API(m_pGameInterface, fsName.get(), &pos, radius, &thingsVectorCopies);
+    GetAllCreaturesInAreaWithScriptName_API(m_pGameInterface, fsName.get(), &pos, radius, reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    if (count > 0) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: GetAllCreaturesInAreaWithScriptName - Failed to allocate heap buffer for vector item!");
-                continue;
-            }
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing));
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 void LuaQuestState::SetCreatureCreationDelayFrames(int frames) {
@@ -12287,104 +12223,50 @@ void LuaQuestState::EntityStopFollowing(sol::object follower_obj) {
 
 sol::table LuaQuestState::GetFollowingEntityList(const std::shared_ptr<CScriptThing>& spTarget, sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     if (!m_pGameInterface || !GetFollowingEntityList_API || !Game_malloc) {
         Log("!!! ERROR: GetFollowingEntityList - API or memory allocator not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
     CScriptThing* pTarget = spTarget.get();
     if (!pTarget) {
         Log("!!! ERROR: GetFollowingEntityList - pTarget is null!");
-        return resultTable;
+        return lua.create_table();
     }
 
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(10);
+    FableVectorCScriptThing fableVector;
+    GetFollowingEntityList_API(m_pGameInterface, pTarget, reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    bool result = GetFollowingEntityList_API(m_pGameInterface, pTarget, &thingsVectorCopies);
-
-    if (result && !thingsVectorCopies.empty()) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: GetFollowingEntityList - Failed to allocate heap buffer for vector item!");
-                continue;
-            }
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing));
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 sol::table LuaQuestState::GetHeroSummonedCreaturesList(sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     if (!m_pGameInterface || !GetHeroSummonedCreaturesList_API || !Game_malloc) {
         Log("!!! ERROR: GetHeroSummonedCreaturesList - API or memory allocator not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(10);
+    FableVectorCScriptThing fableVector;
+    GetHeroSummonedCreaturesList_API(m_pGameInterface, reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    bool result = GetHeroSummonedCreaturesList_API(m_pGameInterface, &thingsVectorCopies);
-
-    if (result && !thingsVectorCopies.empty()) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: GetHeroSummonedCreaturesList - Failed to allocate heap buffer for vector item!");
-                continue;
-            }
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing));
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 sol::table LuaQuestState::GetPerceivingHeroEntityList(sol::this_state s) {
     sol::state_view lua(s);
-    sol::table resultTable = lua.create_table();
 
     if (!m_pGameInterface || !GetPerceivingHeroEntityList_API || !Game_malloc) {
         Log("!!! ERROR: GetPerceivingHeroEntityList - API or memory allocator not available!");
-        return resultTable;
+        return lua.create_table();
     }
 
-    std::vector<CScriptThing> thingsVectorCopies;
-    thingsVectorCopies.reserve(20);
+    FableVectorCScriptThing fableVector;
+    GetPerceivingHeroEntityList_API(m_pGameInterface, reinterpret_cast<std::vector<CScriptThing>*>(&fableVector));
 
-    bool result = GetPerceivingHeroEntityList_API(m_pGameInterface, &thingsVectorCopies);
-
-    if (result && !thingsVectorCopies.empty()) {
-        int luaTableIndex = 1;
-        for (const auto& thingCopy : thingsVectorCopies) {
-            CScriptThing* pHeapCopy = static_cast<CScriptThing*>(Game_malloc(sizeof(CScriptThing)));
-            if (!pHeapCopy) {
-                Log("!!! ERROR: GetPerceivingHeroEntityList - Failed to allocate heap buffer for vector item!");
-                continue;
-            }
-            memcpy(pHeapCopy, &thingCopy, sizeof(CScriptThing));
-            std::shared_ptr<CScriptThing> spThing = WrapScriptThingOutput(pHeapCopy);
-            if (spThing) {
-                resultTable[luaTableIndex++] = spThing;
-            }
-        }
-    }
-    return resultTable;
+    return FableVectorToLuaTable(fableVector, lua);
 }
 
 bool LuaQuestState::IsEntityFollowingHero(const std::shared_ptr<CScriptThing>& spThing) {
