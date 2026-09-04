@@ -1183,6 +1183,16 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["EntityGetThingInPrimarySlot"] = &LuaQuestState::EntityGetThingInPrimarySlot;
     questState_type["IsInCutscene"] = &LuaQuestState::IsInCutscene;
     questState_type["SetCreatureBrain"] = &LuaQuestState::SetCreatureBrain;
+    questState_type["IsInMovieSequence"] = &LuaQuestState::IsInMovieSequence;
+    questState_type["IsDPadButtonHeldForExpression"] = &LuaQuestState::IsDPadButtonHeldForExpression;
+    questState_type["IsHeroControlledByPlayer"] = &LuaQuestState::IsHeroControlledByPlayer;
+    questState_type["SetCutsceneMode"] = &LuaQuestState::SetCutsceneMode;
+    questState_type["HeroGoDigging"] = &LuaQuestState::HeroGoDigging;
+    questState_type["HeroStopDigging"] = &LuaQuestState::HeroStopDigging;
+    questState_type["HeroGoFishing"] = &LuaQuestState::HeroGoFishing;
+    questState_type["SetToDisplayTutorialsDuringCutscenes"] = &LuaQuestState::SetToDisplayTutorialsDuringCutscenes;
+    questState_type["DisableFishingSpot"] = &LuaQuestState::DisableFishingSpot;
+    questState_type["UpdateFishWeight"] = &LuaQuestState::UpdateFishWeight;
 
     lua.new_usertype<CPersistContext>("CPersistContext", sol::no_constructor);
 

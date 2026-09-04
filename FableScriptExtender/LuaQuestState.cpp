@@ -12339,3 +12339,94 @@ void LuaQuestState::SetCreatureBrain(const std::shared_ptr<CScriptThing>& spCrea
     FableString fsBrain(brainName.c_str());
     SetCreatureBrain_API(m_pGameInterface, pCreature, fsBrain.get());
 }
+
+bool LuaQuestState::IsInMovieSequence() {
+    if (m_pGameInterface && IsInMovieSequence_API) {
+        return IsInMovieSequence_API(m_pGameInterface);
+    }
+    Log("!!! ERROR: IsInMovieSequence - API not available!");
+    return false;
+}
+
+bool LuaQuestState::IsDPadButtonHeldForExpression(const std::string& expressionName) {
+    if (m_pGameInterface && IsDPadButtonHeldForExpression_API) {
+        FableString fsExpr(expressionName.c_str());
+        return IsDPadButtonHeldForExpression_API(m_pGameInterface, fsExpr.get());
+    }
+    Log("!!! ERROR: IsDPadButtonHeldForExpression - API not available!");
+    return false;
+}
+
+bool LuaQuestState::IsHeroControlledByPlayer() {
+    if (m_pGameInterface && IsHeroControlledByPlayer_API) {
+        return IsHeroControlledByPlayer_API(m_pGameInterface);
+    }
+    Log("!!! ERROR: IsHeroControlledByPlayer - API not available!");
+    return false;
+}
+
+void LuaQuestState::SetCutsceneMode(bool bIsInCutscene, bool bUnknown) {
+    if (m_pGameInterface && SetCutsceneMode_API) {
+        SetCutsceneMode_API(m_pGameInterface, bIsInCutscene, bUnknown);
+    } else {
+        Log("!!! ERROR: SetCutsceneMode - API not available!");
+    }
+}
+
+void LuaQuestState::HeroGoDigging() {
+    if (m_pGameInterface && HeroGoDigging_API) {
+        HeroGoDigging_API(m_pGameInterface);
+    } else {
+        Log("!!! ERROR: HeroGoDigging - API not available!");
+    }
+}
+
+void LuaQuestState::HeroStopDigging() {
+    if (m_pGameInterface && HeroStopDigging_API) {
+        HeroStopDigging_API(m_pGameInterface);
+    } else {
+        Log("!!! ERROR: HeroStopDigging - API not available!");
+    }
+}
+
+void LuaQuestState::HeroGoFishing(bool bGo) {
+    if (m_pGameInterface && HeroGoFishing_API) {
+        HeroGoFishing_API(m_pGameInterface, bGo);
+    } else {
+        Log("!!! ERROR: HeroGoFishing - API not available!");
+    }
+}
+
+void LuaQuestState::SetToDisplayTutorialsDuringCutscenes(bool bDoDisplay) {
+    if (m_pGameInterface && SetToDisplayTutorialsDuringCutscenes_API) {
+        SetToDisplayTutorialsDuringCutscenes_API(m_pGameInterface, bDoDisplay);
+    } else {
+        Log("!!! ERROR: SetToDisplayTutorialsDuringCutscenes - API not available!");
+    }
+}
+
+void LuaQuestState::DisableFishingSpot(sol::object spot_obj) {
+    CScriptThing* pSpot = GetScriptThingFromSolObject(spot_obj);
+    if (!pSpot) {
+        Log("!!! ERROR: DisableFishingSpot - pSpot is null!");
+        return;
+    }
+    if (m_pGameInterface && DisableFishingSpot_API) {
+        DisableFishingSpot_API(m_pGameInterface, pSpot);
+    } else {
+        Log("!!! ERROR: DisableFishingSpot - API not available!");
+    }
+}
+
+void LuaQuestState::UpdateFishWeight(sol::object fish_obj) {
+    CScriptThing* pFish = GetScriptThingFromSolObject(fish_obj);
+    if (!pFish) {
+        Log("!!! ERROR: UpdateFishWeight - pFish is null!");
+        return;
+    }
+    if (m_pGameInterface && UpdateFishWeight_API) {
+        UpdateFishWeight_API(m_pGameInterface, pFish);
+    } else {
+        Log("!!! ERROR: UpdateFishWeight - API not available!");
+    }
+}

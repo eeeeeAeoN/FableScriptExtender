@@ -900,6 +900,17 @@ public:
     std::string GetGossipVillages(const std::string& category, int index);
     std::string GetGossipFactions(const std::string& category, int index);
     
+    bool IsInMovieSequence();
+    bool IsDPadButtonHeldForExpression(const std::string& expressionName);
+    bool IsHeroControlledByPlayer();
+    void SetCutsceneMode(bool bIsInCutscene, bool bUnknown);
+    void HeroGoDigging();
+    void HeroStopDigging();
+    void HeroGoFishing(bool bGo);
+    void SetToDisplayTutorialsDuringCutscenes(bool bDoDisplay);
+    void DisableFishingSpot(sol::object spot_obj);
+    void UpdateFishWeight(sol::object fish_obj);
+
 private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
