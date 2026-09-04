@@ -3,13 +3,14 @@
 #include "LuaManager.h"
 #include "GameInterface.h"
 
-constexpr int MAX_QUEST_THREADS = 20;
 typedef void(LuaQuestHost::* tThreadRunner)();
+
+#define TR(n) &LuaQuestHost::ThreadRunner<n>
+#define TR_8(b) TR(b+0), TR(b+1), TR(b+2), TR(b+3), TR(b+4), TR(b+5), TR(b+6), TR(b+7)
+#define TR_64(b) TR_8(b+0), TR_8(b+8), TR_8(b+16), TR_8(b+24), TR_8(b+32), TR_8(b+40), TR_8(b+48), TR_8(b+56)
+
 tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
-    &LuaQuestHost::ThreadRunner<0>,  &LuaQuestHost::ThreadRunner<1>,  &LuaQuestHost::ThreadRunner<2>,  &LuaQuestHost::ThreadRunner<3>,  &LuaQuestHost::ThreadRunner<4>,
-    &LuaQuestHost::ThreadRunner<5>,  &LuaQuestHost::ThreadRunner<6>,  &LuaQuestHost::ThreadRunner<7>,  &LuaQuestHost::ThreadRunner<8>,  &LuaQuestHost::ThreadRunner<9>,
-    &LuaQuestHost::ThreadRunner<10>, &LuaQuestHost::ThreadRunner<11>, &LuaQuestHost::ThreadRunner<12>, &LuaQuestHost::ThreadRunner<13>, &LuaQuestHost::ThreadRunner<14>,
-    &LuaQuestHost::ThreadRunner<15>, &LuaQuestHost::ThreadRunner<16>, &LuaQuestHost::ThreadRunner<17>, &LuaQuestHost::ThreadRunner<18>, &LuaQuestHost::ThreadRunner<19>
+    TR_64(0)
 };
 
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
@@ -19,7 +20,7 @@ LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* inte
     m_env(*m_pLuaState, sol::create, m_pLuaState->globals()), // Use the new state to init the env
     m_mainThreadState(nullptr),
     m_mainThreadRef(LUA_NOREF),
-    m_threadCount(0)
+    m_activeSlots{ false }
 {
     // Now that the state and env are created, open libs and register bindings
     m_pLuaState->open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
@@ -55,6 +56,9 @@ void LuaQuestHost::CleanupThreads() {
         }
     }
     m_threads.clear();
+    for (int i = 0; i < MAX_QUEST_THREADS; ++i) {
+        m_activeSlots[i] = false;
+    }
 }
 
 LuaQuestHost::~LuaQuestHost() {
@@ -124,11 +128,19 @@ void LuaQuestHost::Main() {
 }
 
 void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::string& regionName, const std::vector<sol::object>& args) {
-    if (m_threadCount >= MAX_QUEST_THREADS) {
-        LogToFile("!!! ERROR: Max threads reached (" + std::to_string(MAX_QUEST_THREADS) + ") for '" + m_scriptName + "'");
+    int threadIndex = -1;
+    for (int i = 0; i < MAX_QUEST_THREADS; ++i) {
+        if (!m_activeSlots[i]) {
+            threadIndex = i;
+            break;
+        }
+    }
+
+    if (threadIndex == -1) {
+        LogToFile("!!! ERROR: Max concurrent threads reached (" + std::to_string(MAX_QUEST_THREADS) + ") for '" + m_scriptName + "'");
         return;
     }
-    int threadIndex = m_threadCount++;
+    m_activeSlots[threadIndex] = true;
 
     lua_State* mainL = m_pLuaState->lua_state();
     lua_State* threadL = lua_newthread(mainL);
@@ -157,9 +169,40 @@ void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::s
         AddSpawnedFunction_func(&this->base, pFunc, section);
         LogToFile(logMessage);
     }
+    else {
+        if (threadRef != LUA_NOREF) {
+            luaL_unref(mainL, LUA_REGISTRYINDEX, threadRef);
+        }
+        m_threads.erase(threadIndex);
+        m_activeSlots[threadIndex] = false;
+        LogToFile("!!! ERROR: Failed to allocate CSpawnedFunc for thread '" + luaFunctionName + "' in '" + m_scriptName + "'");
+    }
 }
 
 template<int N> void LuaQuestHost::ThreadRunner() {
+    struct SlotCleanup {
+        LuaQuestHost* pHost;
+        int slot;
+        ~SlotCleanup() {
+            if (pHost) {
+                if (pHost->m_pLuaState) {
+                    lua_State* mainL = pHost->m_pLuaState->lua_state();
+                    auto it = pHost->m_threads.find(slot);
+                    if (it != pHost->m_threads.end()) {
+                        if (it->second.registryRef != LUA_NOREF) {
+                            luaL_unref(mainL, LUA_REGISTRYINDEX, it->second.registryRef);
+                            it->second.registryRef = LUA_NOREF;
+                        }
+                        pHost->m_threads.erase(it);
+                    }
+                }
+                if (slot >= 0 && slot < MAX_QUEST_THREADS) {
+                    pHost->m_activeSlots[slot] = false;
+                }
+            }
+        }
+    } cleanup{ this, N };
+
     if (IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&this->base)) {
         return;
     }
@@ -206,13 +249,11 @@ template<int N> void LuaQuestHost::ThreadRunner() {
     }
 }
 
-template void LuaQuestHost::ThreadRunner<0>(); template void LuaQuestHost::ThreadRunner<1>(); template void LuaQuestHost::ThreadRunner<2>();
-template void LuaQuestHost::ThreadRunner<3>(); template void LuaQuestHost::ThreadRunner<4>(); template void LuaQuestHost::ThreadRunner<5>();
-template void LuaQuestHost::ThreadRunner<6>(); template void LuaQuestHost::ThreadRunner<7>(); template void LuaQuestHost::ThreadRunner<8>();
-template void LuaQuestHost::ThreadRunner<9>(); template void LuaQuestHost::ThreadRunner<10>(); template void LuaQuestHost::ThreadRunner<11>();
-template void LuaQuestHost::ThreadRunner<12>(); template void LuaQuestHost::ThreadRunner<13>(); template void LuaQuestHost::ThreadRunner<14>();
-template void LuaQuestHost::ThreadRunner<15>(); template void LuaQuestHost::ThreadRunner<16>(); template void LuaQuestHost::ThreadRunner<17>();
-template void LuaQuestHost::ThreadRunner<18>(); template void LuaQuestHost::ThreadRunner<19>();
+#define INST_TR(n) template void LuaQuestHost::ThreadRunner<n>();
+#define INST_TR_8(b) INST_TR(b+0) INST_TR(b+1) INST_TR(b+2) INST_TR(b+3) INST_TR(b+4) INST_TR(b+5) INST_TR(b+6) INST_TR(b+7)
+#define INST_TR_64(b) INST_TR_8(b+0) INST_TR_8(b+8) INST_TR_8(b+16) INST_TR_8(b+24) INST_TR_8(b+32) INST_TR_8(b+40) INST_TR_8(b+48) INST_TR_8(b+56)
+
+INST_TR_64(0)
 
 void LuaQuestHost::Destructor(bool bDelete) {
     LogToFile("    (Quest) LuaQuestHost::Destructor called for '" + m_scriptName + "' (bDelete=" + std::to_string(bDelete) + ")");

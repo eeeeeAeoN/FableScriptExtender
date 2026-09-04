@@ -19,6 +19,8 @@ struct QuestThreadInfo {
     int registryRef = LUA_NOREF;
 };
 
+constexpr int MAX_QUEST_THREADS = 64;
+
 class LuaQuestHost {
 public:
     CScriptBase_Retail base;
@@ -59,6 +61,6 @@ private:
     lua_State* m_mainThreadState = nullptr;
     int m_mainThreadRef = LUA_NOREF;
 
-    int m_threadCount = 0;
+    bool m_activeSlots[MAX_QUEST_THREADS] = { false };
     std::map<int, QuestThreadInfo> m_threads;
 };
