@@ -344,6 +344,8 @@ bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameI
 
 void LuaQuestState::ActivateQuest(const std::string& questName) { if (m_pGameInterface && ActivateQuest_API) { FableString fq(questName.c_str()); ActivateQuest_API(m_pGameInterface, fq); } }
 
+void LuaQuestState::ActivateQuestWithoutLoadingResources(const std::string& questName) { if (m_pGameInterface && ActivateQuestWithoutLoadingResources_API) { FableString fq(questName.c_str()); ActivateQuestWithoutLoadingResources_API(m_pGameInterface, fq); } }
+
 void LuaQuestState::SetQuestGoldReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardGoldReward_API) { FableString fq(questName.c_str()); SetQuestCardGoldReward_API(m_pGameInterface, fq, amount); } }
 
 void LuaQuestState::SetQuestRenownReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardRenownReward_API) { FableString fq(questName.c_str()); SetQuestCardRenownReward_API(m_pGameInterface, fq, amount); } }
@@ -1937,11 +1939,11 @@ void LuaQuestState::SetThingHasInformation(sol::object thing_obj, sol::optional<
     }
 }
 
-void LuaQuestState::EntitySetFacingAngleTowardsThing(sol::object thing_obj, sol::object target_obj) {
+void LuaQuestState::EntitySetFacingAngleTowardsThing(sol::object thing_obj, sol::object target_obj, sol::optional<bool> snap) {
     CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     CScriptThing* pTarget = GetScriptThingFromSolObject(target_obj);
     if (m_pGameInterface && EntitySetFacingAngleTowardsThing_API && pThing && pTarget) {
-        EntitySetFacingAngleTowardsThing_API(m_pGameInterface, pThing, pTarget, false);
+        EntitySetFacingAngleTowardsThing_API(m_pGameInterface, pThing, pTarget, snap.value_or(false));
     }
 }
 
@@ -2594,6 +2596,7 @@ void LuaQuestState::SetMasterGameState(const std::string& flagName, sol::object 
         if (flagName == "FireHeartKillAllPrisoners") { pMaster->FireHeartKillAllPrisoners = bVal; return; }
         if (flagName == "TCETimeLimitBoastTaken") { pMaster->TCETimeLimitBoastTaken = bVal; return; }
         if (flagName == "HeroWoreMask") { pMaster->HeroWoreMask = bVal; return; }
+        if (flagName == "SingingStonesInSync") { pMaster->SingingStonesInSync = bVal; return; }
     }
     else if (value.is<int>()) {
         int iVal = value.as<int>();
@@ -3546,6 +3549,26 @@ sol::object LuaQuestState::MsgOnHeroUsedTeleporter(sol::this_state s) {
                 return sol::make_object(lua, finalString);
             }
             CCharString_Destroy(&teleporterNameResult);
+            return sol::make_object(lua, true);
+        }
+    }
+    return sol::make_object(lua, sol::nil);
+}
+
+sol::object LuaQuestState::MsgOnRegionLoaded(sol::this_state s) {
+    sol::state_view lua(s);
+    if (m_pGameInterface && MsgOnRegionLoaded_API) {
+        CCharString regionNameResult = { 0 };
+        bool result = MsgOnRegionLoaded_API(m_pGameInterface, &regionNameResult);
+
+        if (result) {
+            const char* text = CCharString_ToConstChar_API(&regionNameResult);
+            if (text) {
+                std::string finalString(text);
+                CCharString_Destroy(&regionNameResult);
+                return sol::make_object(lua, finalString);
+            }
+            CCharString_Destroy(&regionNameResult);
             return sol::make_object(lua, true);
         }
     }
@@ -6736,6 +6759,15 @@ void LuaQuestState::AddLogbookStoryEntryString(const std::string& textKey) {
     }
 }
 
+void LuaQuestState::AddLogbookTutorialEntry(const std::string& textKey) {
+    if (AddLogbookTutorialEntry_API) {
+        FableString fsKey(textKey.c_str());
+        AddLogbookTutorialEntry_API(fsKey.get());
+    } else {
+        Log("!!! ERROR: AddLogbookTutorialEntry - API not available!");
+    }
+}
+
 void LuaQuestState::EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float f1, float f2, float f3) {
     if (!m_pGameInterface || !EntitySetPerceptionVariables_API) {
         Log("!!! ERROR: EntitySetPerceptionVariables - API not available!");
@@ -8209,17 +8241,17 @@ void LuaQuestState::EntitySetThingAsAllyOfThing(sol::object obj1, sol::object ob
     EntitySetThingAsAllyOfThing_API(m_pGameInterface, pThing1, pThing2);
 }
 
-void LuaQuestState::EntityUnsetThingAsAllyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2) {
+void LuaQuestState::EntityUnsetThingAsAllyOfThing(sol::object obj1, sol::object obj2) {
     if (!m_pGameInterface || !EntityUnsetThingAsAllyOfThing_API) {
         Log("!!! ERROR: EntityUnsetThingAsAllyOfThing - API not available!");
         return;
     }
-    CScriptThing* pThing1 = spThing1.get();
+    CScriptThing* pThing1 = GetScriptThingFromSolObject(obj1);
     if (!pThing1) {
         Log("!!! ERROR: EntityUnsetThingAsAllyOfThing - pThing1 is null!");
         return;
     }
-    CScriptThing* pThing2 = spThing2.get();
+    CScriptThing* pThing2 = GetScriptThingFromSolObject(obj2);
     if (!pThing2) {
         Log("!!! ERROR: EntityUnsetThingAsAllyOfThing - pThing2 is null!");
         return;

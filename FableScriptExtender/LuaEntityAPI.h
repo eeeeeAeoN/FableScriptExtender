@@ -88,6 +88,8 @@ public:
     bool MsgIsHitByHealLifeFromHero(CScriptThing* pMe);
     bool MsgIsHitBy(CScriptThing* pMe, const std::string& hitterName);
     bool MsgIsHitByAnySpecialAbilityFrom(CScriptThing* pMe, const std::string& sourceName);
+    bool MsgIsHitByAnyAggressiveSpecialAbilityFrom(CScriptThing* pMe, const std::string& sourceName);
+    bool MsgIsHitByAnyAggressiveSpecialAbilityFromHero(CScriptThing* pMe);
     bool MsgIsHitBySpecialAbilityFrom(CScriptThing* pMe, int abilityEnum, const std::string& sourceName);
     bool MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName);
     int GetCurrentStateGroupType(CScriptThing* pMe);

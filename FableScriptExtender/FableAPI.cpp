@@ -153,6 +153,7 @@ tCSGROSTB_Destructor                    CSGROSTB_Destroy_API = nullptr;
 tFadeOutAndKillEntity                   FadeOutAndKillEntity_API = nullptr;
 tAddLogbookStoryEntry                   AddLogbookStoryEntry_API = nullptr;
 tAddLogbookStoryEntryString             AddLogbookStoryEntryString_API = nullptr;
+tAddLogbookTutorialEntry                AddLogbookTutorialEntry_API = nullptr;
 
 void InitializeFableAPI() {
     LogToFile("--- Initializing Fable API Pointers ---");
@@ -219,6 +220,7 @@ void InitializeFableAPI() {
     FadeOutAndKillEntity_API = ASLR<tFadeOutAndKillEntity>(0x00CBE716);
     AddLogbookStoryEntry_API = ASLR<tAddLogbookStoryEntry>(0x00CBE87F);
     AddLogbookStoryEntryString_API = ASLR<tAddLogbookStoryEntryString>(0x00CBE960);
+    AddLogbookTutorialEntry_API = ASLR<tAddLogbookTutorialEntry>(0x00CBE9EE);
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

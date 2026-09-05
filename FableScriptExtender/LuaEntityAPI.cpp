@@ -533,6 +533,22 @@ bool LuaEntityAPI::MsgIsHitByAnySpecialAbilityFrom(CScriptThing* pMe, const std:
     return pVTable->MsgIsHitByAnySpecialAbilityFrom(pMe, fsSourceName.get());
 }
 
+bool LuaEntityAPI::MsgIsHitByAnyAggressiveSpecialAbilityFrom(CScriptThing* pMe, const std::string& sourceName) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitByAnyAggressiveSpecialAbilityFrom) return false;
+    FableString fsSourceName(sourceName.c_str());
+    return pVTable->MsgIsHitByAnyAggressiveSpecialAbilityFrom(pMe, fsSourceName.get());
+}
+
+bool LuaEntityAPI::MsgIsHitByAnyAggressiveSpecialAbilityFromHero(CScriptThing* pMe) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitByAnyAggressiveSpecialAbilityFrom) return false;
+    FableString heroName("SCRIPT_NAME_HERO");
+    return pVTable->MsgIsHitByAnyAggressiveSpecialAbilityFrom(pMe, heroName.get());
+}
+
 bool LuaEntityAPI::MsgIsHitBySpecialAbilityFrom(CScriptThing* pMe, int abilityEnum, const std::string& sourceName) {
     if (!pMe || !pMe->pVTable) return false;
     CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);

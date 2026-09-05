@@ -19,6 +19,7 @@ public:
     void CreateThread(const std::string& luaFunctionName, sol::table args);
     void ShowMessage(const std::string& message, float duration);
     void ActivateQuest(const std::string& questName);
+    void ActivateQuestWithoutLoadingResources(const std::string& questName);
     void AddQuestCard(const std::string& questCardObjectName, const std::string& questScriptName, bool replayable, bool skip_GM_message);
     void SetHeroGuideShowsQuestCards(bool show);
     void GiveQuestCardDirectly(const std::string& textDBEntry, const std::string& questName, bool flag);
@@ -56,7 +57,7 @@ public:
     void EntitySetAsKillable(sol::object thing_obj, bool isKillable);
     void EntitySetOpinionReactionMask(CScriptThing* pThing, const std::string& maskName);
     void SetThingHasInformation(sol::object thing_obj, sol::optional<bool> wander, sol::optional<bool> wave, sol::optional<bool> continue_ai);
-    void EntitySetFacingAngleTowardsThing(sol::object thing_obj, sol::object target_obj);
+    void EntitySetFacingAngleTowardsThing(sol::object thing_obj, sol::object target_obj, sol::optional<bool> snap = sol::nullopt);
     void TakeObjectFromHero(const std::string& objectDefName);
     void GiveHeroGold(int amount);
     void GiveHeroMorality(float amount);
@@ -351,6 +352,7 @@ public:
     void EntitySetFacingAngle(sol::object thing_obj, float angle, sol::optional<bool> bUnknown);
     void AddLogbookStoryEntry(int entryID);
     void AddLogbookStoryEntryString(const std::string& textKey);
+    void AddLogbookTutorialEntry(const std::string& textKey);
     void EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float f1, float f2, float f3);
     void EntitySetThingAsWantingMoney(const std::shared_ptr<CScriptThing>& spThing, int amount);
     void EntitySetAppearanceMorphSeed(const std::shared_ptr<CScriptThing>& spThing, int seed);
@@ -434,7 +436,7 @@ public:
     void EntitySetDeedReactionsEnabled(const std::shared_ptr<CScriptThing>& spThing, bool bEnabled);
     void EntityUnsetThingAsEnemyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
     void EntitySetThingAsAllyOfThing(sol::object obj1, sol::object obj2);
-    void EntityUnsetThingAsAllyOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
+    void EntityUnsetThingAsAllyOfThing(sol::object obj1, sol::object obj2);
     void SetFactionAsAlliedToFaction(const std::string& faction1, const std::string& faction2);
     void SetFactionAsNeutralToFaction(const std::string& faction1, const std::string& faction2);
     void SetFactionAsEnemyToFaction(const std::string& faction1, const std::string& faction2);
@@ -820,6 +822,7 @@ public:
     sol::object MsgOnHeroRewardedWithItemsFrom(sol::this_state s);
     sol::object MsgOnHeroHairTypeChanged(int area, sol::this_state s);
     sol::object MsgOnHeroUsedTeleporter(sol::this_state s);
+    sol::object MsgOnRegionLoaded(sol::this_state s);
     sol::object MsgOnHeroSlept(sol::this_state s);
     sol::object GetPreviouslyWieldedMeleeWeaponName(sol::this_state s);
     sol::object GetPreviouslyWieldedRangedWeaponName(sol::this_state s);

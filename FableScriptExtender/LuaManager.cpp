@@ -97,6 +97,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     cscriptThing_type["MsgIsHitByHealLifeFromHero"] = [entityAPI](CScriptThing* pMe) {return entityAPI->MsgIsHitByHealLifeFromHero(pMe);};
     cscriptThing_type["MsgIsHitBy"] = [entityAPI](CScriptThing* pMe, const std::string& hitterName) {return entityAPI->MsgIsHitBy(pMe, hitterName);};
     cscriptThing_type["MsgIsHitByAnySpecialAbilityFrom"] = [entityAPI](CScriptThing* pMe, const std::string& sourceName) {return entityAPI->MsgIsHitByAnySpecialAbilityFrom(pMe, sourceName);};
+    cscriptThing_type["MsgIsHitByAnyAggressiveSpecialAbilityFrom"] = [entityAPI](CScriptThing* pMe, const std::string& sourceName) {return entityAPI->MsgIsHitByAnyAggressiveSpecialAbilityFrom(pMe, sourceName);};
+    cscriptThing_type["MsgIsHitByAnyAggressiveSpecialAbilityFromHero"] = [entityAPI](CScriptThing* pMe) {return entityAPI->MsgIsHitByAnyAggressiveSpecialAbilityFromHero(pMe);};
     cscriptThing_type["MsgIsHitBySpecialAbilityFrom"] = [entityAPI](CScriptThing* pMe, int abilityEnum, const std::string& sourceName) {return entityAPI->MsgIsHitBySpecialAbilityFrom(pMe, abilityEnum, sourceName);};
     cscriptThing_type["GetCurrentStateGroupType"] = [entityAPI](CScriptThing* pMe) {return entityAPI->GetCurrentStateGroupType(pMe);};
     cscriptThing_type["IsNull"] = [entityAPI](CScriptThing* pMe) {return entityAPI->IsNull(pMe);};
@@ -235,6 +237,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["AddQuestRegion"] = &LuaQuestState::AddQuestRegion;
     questState_type["IsRegionLoaded"] = &LuaQuestState::IsRegionLoaded;
     questState_type["ActivateQuest"] = &LuaQuestState::ActivateQuest;
+    questState_type["ActivateQuestWithoutLoadingResources"] = &LuaQuestState::ActivateQuestWithoutLoadingResources;
     questState_type["AddQuestCard"] = &LuaQuestState::AddQuestCard;
     questState_type["GiveQuestCardDirectly"] = &LuaQuestState::GiveQuestCardDirectly;
     questState_type["SetQuestGoldReward"] = &LuaQuestState::SetQuestGoldReward;
@@ -281,7 +284,14 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
         },
         &LuaQuestState::SetThingHasInformation
     );
-    questState_type["EntitySetFacingAngleTowardsThing"] = &LuaQuestState::EntitySetFacingAngleTowardsThing;
+    questState_type["EntitySetFacingAngleTowardsThing"] = sol::overload(
+        [](LuaQuestState& self, sol::object thing, sol::object target) {
+            self.EntitySetFacingAngleTowardsThing(thing, target, sol::nullopt);
+        },
+        [](LuaQuestState& self, sol::object thing, sol::object target, bool snap) {
+            self.EntitySetFacingAngleTowardsThing(thing, target, snap);
+        }
+    );
     questState_type["GiveHeroYesNoQuestion"] = &LuaQuestState::GiveHeroYesNoQuestion;
     questState_type["TakeObjectFromHero"] = &LuaQuestState::TakeObjectFromHero;
     questState_type["GiveHeroGold"] = &LuaQuestState::GiveHeroGold;
@@ -426,6 +436,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["AddScreenMessage"] = sol::overload([](LuaQuestState& self, const std::string& message) {self.AddScreenMessage(message, sol::nullopt);},sol::resolve<void(const std::string&, sol::optional<int>)>(&LuaQuestState::AddScreenMessage));
     questState_type["MsgOnHeroHairTypeChanged"] = &LuaQuestState::MsgOnHeroHairTypeChanged;
     questState_type["MsgOnHeroUsedTeleporter"] = &LuaQuestState::MsgOnHeroUsedTeleporter;
+    questState_type["MsgOnRegionLoaded"] = &LuaQuestState::MsgOnRegionLoaded;
     questState_type["MsgOnHeroUsedGuildSeal"] = &LuaQuestState::MsgOnHeroUsedGuildSeal;
     questState_type["MsgOnGameSavedManually"] = &LuaQuestState::MsgOnGameSavedManually;
     questState_type["MsgOnHeroSlept"] = &LuaQuestState::MsgOnHeroSlept;
@@ -710,6 +721,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
         sol::resolve<void(const std::string&)>(&LuaQuestState::AddLogbookStoryEntryString)
     );
     questState_type["AddLogbookStoryEntryString"] = &LuaQuestState::AddLogbookStoryEntryString;
+    questState_type["AddLogbookTutorialEntry"] = &LuaQuestState::AddLogbookTutorialEntry;
     questState_type["EntitySetPerceptionVariables"] = &LuaQuestState::EntitySetPerceptionVariables;
     questState_type["EntitySetThingAsWantingMoney"] = &LuaQuestState::EntitySetThingAsWantingMoney;
     questState_type["EntitySetAppearanceMorphSeed"] = &LuaQuestState::EntitySetAppearanceMorphSeed;
