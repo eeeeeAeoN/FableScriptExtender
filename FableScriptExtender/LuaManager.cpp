@@ -238,6 +238,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["IsRegionLoaded"] = &LuaQuestState::IsRegionLoaded;
     questState_type["ActivateQuest"] = &LuaQuestState::ActivateQuest;
     questState_type["ActivateQuestWithoutLoadingResources"] = &LuaQuestState::ActivateQuestWithoutLoadingResources;
+    questState_type["ActivateMultipleQuests"] = &LuaQuestState::ActivateMultipleQuests;
+    questState_type["ActivateMultipleQuestsWithoutLoadingResources"] = &LuaQuestState::ActivateMultipleQuestsWithoutLoadingResources;
     questState_type["AddQuestCard"] = &LuaQuestState::AddQuestCard;
     questState_type["GiveQuestCardDirectly"] = &LuaQuestState::GiveQuestCardDirectly;
     questState_type["SetQuestGoldReward"] = &LuaQuestState::SetQuestGoldReward;
@@ -246,6 +248,8 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["KickOffQuestStartScreen"] = &LuaQuestState::KickOffQuestStartScreen;
     questState_type["GetActiveQuestName"] = &LuaQuestState::GetActiveQuestName;
     questState_type["DeactivateQuest"] = &LuaQuestState::DeactivateQuest;
+    questState_type["PrepareQuestsWhenFinalQuestIsActivated"] = &LuaQuestState::PrepareQuestsWhenFinalQuestIsActivated;
+    questState_type["PrepareQuestsWhenFinalQuestIsCompleted"] = &LuaQuestState::PrepareQuestsWhenFinalQuestIsCompleted;
     questState_type["Pause"] = &LuaQuestState::Pause;
     questState_type["PlayCutscene"] = &LuaQuestState::PlayCutscene;
     questState_type["RunCutsceneWithSetup"] = &LuaQuestState::RunCutsceneWithSetup;
@@ -347,6 +351,7 @@ void LuaManager::RegisterBindingsInState(sol::state& lua) {
     questState_type["GetStateBool"] = &LuaQuestState::GetStateBool;
     questState_type["GetStateString"] = &LuaQuestState::GetStateString;
     questState_type["SetHeroGuideShowsQuestCards"] = &LuaQuestState::SetHeroGuideShowsQuestCards;
+    questState_type["SetHeroGuideToShowQuestCardsWhenSpokenTo"] = &LuaQuestState::SetHeroGuideToShowQuestCardsWhenSpokenTo;
 
     questState_type["SetGlobalBool"] = &LuaQuestState::SetGlobalBool;
     questState_type["SetGlobalInt"] = &LuaQuestState::SetGlobalInt;

@@ -312,6 +312,19 @@ void LuaQuestState::DeactivateQuest(const std::string& questName, unsigned int d
     }
 }
 
+void LuaQuestState::PrepareQuestsWhenFinalQuestIsActivated(const std::string& questName) {
+    if (m_pGameInterface && PrepareQuestsWhenFinalQuestIsActivated_API) {
+        FableString fq(questName.c_str());
+        PrepareQuestsWhenFinalQuestIsActivated_API(m_pGameInterface, fq);
+    }
+}
+
+void LuaQuestState::PrepareQuestsWhenFinalQuestIsCompleted() {
+    if (m_pGameInterface && PrepareQuestsWhenFinalQuestIsCompleted_API) {
+        PrepareQuestsWhenFinalQuestIsCompleted_API(m_pGameInterface);
+    }
+}
+
 std::shared_ptr<CScriptThing> LuaQuestState::GetHero() {
     if (!m_pGameInterface || !GetHero_API) {
         LogToFile("!!! ERROR: GetHero - API not available!");
@@ -345,6 +358,62 @@ bool LuaQuestState::IsRegionLoaded(const std::string& regionName) { if (m_pGameI
 void LuaQuestState::ActivateQuest(const std::string& questName) { if (m_pGameInterface && ActivateQuest_API) { FableString fq(questName.c_str()); ActivateQuest_API(m_pGameInterface, fq); } }
 
 void LuaQuestState::ActivateQuestWithoutLoadingResources(const std::string& questName) { if (m_pGameInterface && ActivateQuestWithoutLoadingResources_API) { FableString fq(questName.c_str()); ActivateQuestWithoutLoadingResources_API(m_pGameInterface, fq); } }
+
+void LuaQuestState::ActivateMultipleQuests(sol::table questNamesTable) {
+    if (!m_pGameInterface || !ActivateMultipleQuests_API) return;
+    std::vector<std::string> questNames;
+    for (size_t i = 1; ; ++i) {
+        sol::optional<std::string> val = questNamesTable[i];
+        if (!val) break;
+        questNames.push_back(*val);
+    }
+    if (questNames.empty()) return;
+    std::vector<CCharString> charStrings(questNames.size());
+    for (size_t i = 0; i < questNames.size(); ++i) {
+        charStrings[i] = { 0 };
+        if (CCharString_Construct_Literal) {
+            CCharString_Construct_Literal(&charStrings[i], questNames[i].c_str(), -1);
+        }
+    }
+    CArray<CCharString> fableArray;
+    fableArray._Myfirst = charStrings.data();
+    fableArray._Mylast = charStrings.data() + charStrings.size();
+    fableArray._Myend = charStrings.data() + charStrings.size();
+    ActivateMultipleQuests_API(m_pGameInterface, &fableArray);
+    for (size_t i = 0; i < questNames.size(); ++i) {
+        if (charStrings[i].pStringData && CCharString_Destroy) {
+            CCharString_Destroy(&charStrings[i]);
+        }
+    }
+}
+
+void LuaQuestState::ActivateMultipleQuestsWithoutLoadingResources(sol::table questNamesTable) {
+    if (!m_pGameInterface || !ActivateMultipleQuestsWithoutLoadingResources_API) return;
+    std::vector<std::string> questNames;
+    for (size_t i = 1; ; ++i) {
+        sol::optional<std::string> val = questNamesTable[i];
+        if (!val) break;
+        questNames.push_back(*val);
+    }
+    if (questNames.empty()) return;
+    std::vector<CCharString> charStrings(questNames.size());
+    for (size_t i = 0; i < questNames.size(); ++i) {
+        charStrings[i] = { 0 };
+        if (CCharString_Construct_Literal) {
+            CCharString_Construct_Literal(&charStrings[i], questNames[i].c_str(), -1);
+        }
+    }
+    CArray<CCharString> fableArray;
+    fableArray._Myfirst = charStrings.data();
+    fableArray._Mylast = charStrings.data() + charStrings.size();
+    fableArray._Myend = charStrings.data() + charStrings.size();
+    ActivateMultipleQuestsWithoutLoadingResources_API(m_pGameInterface, &fableArray);
+    for (size_t i = 0; i < questNames.size(); ++i) {
+        if (charStrings[i].pStringData && CCharString_Destroy) {
+            CCharString_Destroy(&charStrings[i]);
+        }
+    }
+}
 
 void LuaQuestState::SetQuestGoldReward(const std::string& questName, int amount) { if (m_pGameInterface && SetQuestCardGoldReward_API) { FableString fq(questName.c_str()); SetQuestCardGoldReward_API(m_pGameInterface, fq, amount); } }
 
@@ -427,10 +496,14 @@ void LuaQuestState::KickOffQuestStartScreen(const std::string& questName, bool i
 
 std::string LuaQuestState::GetActiveQuestName() { if (m_pGameInterface && GetActiveQuestName_API) { CCharString r = { 0 }; GetActiveQuestName_API(m_pGameInterface, &r); if (r.pStringData) { char* t = *(char**)r.pStringData; if (t) { std::string n(t); CCharString_Destroy(&r); return n; } } } return ""; }
 
-void LuaQuestState::Pause(float duration) {
+bool LuaQuestState::Pause(float duration) {
     if (m_pGameInterface && Pause_API) {
         Pause_API(m_pGameInterface, duration);
     }
+    if (m_pGameInterface && IsActiveThreadTerminating_API) {
+        return !IsActiveThreadTerminating_API(m_pGameInterface);
+    }
+    return true;
 }
 
 void LuaQuestState::SetQuestAsFailed(const std::string& questName, bool showScreen, const std::string& wideMessage, bool useWideMessage) {
@@ -1077,12 +1150,16 @@ void LuaQuestState::GiveHeroItem(CScriptThing* pItemThing) {
 }
 
 void LuaQuestState::SetHeroGuideShowsQuestCards(bool show) {
+    SetHeroGuideToShowQuestCardsWhenSpokenTo(show);
+}
+
+void LuaQuestState::SetHeroGuideToShowQuestCardsWhenSpokenTo(bool show) {
     if (m_pGameInterface && SetHeroGuideToShowQuestCardsWhenSpokenTo_API) {
         SetHeroGuideToShowQuestCardsWhenSpokenTo_API(m_pGameInterface, show);
         Log("Set Hero Guide shows quest cards: " + std::string(show ? "true" : "false"));
     }
     else {
-        Log("!!! ERROR: SetHeroGuideShowsQuestCards - API function not available!");
+        Log("!!! ERROR: SetHeroGuideToShowQuestCardsWhenSpokenTo - API function not available!");
     }
 }
 
@@ -1855,12 +1932,12 @@ void LuaQuestState::EntityTeleportToThing(CScriptThing* pThingToMove, CScriptThi
     }
 }
 
-float LuaQuestState::GetHealth(sol::object thing_obj) {
+double LuaQuestState::GetHealth(sol::object thing_obj) {
     CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (m_pGameInterface && GetHealth_API && pThing) {
         return GetHealth_API(m_pGameInterface, pThing);
     }
-    return 0.0f;
+    return 0.0;
 }
 
 void LuaQuestState::EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable) {
@@ -1869,10 +1946,10 @@ void LuaQuestState::EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable) {
     }
 }
 
-void LuaQuestState::GiveHeroObject(const std::string& objectDefName, int amount) {
+void LuaQuestState::GiveHeroObject(const std::string& objectDefName, int amount, sol::optional<bool> bSilent) {
     if (m_pGameInterface && GiveHeroObject_API) {
         FableString fsObject(objectDefName.c_str());
-        GiveHeroObject_API(m_pGameInterface, fsObject, amount, false);
+        GiveHeroObject_API(m_pGameInterface, fsObject, amount, bSilent.value_or(false));
     }
 }
 
@@ -2614,6 +2691,7 @@ void LuaQuestState::SetMasterGameState(const std::string& flagName, sol::object 
         if (flagName == "DeliveredSoul") { pMaster->DeliveredSoul = iVal; return; }
         if (flagName == "HeroDrunkness") { pMaster->HeroDrunkness = iVal; return; }
         if (flagName == "JackBossBattleResult") { pMaster->JackBossBattleResult = iVal; return; }
+        if (flagName == "PostSavePosition") { pMaster->PostSavePosition = static_cast<EGameflowPosition>(iVal); return; }
         if (flagName == "CurrentScene") { pMaster->CurrentScene = iVal; return; }
         if (flagName == "CurrentChapter") { pMaster->CurrentChapter = iVal; return; }
         if (flagName == "SkillScore") { pMaster->SkillScore = iVal; return; }
@@ -9971,12 +10049,12 @@ void LuaQuestState::ResetIgnoringPhrase(const std::shared_ptr<CScriptThing>& spT
     ResetIgnoringPhrase_API(m_pGameInterface, pThing);
 }
 
-void LuaQuestState::SetWanderCentrePoint(const std::shared_ptr<CScriptThing>& spThing, sol::table pos) {
+void LuaQuestState::SetWanderCentrePoint(sol::object thing_obj, sol::table pos) {
     if (!m_pGameInterface || !SetWanderCentrePoint_API) {
         Log("!!! ERROR: SetWanderCentrePoint - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: SetWanderCentrePoint - pThing is null!");
         return;
@@ -9986,119 +10064,155 @@ void LuaQuestState::SetWanderCentrePoint(const std::shared_ptr<CScriptThing>& sp
         pos["y"].get_or(0.0f),
         pos["z"].get_or(0.0f)
     };
-    SetWanderCentrePoint_API(m_pGameInterface, pThing, vecPos);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    SetWanderCentrePoint_API(m_pGameInterface, thingCopy, vecPos);
 }
 
-sol::table LuaQuestState::GetWanderCentrePoint(const std::shared_ptr<CScriptThing>& spThing, sol::this_state s) {
+sol::table LuaQuestState::GetWanderCentrePoint(sol::object thing_obj, sol::this_state s) {
     sol::state_view lua(s);
     sol::table posTable = lua.create_table();
     if (!m_pGameInterface || !GetWanderCentrePoint_API) {
         Log("!!! ERROR: GetWanderCentrePoint - API not available!");
         return posTable;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: GetWanderCentrePoint - pThing is null!");
         return posTable;
     }
 
     C3DVector outPos = {};
-    GetWanderCentrePoint_API(m_pGameInterface, &outPos, pThing);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    GetWanderCentrePoint_API(m_pGameInterface, &outPos, thingCopy);
     posTable["x"] = outPos.x;
     posTable["y"] = outPos.y;
     posTable["z"] = outPos.z;
     return posTable;
 }
 
-void LuaQuestState::ResetWanderCentrePoint(const std::shared_ptr<CScriptThing>& spThing) {
+void LuaQuestState::ResetWanderCentrePoint(sol::object thing_obj) {
     if (!m_pGameInterface || !ResetWanderCentrePoint_API) {
         Log("!!! ERROR: ResetWanderCentrePoint - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: ResetWanderCentrePoint - pThing is null!");
         return;
     }
-    ResetWanderCentrePoint_API(m_pGameInterface, pThing);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    ResetWanderCentrePoint_API(m_pGameInterface, thingCopy);
 }
 
-void LuaQuestState::SetWanderMinDistance(const std::shared_ptr<CScriptThing>& spThing, float distance) {
+void LuaQuestState::SetWanderMinDistance(sol::object thing_obj, float distance) {
     if (!m_pGameInterface || !SetWanderMinDistance_API) {
         Log("!!! ERROR: SetWanderMinDistance - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: SetWanderMinDistance - pThing is null!");
         return;
     }
-    SetWanderMinDistance_API(m_pGameInterface, pThing, distance);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    SetWanderMinDistance_API(m_pGameInterface, thingCopy, distance);
 }
 
-float LuaQuestState::GetWanderMinDistance(const std::shared_ptr<CScriptThing>& spThing) {
+float LuaQuestState::GetWanderMinDistance(sol::object thing_obj) {
     if (!m_pGameInterface || !GetWanderMinDistance_API) {
         Log("!!! ERROR: GetWanderMinDistance - API not available!");
         return 0.0f;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: GetWanderMinDistance - pThing is null!");
         return 0.0f;
     }
-    return GetWanderMinDistance_API(m_pGameInterface, pThing);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    return GetWanderMinDistance_API(m_pGameInterface, thingCopy);
 }
 
-void LuaQuestState::ResetWanderMinDistance(const std::shared_ptr<CScriptThing>& spThing) {
+void LuaQuestState::ResetWanderMinDistance(sol::object thing_obj) {
     if (!m_pGameInterface || !ResetWanderMinDistance_API) {
         Log("!!! ERROR: ResetWanderMinDistance - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: ResetWanderMinDistance - pThing is null!");
         return;
     }
-    ResetWanderMinDistance_API(m_pGameInterface, pThing);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    ResetWanderMinDistance_API(m_pGameInterface, thingCopy);
 }
 
-void LuaQuestState::SetWanderMaxDistance(const std::shared_ptr<CScriptThing>& spThing, float distance) {
+void LuaQuestState::SetWanderMaxDistance(sol::object thing_obj, float distance) {
     if (!m_pGameInterface || !SetWanderMaxDistance_API) {
         Log("!!! ERROR: SetWanderMaxDistance - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: SetWanderMaxDistance - pThing is null!");
         return;
     }
-    SetWanderMaxDistance_API(m_pGameInterface, pThing, distance);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    SetWanderMaxDistance_API(m_pGameInterface, thingCopy, distance);
 }
 
-float LuaQuestState::GetWanderMaxDistance(const std::shared_ptr<CScriptThing>& spThing) {
+float LuaQuestState::GetWanderMaxDistance(sol::object thing_obj) {
     if (!m_pGameInterface || !GetWanderMaxDistance_API) {
         Log("!!! ERROR: GetWanderMaxDistance - API not available!");
         return 0.0f;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: GetWanderMaxDistance - pThing is null!");
         return 0.0f;
     }
-    return GetWanderMaxDistance_API(m_pGameInterface, pThing);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    return GetWanderMaxDistance_API(m_pGameInterface, thingCopy);
 }
 
-void LuaQuestState::ResetWanderMaxDistance(const std::shared_ptr<CScriptThing>& spThing) {
+void LuaQuestState::ResetWanderMaxDistance(sol::object thing_obj) {
     if (!m_pGameInterface || !ResetWanderMaxDistance_API) {
         Log("!!! ERROR: ResetWanderMaxDistance - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: ResetWanderMaxDistance - pThing is null!");
         return;
     }
-    ResetWanderMaxDistance_API(m_pGameInterface, pThing);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    ResetWanderMaxDistance_API(m_pGameInterface, thingCopy);
 }
 
 void LuaQuestState::SetGossipCounter(const std::shared_ptr<CScriptThing>& spThing, int count) {
@@ -10257,45 +10371,57 @@ void LuaQuestState::ResetBeerRequestPhrase(const std::shared_ptr<CScriptThing>& 
     ResetBeerRequestPhrase_API(m_pGameInterface, pThing);
 }
 
-void LuaQuestState::SetScriptingStateGroup(const std::shared_ptr<CScriptThing>& spThing, int eGroup) {
+void LuaQuestState::SetScriptingStateGroup(sol::object thing_obj, int eGroup) {
     if (!m_pGameInterface || !SetScriptingStateGroup_API) {
         Log("!!! ERROR: SetScriptingStateGroup - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: SetScriptingStateGroup - pThing is null!");
         return;
     }
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
     // Cast the int from Lua to the enum
-    SetScriptingStateGroup_API(m_pGameInterface, pThing, static_cast<EScriptingStateGroups>(eGroup));
+    SetScriptingStateGroup_API(m_pGameInterface, thingCopy, static_cast<EScriptingStateGroups>(eGroup));
 }
 
-int LuaQuestState::GetScriptingStateGroup(const std::shared_ptr<CScriptThing>& spThing) {
+int LuaQuestState::GetScriptingStateGroup(sol::object thing_obj) {
     if (!m_pGameInterface || !GetScriptingStateGroup_API) {
         Log("!!! ERROR: GetScriptingStateGroup - API not available!");
         return 0; // Return a default/null enum value
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: GetScriptingStateGroup - pThing is null!");
         return 0;
     }
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
     // Cast the enum result to an int for Lua
-    return static_cast<int>(GetScriptingStateGroup_API(m_pGameInterface, pThing));
+    return static_cast<int>(GetScriptingStateGroup_API(m_pGameInterface, thingCopy));
 }
 
-void LuaQuestState::ResetScriptingStateGroup(const std::shared_ptr<CScriptThing>& spThing) {
+void LuaQuestState::ResetScriptingStateGroup(sol::object thing_obj) {
     if (!m_pGameInterface || !ResetScriptingStateGroup_API) {
         Log("!!! ERROR: ResetScriptingStateGroup - API not available!");
         return;
     }
-    CScriptThing* pThing = spThing.get();
+    CScriptThing* pThing = GetScriptThingFromSolObject(thing_obj);
     if (!pThing) {
         Log("!!! ERROR: ResetScriptingStateGroup - pThing is null!");
         return;
     }
-    ResetScriptingStateGroup_API(m_pGameInterface, pThing);
+    CScriptThing thingCopy = *pThing;
+    if (thingCopy.pImp.Info) {
+        thingCopy.pImp.Info->RefCount++;
+    }
+    ResetScriptingStateGroup_API(m_pGameInterface, thingCopy);
 }
 
 void LuaQuestState::SetMaxHeroReactionDistance(const std::shared_ptr<CScriptThing>& spThing, float distance) {

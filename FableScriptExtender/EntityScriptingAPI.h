@@ -69,11 +69,11 @@ enum EXboxControllerButton : __int32
     XBOX_PAD_RIGHT_ANALOGUE_STICK = 0x12,
 };
 enum ETextGroupSelectionMethod {
-    GROUP_SELECT_FIRST = 0,
+    GROUP_SELECT_NONE = 0,
     GROUP_SELECT_RANDOM = 1,
     GROUP_SELECT_RANDOM_NO_REPEAT = 2,
     GROUP_SELECT_SEQUENTIAL = 3,
-    GROUP_SELECT_NONE = 4
+    GROUP_SELECT_FIRST_ONLY = 4
 };
 enum EScriptEntityMoveType : __int32
 {

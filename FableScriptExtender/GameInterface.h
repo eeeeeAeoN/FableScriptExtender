@@ -806,7 +806,12 @@ namespace CHeroLogBook {
         };
     }
 }
-template<class T> class CArray; 
+template<class T>
+struct CArray {
+    T* _Myfirst;
+    T* _Mylast;
+    T* _Myend;
+};
 
 typedef void(__thiscall* tDestructor)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tError)(CGameScriptInterfaceBase* This, const CCharString* pErrorType, const CCharString* pMessage, const CCharString* pContext, unsigned int unknown);
@@ -1506,7 +1511,7 @@ typedef float(__thiscall* tGetGuildSealRecallAngleXY)(CGameScriptInterfaceBase* 
 typedef void(__thiscall* tSetReadableObjectText)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CWideString* pText);
 typedef void(__thiscall* tEntitySetTargetable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bTargetable);
 typedef void(__thiscall* tEntityTeleportToThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThingToMove, const CScriptThing* pTargetThing, bool bUnknown);
-typedef float(__thiscall* tGetHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
+typedef double(__thiscall* tGetHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
 typedef void(__thiscall* tEntitySetAsDrawable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bDrawable);
 typedef void(__thiscall* tGiveHeroObject)(CGameScriptInterfaceBase* This, const CCharString* pObjectDefName, int iAmount, bool bUnknown);
 typedef CWideString* (__thiscall* tGetFormattedString)(CGameScriptInterfaceBase* This, CWideString* pResult, const CCharString* pTextKey, const std::vector<CWideString>* pArgs);
@@ -1557,15 +1562,15 @@ typedef void(__thiscall* tResetThankingPhrase)(CGameScriptInterfaceBase* This, C
 typedef void(__thiscall* tSetIgnoringPhrase)(CGameScriptInterfaceBase* This, CScriptThing* pThing, unsigned int phraseID);
 typedef unsigned int(__thiscall* tGetIgnoringPhrase)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tResetIgnoringPhrase)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tSetWanderCentrePoint)(CGameScriptInterfaceBase* This, CScriptThing* pThing, C3DVector center);
-typedef C3DVector* (__thiscall* tGetWanderCentrePoint)(CGameScriptInterfaceBase* This, C3DVector* pResult, CScriptThing* pThing);
-typedef void(__thiscall* tResetWanderCentrePoint)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tSetWanderMinDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing, float distance);
-typedef float(__thiscall* tGetWanderMinDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tResetWanderMinDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tSetWanderMaxDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing, float distance);
-typedef float(__thiscall* tGetWanderMaxDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tResetWanderMaxDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
+typedef void(__thiscall* tSetWanderCentrePoint)(CGameScriptInterfaceBase* This, CScriptThing thing, C3DVector center);
+typedef C3DVector* (__thiscall* tGetWanderCentrePoint)(CGameScriptInterfaceBase* This, C3DVector* pResult, CScriptThing thing);
+typedef void(__thiscall* tResetWanderCentrePoint)(CGameScriptInterfaceBase* This, CScriptThing thing);
+typedef void(__thiscall* tSetWanderMinDistance)(CGameScriptInterfaceBase* This, CScriptThing thing, float distance);
+typedef float(__thiscall* tGetWanderMinDistance)(CGameScriptInterfaceBase* This, CScriptThing thing);
+typedef void(__thiscall* tResetWanderMinDistance)(CGameScriptInterfaceBase* This, CScriptThing thing);
+typedef void(__thiscall* tSetWanderMaxDistance)(CGameScriptInterfaceBase* This, CScriptThing thing, float distance);
+typedef float(__thiscall* tGetWanderMaxDistance)(CGameScriptInterfaceBase* This, CScriptThing thing);
+typedef void(__thiscall* tResetWanderMaxDistance)(CGameScriptInterfaceBase* This, CScriptThing thing);
 typedef void(__thiscall* tSetGossipCounter)(CGameScriptInterfaceBase* This, CScriptThing* pThing, int count);
 typedef int(__thiscall* tGetGossipCounter)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tResetGossipCounter)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
@@ -1579,9 +1584,9 @@ typedef void(__thiscall* tResetWarningPhrase)(CGameScriptInterfaceBase* This, CS
 typedef void(__thiscall* tSetBeerRequestPhrase)(CGameScriptInterfaceBase* This, CScriptThing* pThing, unsigned int phraseID);
 typedef unsigned int(__thiscall* tGetBeerRequestPhrase)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tResetBeerRequestPhrase)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tSetScriptingStateGroup)(CGameScriptInterfaceBase* This, CScriptThing* pThing, EScriptingStateGroups eGroup);
-typedef EScriptingStateGroups(__thiscall* tGetScriptingStateGroup)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tResetScriptingStateGroup)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
+typedef void(__thiscall* tSetScriptingStateGroup)(CGameScriptInterfaceBase* This, CScriptThing thing, EScriptingStateGroups eGroup);
+typedef EScriptingStateGroups(__thiscall* tGetScriptingStateGroup)(CGameScriptInterfaceBase* This, CScriptThing thing);
+typedef void(__thiscall* tResetScriptingStateGroup)(CGameScriptInterfaceBase* This, CScriptThing thing);
 typedef void(__thiscall* tSetMaxHeroReactionDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing, float distance);
 typedef float(__thiscall* tGetMaxHeroReactionDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tResetMaxHeroReactionDistance)(CGameScriptInterfaceBase* This, CScriptThing* pThing);

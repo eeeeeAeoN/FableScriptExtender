@@ -20,8 +20,11 @@ public:
     void ShowMessage(const std::string& message, float duration);
     void ActivateQuest(const std::string& questName);
     void ActivateQuestWithoutLoadingResources(const std::string& questName);
+    void ActivateMultipleQuests(sol::table questNamesTable);
+    void ActivateMultipleQuestsWithoutLoadingResources(sol::table questNamesTable);
     void AddQuestCard(const std::string& questCardObjectName, const std::string& questScriptName, bool replayable, bool skip_GM_message);
     void SetHeroGuideShowsQuestCards(bool show);
+    void SetHeroGuideToShowQuestCardsWhenSpokenTo(bool show);
     void GiveQuestCardDirectly(const std::string& textDBEntry, const std::string& questName, bool flag);
     void SetQuestGoldReward(const std::string& questName, int amount);
     void SetQuestRenownReward(const std::string& questName, int amount);
@@ -29,7 +32,9 @@ public:
     void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
     void DeactivateQuest(const std::string& questName, unsigned int delay);
-    void Pause(float duration);
+    void PrepareQuestsWhenFinalQuestIsActivated(const std::string& questName);
+    void PrepareQuestsWhenFinalQuestIsCompleted();
+    bool Pause(float duration);
     void PlayCutscene(sol::object cutscene_obj, sol::table actors, sol::optional<sol::table> flags = sol::nullopt);
     void RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> setupcond = sol::nullopt, sol::optional<bool> skippable = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt);
     bool StartCutscene(sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt);
@@ -50,7 +55,7 @@ public:
     void EntitySetTargetable(CScriptThing* pThing, bool isTargetable);
     void EntityTeleportToThing(CScriptThing* pThingToMove, CScriptThing* pTargetThing);
     void EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable);
-    void GiveHeroObject(const std::string& objectDefName, int amount);
+    void GiveHeroObject(const std::string& objectDefName, int amount, sol::optional<bool> bSilent = sol::nullopt);
     void RemoveThing(sol::object thing_obj);
     void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
     void SetQuestWorldMapOffset(const std::string& questName, int x, int y);
@@ -97,8 +102,8 @@ public:
     void GiveHeroAbility(int abilityId, bool give);
     void SetBeerRequestPhrase(const std::shared_ptr<CScriptThing>& spThing, unsigned int phraseID);
     void ResetBeerRequestPhrase(const std::shared_ptr<CScriptThing>& spThing);
-    void SetScriptingStateGroup(const std::shared_ptr<CScriptThing>& spThing, int eGroup);
-    void ResetScriptingStateGroup(const std::shared_ptr<CScriptThing>& spThing);
+    void SetScriptingStateGroup(sol::object thing_obj, int eGroup);
+    void ResetScriptingStateGroup(sol::object thing_obj);
     void SetMaxHeroReactionDistance(const std::shared_ptr<CScriptThing>& spThing, float distance);
     void ResetMaxHeroReactionDistance(const std::shared_ptr<CScriptThing>& spThing);
     void SetActionFrequency(const std::shared_ptr<CScriptThing>& spThing, int frequency);
@@ -529,12 +534,12 @@ public:
     void ResetThankingPhrase(const std::shared_ptr<CScriptThing>& spThing);
     void SetIgnoringPhrase(const std::shared_ptr<CScriptThing>& spThing, unsigned int phraseID);
     void ResetIgnoringPhrase(const std::shared_ptr<CScriptThing>& spThing);
-    void SetWanderCentrePoint(const std::shared_ptr<CScriptThing>& spThing, sol::table pos);
-    void ResetWanderCentrePoint(const std::shared_ptr<CScriptThing>& spThing);
-    void SetWanderMinDistance(const std::shared_ptr<CScriptThing>& spThing, float distance);
-    void ResetWanderMinDistance(const std::shared_ptr<CScriptThing>& spThing);
-    void SetWanderMaxDistance(const std::shared_ptr<CScriptThing>& spThing, float distance);
-    void ResetWanderMaxDistance(const std::shared_ptr<CScriptThing>& spThing);
+    void SetWanderCentrePoint(sol::object thing_obj, sol::table pos);
+    void ResetWanderCentrePoint(sol::object thing_obj);
+    void SetWanderMinDistance(sol::object thing_obj, float distance);
+    void ResetWanderMinDistance(sol::object thing_obj);
+    void SetWanderMaxDistance(sol::object thing_obj, float distance);
+    void ResetWanderMaxDistance(sol::object thing_obj);
     void SetGossipCounter(const std::shared_ptr<CScriptThing>& spThing, int count);
     void ResetGossipCounter(const std::shared_ptr<CScriptThing>& spThing);
     void SetMaxGossipPhrase(const std::shared_ptr<CScriptThing>& spThing, int max);
@@ -721,7 +726,7 @@ public:
     int GetPlayerCreatureCombatMultiplier();
     int GetPlayerCreatureCombatMultiplierRunningNumHits();
     int GetActiveGossipCategoriesSize();
-    int GetScriptingStateGroup(const std::shared_ptr<CScriptThing>& spThing);
+    int GetScriptingStateGroup(sol::object thing_obj);
     int GetTimeToSpendHarassingHero(const std::shared_ptr<CScriptThing>& spThing);
     int GetActionFrequency(const std::shared_ptr<CScriptThing>& spThing);
     int GetBettingAmount();
@@ -775,7 +780,7 @@ public:
     unsigned int PlaySoundAtPos(sol::table position, const std::string& soundName);
 
     float GetHeroAge();
-    float GetHealth(sol::object thing_obj);
+    double GetHealth(sol::object thing_obj);
     float GetHeroFatness();
     float GetActionFrequencyVariation(const std::shared_ptr<CScriptThing>& spThing);
     float GetMaxHeroReactionDistance(const std::shared_ptr<CScriptThing>& spThing);
@@ -802,8 +807,8 @@ public:
     float GetBestTimePairs();
     float GetBestTimeSorting();
     float GetBestTimeGuessTheAddition();
-    float GetWanderMinDistance(const std::shared_ptr<CScriptThing>& spThing);
-    float GetWanderMaxDistance(const std::shared_ptr<CScriptThing>& spThing);
+    float GetWanderMinDistance(sol::object thing_obj);
+    float GetWanderMaxDistance(sol::object thing_obj);
     float GetHeroHealth();
 
     sol::object MsgOnHeroCastSpell(sol::this_state s);
@@ -877,7 +882,7 @@ public:
     sol::table GetAllCreaturesExcludingHero(sol::this_state s);
     sol::table GetAllThingsWithDefNameByDistanceFrom(const std::shared_ptr<CScriptThing>& spRelativeTo, const std::string& defName, sol::this_state s);
     sol::table GetAllCreaturesInAreaWithScriptName(const std::string& scriptName, sol::table position, float radius, sol::this_state s);
-    sol::table GetWanderCentrePoint(const std::shared_ptr<CScriptThing>& spThing, sol::this_state s);
+    sol::table GetWanderCentrePoint(sol::object thing_obj, sol::this_state s);
     sol::table DebugGetAllTextEntriesForTargetedThing(sol::this_state s);
     sol::table GetThingDebugInfo(CScriptThing* pThing, sol::this_state s);
     sol::table MsgOnBoastsMade(sol::this_state s);

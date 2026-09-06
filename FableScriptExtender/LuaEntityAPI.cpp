@@ -2470,29 +2470,20 @@ void LuaEntityAPI::FireProjectileWeaponAtTarget_NonBlocking(CScriptThing* pMe, c
 void LuaEntityAPI::Speak_Blocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& dialogueKey,
     int selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade)
 {
-    LogToFile("===== Speak_Blocking Wrapper START =====");
-    std::stringstream ss_log;
-
     // 1. Check if we have the persistent handle
     if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
         LogToFile("!!! ERROR: Speak_Blocking - No control handle! Did you call AcquireControl()?");
-        LogToFile("===== Speak_Blocking Wrapper END (Failure: No Handle) =====");
         return;
     }
 
-    // 2. Check prerequisites for the blocking wait (matching SpeakAndWait/MoveToPosition)
-    //    Ensure IsActiveThreadTerminating_API is available, as used in the working examples.
-    if (!NewScriptFrame_API || !IsActiveThreadTerminating_API) { // <--- Use IsActiveThreadTerminating_API
+    // 2. Check prerequisites for the blocking wait
+    if (!NewScriptFrame_API || !IsActiveThreadTerminating_API) {
         LogToFile("!!! ERROR: Speak_Blocking - Wait prerequisites not met (NewScriptFrame or IsActiveThreadTerminating_API missing)!");
-        LogToFile("===== Speak_Blocking Wrapper END (Failure: API Missing) =====");
         return;
     }
 
     // 3. Input Validation for Target
     CScriptThing* pTargetThing = spTargetThing.get();
-    if (!pTargetThing) {
-        LogToFile("!!! WARNING: Speak_Blocking - Target CScriptThing* is NULL. Proceeding, but game might require a target.");
-    }
 
     // 4. Get Expert and VTable from our existing handle
     CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
@@ -2500,57 +2491,30 @@ void LuaEntityAPI::Speak_Blocking(CScriptThing* pMe, const std::shared_ptr<CScri
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
-        // --- (Optional but Recommended) Clear Existing Commands ---
-        if (pVTable->ClearCommands) {
-            LogToFile("    [Speak_Blocking] Clearing existing commands...");
-            try { pVTable->ClearCommands(pExpert); }
-            catch (...) { LogToFile("!!! EXCEPTION during ClearCommands!"); }
-        }
-        else {
-            LogToFile("!!! WARNING: Speak_Blocking - ClearCommands function pointer is null!"); // Added warning if ClearCommands is missing
-        }
-
         // --- Issue Speak Command ---
         if (pVTable->Speak) {
-            LogToFile("    [Speak_Blocking] Issuing 'Speak' command...");
-            FableString fsKey(dialogueKey.c_str());
             ETextGroupSelectionMethod eSelectMethod = static_cast<ETextGroupSelectionMethod>(selectionMethod);
 
-            ss_log.str(""); // Clear log stream
-            ss_log << "  Parameters:"
-                << "\n    Target: 0x" << std::hex << pTargetThing
-                << "\n    Key: " << dialogueKey
-                << "\n    Method: " << std::dec << selectionMethod
-                << "\n    Listen: " << (makeTargetListen ? "true" : "false")
-                << "\n    2D Sound: " << (soundIn2D ? "true" : "false")
-                << "\n    Over Fade: " << (overScreenFade ? "true" : "false");
-            LogToFile(ss_log.str());
-
-
             try {
-                // Call the NON-BLOCKING VTable function using the const char* from the FableString
-                pVTable->Speak(pExpert, pTargetThing, CCharString_ToConstChar_API(fsKey.get()), eSelectMethod,
+                // Call the Speak function directly with the dialogueKey C-string matching the game binary
+                pVTable->Speak(pExpert, pTargetThing, dialogueKey.c_str(), eSelectMethod,
                     makeTargetListen, soundIn2D, overScreenFade);
-                LogToFile("    [Speak_Blocking] ...'Speak' command issued successfully.");
 
-                // --- BLOCKING Wait Loop (Matching SpeakAndWait/MoveToPosition) ---
+                // --- BLOCKING Wait Loop (Matching game disassembly: while IsPerformingScriptTask NewScriptFrame) ---
                 if (pVTable->IsPerformingScriptTask) {
-                    LogToFile("    [Speak_Blocking] Entering wait loop...");
-                    int waitFrames = 0;
-                    // Added pExpert check in loop condition for extra safety, like SpeakAndWait
-                    while (pExpert && pVTable->IsPerformingScriptTask(pExpert)) {
-                        NewScriptFrame_API(m_pGameInterface); // Yield frame
-                        waitFrames++;
-
-                        // *** USE THE SAME TERMINATION CHECK AS WORKING FUNCTIONS ***
-                        if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
-                            LogToFile("    [Speak_Blocking] ...Thread terminating during speech wait (waited " + std::to_string(waitFrames) + " frames).");
-                            break; // Exit wait loop
-                        }
+                    CGameScriptInterfaceBase* pActualInterface = m_pGameInterface;
+                    if (g_pCurrentRunningEntityHost && g_pCurrentRunningEntityHost->pInterface) {
+                        pActualInterface = g_pCurrentRunningEntityHost->pInterface;
                     }
-                    // Check if the loop exited due to termination or completion
-                    if (!(IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface))) {
-                        LogToFile("    [Speak_Blocking] ...Wait loop finished after " + std::to_string(waitFrames) + " frames.");
+
+                    while (pExpert && pVTable->IsPerformingScriptTask(pExpert)) {
+                        if (NewScriptFrame_API && pActualInterface) {
+                            NewScriptFrame_API(pActualInterface);
+                        }
+
+                        if (IsActiveThreadTerminating_API && pActualInterface && IsActiveThreadTerminating_API(pActualInterface)) {
+                            break;
+                        }
                     }
                 }
                 else {
@@ -2570,8 +2534,6 @@ void LuaEntityAPI::Speak_Blocking(CScriptThing* pMe, const std::shared_ptr<CScri
     else {
         LogToFile("!!! ERROR: Speak_Blocking - Failed to get valid Expert object or derived VTable from handle!");
     }
-
-    LogToFile("===== Speak_Blocking Wrapper END =====");
 }
 
 void LuaEntityAPI::Converse_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& dialogueKey) {
