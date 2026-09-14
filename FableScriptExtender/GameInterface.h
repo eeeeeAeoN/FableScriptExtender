@@ -931,11 +931,11 @@ typedef CScriptThing* (__thiscall* tCreateExplosion)(CGameScriptInterfaceBase* T
 typedef CScriptThing* (__thiscall* tCreatePhysicalBarrier)(CGameScriptInterfaceBase* This, CScriptThing* pResult, float size, const C3DVector* pPosition, const C3DVector* pDirection, CCharString scriptName);
 typedef CScriptThing* (__thiscall* tCreateRumble)(CGameScriptInterfaceBase* This, CScriptThing* pResult, const C3DVector* pPosition, float f1, float f2, CCharString scriptName);
 typedef void(__thiscall* tClearAllRumbles)(CGameScriptInterfaceBase* This);
-typedef void(__thiscall* tRemoveThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool b1, bool b2);
+typedef void(__thiscall* tRemoveThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool call_on_die, bool set_as_death_persistent);
 typedef void(__thiscall* tShowOnScreenMessage1)(CGameScriptInterfaceBase* This, const C2DVector* pPosition, const CCharString* pMessage, const CRGBColour* pColour, const CCharString* pFontName);
 typedef void(__thiscall* tShowMessageWithButtons)(CGameScriptInterfaceBase* This, const CCharString* pMessage, const CCharString* pButton1Response, const CCharString* pButton2Response, float displayTime);
 typedef void(__thiscall* tShowOnScreenMessage3)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
-typedef void(__thiscall* tModifyThingHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, float amount, bool bUnknown);
+typedef void(__thiscall* tModifyThingHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, float amount, int allowed_to_kill);
 typedef void(__thiscall* tEntitySetMaxHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, float maxHealth, bool bSetCurrentToMax);
 typedef void(__thiscall* tSetThingAsKilled)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
 typedef void(__thiscall* tGiveHeroNewQuestObjective)(CGameScriptInterfaceBase* This, const CCharString* pObjectiveText, unsigned int objectiveID);
@@ -955,8 +955,8 @@ typedef bool(__thiscall* tIsQuestActive)(CGameScriptInterfaceBase* This, const C
 typedef bool(__thiscall* tIsQuestRegistered)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
 typedef bool(__thiscall* tIsQuestCompleted)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
 typedef bool(__thiscall* tIsQuestFailed)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
-typedef void(__thiscall* tSetQuestAsCompleted)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, bool b1, bool b2, bool b3);
-typedef void(__thiscall* tSetQuestAsFailed)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, bool b1, const CWideString* pMessage, bool b2);
+typedef void(__thiscall* tSetQuestAsCompleted)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, bool display_screen, bool auto_save, bool force_regular_auto_save);
+typedef void(__thiscall* tSetQuestAsFailed)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, bool display_screen, const CWideString* pMessage, bool offer_teleport_to_guild);
 typedef void(__thiscall* tSetQuestAsPersistent)(CGameScriptInterfaceBase* This, const CCharString* pQuestName, bool bIsPersistent);
 typedef const CCharString* (__thiscall* tGetExclusiveQuestScriptName)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tRemoveQuestCardFromGuild)(CGameScriptInterfaceBase* This, const CCharString* pQuestName);
@@ -1066,7 +1066,7 @@ typedef void(__thiscall* tGiveHeroExpression)(CGameScriptInterfaceBase* This, co
 typedef bool(__thiscall* tHeroHasExpression)(CGameScriptInterfaceBase* This, const CCharString* pExpressionName);
 typedef bool(__thiscall* tIsHeroPerformingExpression)(CGameScriptInterfaceBase* This, const CCharString* pExpressionName);
 typedef bool(__thiscall* tIsDPadButtonHeldForExpression)(CGameScriptInterfaceBase* This, const CCharString* pExpressionName);
-typedef void(__thiscall* tEntityFollowThing)(CGameScriptInterfaceBase* This, const CScriptThing* pFollower, const CScriptThing* pTarget, float distance, bool bUnknown);
+typedef void(__thiscall* tEntityFollowThing)(CGameScriptInterfaceBase* This, const CScriptThing* pFollower, const CScriptThing* pTarget, float distance, bool avoid_dynamic_obstacles);
 typedef void(__thiscall* tEntityStopFollowing)(CGameScriptInterfaceBase* This, const CScriptThing* pFollower);
 typedef bool(__thiscall* tGetFollowingEntityList)(CGameScriptInterfaceBase* This, const CScriptThing* pTarget, std::vector<CScriptThing>* pOutFollowers);
 typedef bool(__thiscall* tGetHeroSummonedCreaturesList)(CGameScriptInterfaceBase* This, std::vector<CScriptThing>* pOutCreatures);
@@ -1100,7 +1100,7 @@ typedef float(__thiscall* tGetHeroHealthPercentage)(CGameScriptInterfaceBase* Th
 typedef int(__thiscall* tGetHeroWillEnergy)(CGameScriptInterfaceBase* This);
 typedef int(__thiscall* tGetHeroWillEnergyMax)(CGameScriptInterfaceBase* This);
 typedef int(__thiscall* tGetHeroWillEnergyPercentage)(CGameScriptInterfaceBase* This);
-typedef void(__thiscall* tChangeHeroHealthBy)(CGameScriptInterfaceBase* This, float amount, bool b1, bool b2);
+typedef void(__thiscall* tChangeHeroHealthBy)(CGameScriptInterfaceBase* This, float how_much, int allowed_to_kill, bool show_change);
 typedef int(__thiscall* tGetHeroGold)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tSetHeroAbleToGainExperience)(CGameScriptInterfaceBase* This, bool bCanGain);
 typedef void(__thiscall* tSheatheHeroWeapons)(CGameScriptInterfaceBase* This);
@@ -1161,9 +1161,9 @@ typedef void(__thiscall* tSetHeroHandLampAsLit)(CGameScriptInterfaceBase* This, 
 typedef bool(__thiscall* tIsWearingClothingItem)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pClothingDefName);
 typedef bool(__thiscall* tIsHeroNaked)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tEntityResetAsPureAINarrator)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
-typedef int(__thiscall* tAddNewConversation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool b1, bool b2);
+typedef int(__thiscall* tAddNewConversation)(CGameScriptInterfaceBase* This, const CScriptThing* first_thing_in_conversation, bool sound_in_2d, bool play_during_cut_scenes);
 typedef void(__thiscall* tAddPersonToConversation)(CGameScriptInterfaceBase* This, int conversationID, const CScriptThing* pPerson);
-typedef void(__thiscall* tAddLineToConversation)(CGameScriptInterfaceBase* This, int conversationID, const CCharString* pLine, bool bUnknown, const CScriptThing* pSpeaker, const CScriptThing* pListener);
+typedef void(__thiscall* tAddLineToConversation)(CGameScriptInterfaceBase* This, int conversationID, const CCharString* pLine, bool show_subtitle, const CScriptThing* pSpeaker, const CScriptThing* pListener);
 typedef void(__thiscall* tRemoveConversation)(CGameScriptInterfaceBase* This, int conversationID, bool bUnknown);
 typedef bool(__thiscall* tIsConversationActive)(CGameScriptInterfaceBase* This, int conversationID);
 typedef void(__thiscall* tPlayAVIMovie)(CGameScriptInterfaceBase* This, const CCharString* pMovieName);
@@ -1316,7 +1316,7 @@ typedef void(__thiscall* tEntityGetAppearanceSeed)(CGameScriptInterfaceBase* Thi
 typedef void(__thiscall* tEntitySetAsForSale)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bForSale);
 typedef void(__thiscall* tEntitySetStockItemPrice)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, int price);
 typedef int(__thiscall* tEntityGetStockItemPrice)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
-typedef void(__thiscall* tEntityPlayObjectAnimation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pAnimName, bool bUnknown);
+typedef void(__thiscall* tEntityPlayObjectAnimation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pAnimName, bool looping);
 typedef void(__thiscall* tEntitySetMaxRunningSpeed)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, float speed);
 typedef void(__thiscall* tEntitySetMaxWalkingSpeed)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, float speed);
 typedef void(__thiscall* tEntityResetMaxRunningSpeed)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
@@ -1510,7 +1510,7 @@ typedef C3DVector* (__thiscall* tGetGuildSealRecallPos)(CGameScriptInterfaceBase
 typedef float(__thiscall* tGetGuildSealRecallAngleXY)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tSetReadableObjectText)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CWideString* pText);
 typedef void(__thiscall* tEntitySetTargetable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bTargetable);
-typedef void(__thiscall* tEntityTeleportToThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThingToMove, const CScriptThing* pTargetThing, bool bUnknown);
+typedef void(__thiscall* tEntityTeleportToThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThingToMove, const CScriptThing* pTargetThing, int via_teleport);
 typedef double(__thiscall* tGetHealth)(CGameScriptInterfaceBase* This, const CScriptThing* pThing);
 typedef void(__thiscall* tEntitySetAsDrawable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bDrawable);
 typedef void(__thiscall* tGiveHeroObject)(CGameScriptInterfaceBase* This, const CCharString* pObjectDefName, int iAmount, bool bUnknown);
@@ -1653,11 +1653,11 @@ typedef void(__thiscall* tResetLookForFiniteTime)(CGameScriptInterfaceBase* This
 typedef void(__thiscall* tSetAvoidRegionExits)(CGameScriptInterfaceBase* This, CScriptThing* pThing, bool bAvoid);
 typedef bool(__thiscall* tGetAvoidRegionExits)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
 typedef void(__thiscall* tResetAvoidRegionExits)(CGameScriptInterfaceBase* This, CScriptThing* pThing);
-typedef void(__thiscall* tEntitySetAsKillable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bKillable, bool bUnknown);
+typedef void(__thiscall* tEntitySetAsKillable)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool bKillable, bool allow_stat_changes);
 typedef void(__thiscall* tEntitySetOpinionReactionMask)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CCharString* pMaskName);
 typedef void(__thiscall* tSetThingHasInformation)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, bool wabder, bool wave, bool continue_ai);
-typedef void(__thiscall* tEntitySetFacingAngleTowardsThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CScriptThing* pTarget, bool bUnknown);
-typedef void(__thiscall* tGiveHeroYesNoQuestion)(CGameScriptInterfaceBase* This, const CCharString* pQuestionText, const CCharString* pYesText, const CCharString* pNoText, const CCharString* pUnknown, bool bUnknown);
+typedef void(__thiscall* tEntitySetFacingAngleTowardsThing)(CGameScriptInterfaceBase* This, const CScriptThing* pThing, const CScriptThing* pTarget, bool immediate);
+typedef void(__thiscall* tGiveHeroYesNoQuestion)(CGameScriptInterfaceBase* This, const CCharString* pQuestionText, const CCharString* pYesText, const CCharString* pNoText, const CCharString* pButton3Response, bool wait_before_asking);
 typedef int(__thiscall* tMsgIsQuestionAnsweredYesOrNo)(CGameScriptInterfaceBase* This);
 typedef void(__thiscall* tTakeObjectFromHero)(CGameScriptInterfaceBase* This, const CCharString* pObjectDefName);
 typedef void(__thiscall* tGiveHeroGold)(CGameScriptInterfaceBase* This, int amount);

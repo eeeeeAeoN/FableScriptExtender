@@ -255,9 +255,13 @@ template<int N> void LuaQuestHost::ThreadRunner() {
 
 INST_TR_64(0)
 
-void LuaQuestHost::Destructor(bool bDelete) {
-    LogToFile("    (Quest) LuaQuestHost::Destructor called for '" + m_scriptName + "' (bDelete=" + std::to_string(bDelete) + ")");
+void* __thiscall LuaQuestHost::Destructor(unsigned int flags) {
+    LogToFile("    (Quest) LuaQuestHost::Destructor called for '" + m_scriptName + "' (flags=" + std::to_string(flags) + ")");
     CleanupThreads();
+    if (flags & 1) {
+        delete this;
+    }
+    return this;
 }
 
 void LuaQuestHost::OnPersist(void* pCtx) {

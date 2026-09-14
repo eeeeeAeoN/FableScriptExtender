@@ -18,7 +18,7 @@ public:
     CScriptDataBase* pData;          // 0x18
     DWORD            unknown_1C;     // 0x1C
 
-    void Destructor(bool bDelete);
+    void* __thiscall Destructor(unsigned int flags);
     void Main();
     void Init();
 

@@ -132,6 +132,10 @@ tStdMap_OperatorBracket                 StdMap_OperatorBracket_API = nullptr;
 tStdMap_Bool_OperatorBracket            StdMap_Bool_OperatorBracket_API = nullptr;
 tStdMap_Bool_Destructor                 StdMap_Bool_Destroy_API = nullptr;
 tStdMap_Destructor                      StdMap_Destroy_API = nullptr;
+tStdMap_String_Constructor              StdMap_String_Construct_API = nullptr;
+tStdMap_String_Destructor               StdMap_String_Destroy_API = nullptr;
+tStdMap_String_OperatorBracket          StdMap_String_OperatorBracket_API = nullptr;
+tCCharString_AssignFromChar             CCharString_AssignFromChar_API = nullptr;
 tCBaseObject_Constructor                CBaseObject_Construct_API = nullptr;
 tCBaseObject_AssignmentOperator         CBaseObject_Assign_API = nullptr;
 tCBaseObject_Destructor                 CBaseObject_Destroy_API = nullptr;
@@ -154,6 +158,9 @@ tFadeOutAndKillEntity                   FadeOutAndKillEntity_API = nullptr;
 tAddLogbookStoryEntry                   AddLogbookStoryEntry_API = nullptr;
 tAddLogbookStoryEntryString             AddLogbookStoryEntryString_API = nullptr;
 tAddLogbookTutorialEntry                AddLogbookTutorialEntry_API = nullptr;
+tAddLogbookTutorialEntryPC              AddLogbookTutorialEntryPC_API = nullptr;
+tCCharString_ToWideString               CCharString_ToWideString_API = nullptr;
+tCWideString_Destructor                 CWideString_Destructor_API = nullptr;
 
 void InitializeFableAPI() {
     LogToFile("--- Initializing Fable API Pointers ---");
@@ -192,11 +199,11 @@ void InitializeFableAPI() {
     StdMap_OperatorBracket_API = ASLR<tStdMap_OperatorBracket>(0xCD3D2E);
     StdMap_Bool_OperatorBracket_API = ASLR<tStdMap_Bool_OperatorBracket>(0x008ADF10);
     StdMap_Bool_Destroy_API = ASLR<tStdMap_Bool_Destructor>(0x007ADD50);
+    StdMap_String_Construct_API = ASLR<tStdMap_String_Constructor>(0x009AC2D0);
+    StdMap_String_Destroy_API = ASLR<tStdMap_String_Destructor>(0x009AC310);
+    StdMap_String_OperatorBracket_API = ASLR<tStdMap_String_OperatorBracket>(0x009AC700);
+    CCharString_AssignFromChar_API = ASLR<tCCharString_AssignFromChar>(0x0099EFE0);
     CBaseObject_Construct_API = ASLR<tCBaseObject_Constructor>(0x99A380);
-    // NOTE: 0x99A3B0 was a generic/wrong CBaseObject assignment operator instantiation.
-    // Verified against real Fable.exe disasm of EmptyGrave::Main: the actual call used to
-    // assign a CScriptGameResourceObjectScriptedThingBase handle into the
-    // std::map<CCharString,CScriptGameResourceObjectScriptedThingBase> actor slot is at 0x8ABD10.
     CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x8ABD10);
     CBaseObject_Destroy_API = ASLR<tCBaseObject_Destructor>(0x99A430);
     g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
@@ -221,6 +228,9 @@ void InitializeFableAPI() {
     AddLogbookStoryEntry_API = ASLR<tAddLogbookStoryEntry>(0x00CBE87F);
     AddLogbookStoryEntryString_API = ASLR<tAddLogbookStoryEntryString>(0x00CBE960);
     AddLogbookTutorialEntry_API = ASLR<tAddLogbookTutorialEntry>(0x00CBE9EE);
+    AddLogbookTutorialEntryPC_API = ASLR<tAddLogbookTutorialEntryPC>(0x00CBEA81);
+    CCharString_ToWideString_API = ASLR<tCCharString_ToWideString>(0x0099E480);
+    CWideString_Destructor_API = ASLR<tCWideString_Destructor>(0x0099B510);
 
     LogToFile("--- Fable API Pointers Initialized ---");
 }

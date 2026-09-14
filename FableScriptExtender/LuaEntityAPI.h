@@ -58,6 +58,7 @@ public:
     bool IsFollowActionRunning_NonBlocking(CScriptThing* pMe, sol::object target_obj);
     bool IsPerformingScriptTask();
     bool IsTalkedToByHero(CScriptThing* pMe);
+    bool MsgIsTalkedToBy(CScriptThing* pMe, const std::string& talkerName);
     bool IsNull(CScriptThing* pMe);
     bool IsKilledByHero(CScriptThing* pMe);
     bool IsAwareOfHero(CScriptThing* pMe);
@@ -92,6 +93,9 @@ public:
     bool MsgIsHitByAnyAggressiveSpecialAbilityFromHero(CScriptThing* pMe);
     bool MsgIsHitBySpecialAbilityFrom(CScriptThing* pMe, int abilityEnum, const std::string& sourceName);
     bool MsgIsKilledBy(CScriptThing* pMe, const std::string& killerName);
+    bool MsgHitFriendWithBareHands(CScriptThing* pMe);
+    bool MsgHitFriendWithMeleeWeapon(CScriptThing* pMe);
+    bool MsgHitFriendWithRangedWeapon(CScriptThing* pMe);
     int GetCurrentStateGroupType(CScriptThing* pMe);
 
     std::string GetDataString(CScriptThing* pMe);
@@ -107,6 +111,7 @@ public:
     std::shared_ptr<CScriptThing> MsgWhoHitMe(CScriptThing* pMe);
 
     sol::object MsgIsHitByHeroWithProjectileWeapon(CScriptThing* pMe, sol::this_state s);
+    sol::object MsgIsHitByWithProjectileWeapon(CScriptThing* pMe, const std::string& hitterName, sol::this_state s);
     sol::object MsgExpressionPerformedTo(CScriptThing* pMe, sol::this_state s);
     sol::object MsgReceivedMoney(CScriptThing* pMe, sol::this_state s);
 

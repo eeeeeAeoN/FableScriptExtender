@@ -28,7 +28,7 @@ public:
 
     CQ_SunnyvaleMasterData* m_pMasterData;
 
-    void Destructor(bool bDelete);
+    void* __thiscall Destructor(unsigned int flags);
     void RegisterMain();
     void Main();
     void Init();

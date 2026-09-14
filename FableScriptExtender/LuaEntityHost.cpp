@@ -7,10 +7,12 @@
 
 thread_local LuaEntityHost* g_pCurrentRunningEntityHost = nullptr;
 
-void LuaEntityHost::Destructor(bool bDelete) {
-    if (bDelete) {
-        LuaManager::GetInstance().UnregisterEntityScriptData(this);
+void* __thiscall LuaEntityHost::Destructor(unsigned int flags) {
+    LogToFile("    (Entity) LuaEntityHost::Destructor called (flags=" + std::to_string(flags) + ")");
+    if (flags & 1) {
+        delete this;
     }
+    return this;
 }
 
 void LuaEntityHost::Main() {

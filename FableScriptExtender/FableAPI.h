@@ -195,6 +195,10 @@ typedef CScriptGameResourceObjectScriptedThingBase* (__thiscall* tStdMap_Operato
 typedef bool* (__thiscall* tStdMap_Bool_OperatorBracket)(void* This, const CCharString* pKey);
 typedef void(__thiscall* tStdMap_Bool_Destructor)(void* This);
 typedef void(__thiscall* tStdMap_Destructor)(void* This);
+typedef void(__thiscall* tStdMap_String_Constructor)(void* This);
+typedef void(__thiscall* tStdMap_String_Destructor)(void* This);
+typedef CCharString* (__thiscall* tStdMap_String_OperatorBracket)(void* This, const CCharString* pKey);
+typedef const CCharString* (__thiscall* tCCharString_AssignFromChar)(CCharString* This, const char* str);
 typedef void* (__thiscall* tCBaseObject_Constructor)(void* This);
 typedef void* (__thiscall* tCBaseObject_AssignmentOperator)(void* This, const void* pOther);
 typedef void* (__thiscall* tCBaseObject_Destructor)(void* This);
@@ -221,6 +225,11 @@ typedef void(__fastcall* tFadeOutAndKillEntity)(const CScriptThing* pEntity, boo
 typedef void(__thiscall* tAddLogbookStoryEntry)(int entryID);
 typedef void(__thiscall* tAddLogbookStoryEntryString)(const CCharString* pString);
 typedef void(__thiscall* tAddLogbookTutorialEntry)(const CCharString* pString);
+typedef void(__fastcall* tAddLogbookTutorialEntryPC)(const CCharString* pString);
+
+struct CWideString;
+typedef CWideString* (__thiscall* tCCharString_ToWideString)(const CCharString* This, CWideString* pOutResult);
+typedef void (__thiscall* tCWideString_Destructor)(CWideString* This);
 
 extern t_malloc                         Game_malloc;
 extern tCCharString_Constructor_Literal CCharString_Construct_Literal;
@@ -246,6 +255,10 @@ extern tStdMap_OperatorBracket StdMap_OperatorBracket_API;
 extern tStdMap_Bool_OperatorBracket StdMap_Bool_OperatorBracket_API;
 extern tStdMap_Bool_Destructor StdMap_Bool_Destroy_API;
 extern tStdMap_Destructor StdMap_Destroy_API;
+extern tStdMap_String_Constructor StdMap_String_Construct_API;
+extern tStdMap_String_Destructor StdMap_String_Destroy_API;
+extern tStdMap_String_OperatorBracket StdMap_String_OperatorBracket_API;
+extern tCCharString_AssignFromChar CCharString_AssignFromChar_API;
 extern tCBaseObject_Constructor CBaseObject_Construct_API;
 extern tCBaseObject_AssignmentOperator CBaseObject_Assign_API;
 extern tCBaseObject_Destructor CBaseObject_Destroy_API;
@@ -271,6 +284,9 @@ extern tFadeOutAndKillEntity FadeOutAndKillEntity_API;
 extern tAddLogbookStoryEntry AddLogbookStoryEntry_API;
 extern tAddLogbookStoryEntryString AddLogbookStoryEntryString_API;
 extern tAddLogbookTutorialEntry AddLogbookTutorialEntry_API;
+extern tAddLogbookTutorialEntryPC AddLogbookTutorialEntryPC_API;
+extern tCCharString_ToWideString CCharString_ToWideString_API;
+extern tCWideString_Destructor CWideString_Destructor_API;
 
 std::shared_ptr<CScriptThing> WrapScriptThingOutput(CScriptThing* pThingBuffer);
 
