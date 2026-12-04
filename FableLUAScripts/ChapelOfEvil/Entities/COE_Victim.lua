@@ -14,7 +14,7 @@ function Main(quest, me)
         quest:EntitySetThingAsAllyOfThing(me, hero)
         quest:EntitySetThingAsAllyOfThing(hero, me)
 
-        if me ~= otherVictim then
+        if not me:IsEqualTo(otherVictim) then
             quest:EntitySetThingAsAllyOfThing(me, otherVictim)
             quest:EntitySetThingAsAllyOfThing(otherVictim, me)
         end

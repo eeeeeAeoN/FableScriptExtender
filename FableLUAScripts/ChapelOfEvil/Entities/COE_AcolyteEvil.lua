@@ -78,7 +78,7 @@ local function TeleportAcolytes(quest, moi)
 
     if moi and not moi:IsNull() and moi:IsAlive() then
         for _, acolyte in ipairs(acolytes) do
-            if acolyte == moi then
+            if acolyte:IsEqualTo(moi) then
                 if marker1 and not marker1:IsNull() then
                     quest:EntityTeleportToThing(moi, marker1, false)
                 end
@@ -248,22 +248,21 @@ function Main(quest, me)
                 quest:PauseAllNonScriptedEntities(false)
                 quest:EndMovieSequence()
             else
-                quest:PauseAllNonScriptedEntities(true)
-                quest:FixMovieSequenceCamera(true)
                 quest:FadeScreenOut(0.5, 0.5)
                 quest:Pause(0.5)
 
                 TeleportAcolytes(quest, me)
                 me:ReleaseControl()
 
+                quest:StartCutscene({ HERO = hero, ACOLYTE = me }, {}, true)
+
                 local victim = nil
                 if #followers == 1 then
-                    quest:PlayCutscene(
+                    quest:RunCutscene(
                         "CS_CHAPEL_EVIL_INTRO",
-                        { HERO = hero, ACOLYTE = me },
-                        {},
-                        { ["$LINE2"] = "TEXT_QST_019_FOLLOWERS_CHOOSE_SINGLE" },
-                        true
+                        true,
+                        false,
+                        { ["$LINE2"] = "TEXT_QST_019_FOLLOWERS_CHOOSE_SINGLE" }
                     )
                     local answer = quest:GiveHeroYesNoQuestion(
                         "TEXT_QST_019_SACRIFICE_VICTIM_SINGLE",
@@ -275,12 +274,11 @@ function Main(quest, me)
                         victim = followers[1]
                     end
                 else
-                    quest:PlayCutscene(
+                    quest:RunCutscene(
                         "CS_CHAPEL_EVIL_INTRO",
-                        { HERO = hero, ACOLYTE = me },
-                        {},
-                        { ["$LINE2"] = "TEXT_QST_019_FOLLOWERS_CHOOSE_MULTIPLE" },
-                        true
+                        true,
+                        false,
+                        { ["$LINE2"] = "TEXT_QST_019_FOLLOWERS_CHOOSE_MULTIPLE" }
                     )
                     local answer = quest:GiveHeroYesNoQuestion(
                         "TEXT_QST_019_SACRIFICE_VICTIM_MULTIPLE",
@@ -293,7 +291,7 @@ function Main(quest, me)
                         local followerTeleport = quest:GetThingWithScriptName("M_COE_FollowerTeleport")
                         if followerTeleport and not followerTeleport:IsNull() then
                             for _, f in ipairs(followers) do
-                                if f ~= victim then
+                                if not f:IsEqualTo(victim) then
                                     quest:EntityTeleportToThing(f, followerTeleport, false)
                                 end
                             end
@@ -302,21 +300,20 @@ function Main(quest, me)
                 end
 
                 if not victim or victim:IsNull() or not victim:IsAlive() then
-                    quest:PlayCutscene("CS_CHAPEL_EVIL_TORTURE_DENIED", { HERO = hero, ACOLYTE = me }, {}, {}, true)
+                    quest:RunCutscene("CS_CHAPEL_EVIL_TORTURE_DENIED", true, false)
+                    quest:EndCutscene()
                 else
                     local tortureType = GetMethodOfTorture(quest)
                     local methodLine = TORTURE_METHOD_TEXT[tortureType]
                     local tortureStartArgs = methodLine and { ["$LINE2"] = methodLine } or {}
-                    quest:PlayCutscene("CS_CHAPEL_EVIL_TORTURE_START", { HERO = hero, ACOLYTE = me }, {}, tortureStartArgs, true)
+                    quest:RunCutscene("CS_CHAPEL_EVIL_TORTURE_START", true, false, tortureStartArgs)
+                    quest:EndCutscene()
 
                     if victim:IsAlive() then
                         victimGender = TortureVictim(quest, victim)
                         quest:SetStateBool("VictimTortured", true)
                     end
                 end
-
-                quest:FixMovieSequenceCamera(false)
-                quest:PauseAllNonScriptedEntities(false)
             end
 
             if quest:GetStateBool("VictimTortured") then

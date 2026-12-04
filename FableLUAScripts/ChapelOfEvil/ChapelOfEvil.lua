@@ -97,7 +97,7 @@ function TeleportAcolytes(quest, moi)
 
     if moi and not moi:IsNull() and moi:IsAlive() then
         for _, acolyte in ipairs(acolytes) do
-            if acolyte == moi then
+            if acolyte:IsEqualTo(moi) then
                 if marker1 and not marker1:IsNull() then
                     quest:EntityTeleportToThing(moi, marker1, false)
                 end
