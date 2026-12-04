@@ -6,31 +6,130 @@
 #include "LuaQuestState.h"
 #include <Windows.h>
 #include <vector>
-#include <list>
+#include <unordered_map>
 #include <algorithm>
 #include <sstream>
 #include <Shlwapi.h> 
 #include <direct.h>  
 
-static bool g_bHookInitialized = false;
-static bool g_bScriptsRegisteredWithGame = false;
 static int g_loadCount = 0;
 struct EntityScriptDefinition { std::string name, file; int id; };
-struct QuestDefinition { std::string name, file; int id; std::vector<EntityScriptDefinition> entityScripts; };
+struct QuestDefinition {
+    std::string name;
+    std::string file;
+    std::string section;
+    int id = 0;
+    bool isMaster = false;
+    bool noMasterData = false;
+    std::vector<EntityScriptDefinition> entityScripts;
+};
 std::vector<QuestDefinition> g_questDefinitions;
 std::vector<std::string> g_questScriptFileNames;
 std::vector<std::string> g_entityScriptFileNames;
-std::vector<CScriptInfo> g_scriptInfos;
-std::list<FableString> g_scriptStringRegistry;
+std::unordered_map<std::string, size_t> g_entityScriptIndexMap;
 constexpr int MAX_TOTAL_SCRIPTS = 2000;
 constexpr int MAX_QUEST_SCRIPTS = 500;
 constexpr int MAX_ENTITY_SCRIPTS = 1500;
+
+typedef void(__thiscall* tRegisterScripts)(void* pMan);
+static void* g_pRegisterScriptsTrampoline = nullptr;
+
+static PVOID g_pVeh = nullptr;
+
+static bool SafeReadDword(const DWORD* addr, DWORD* outVal) {
+    __try {
+        *outVal = *addr;
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+static LONG WINAPI FSE_VectoredExceptionHandler(PEXCEPTION_POINTERS pExceptionInfo) {
+    if (!g_fseConfig.enableLogging) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    if (!pExceptionInfo || !pExceptionInfo->ExceptionRecord) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    DWORD code = pExceptionInfo->ExceptionRecord->ExceptionCode;
+
+    // Filter for fatal crash exception codes
+    if (code == EXCEPTION_ACCESS_VIOLATION ||
+        code == EXCEPTION_ILLEGAL_INSTRUCTION ||
+        code == EXCEPTION_DATATYPE_MISALIGNMENT ||
+        code == EXCEPTION_ARRAY_BOUNDS_EXCEEDED ||
+        code == EXCEPTION_STACK_OVERFLOW ||
+        code == EXCEPTION_PRIV_INSTRUCTION ||
+        code == EXCEPTION_INT_DIVIDE_BY_ZERO ||
+        code == 0xC0000008 /* EXCEPTION_INVALID_HANDLE */) 
+    {
+        static int s_crashCount = 0;
+        if (++s_crashCount > 10) {
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        void* faultAddr = pExceptionInfo->ExceptionRecord->ExceptionAddress;
+        HMODULE hMod = NULL;
+        char modName[MAX_PATH] = "UnknownModule";
+        DWORD rva = 0;
+
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            (LPCSTR)faultAddr, &hMod) && hMod) {
+            GetModuleFileNameA(hMod, modName, sizeof(modName));
+            char* pLastSlash = strrchr(modName, '\\');
+            if (pLastSlash) {
+                memmove(modName, pLastSlash + 1, strlen(pLastSlash) + 1);
+            }
+            rva = (DWORD)faultAddr - (DWORD)hMod;
+        }
+
+        std::stringstream ss;
+        ss << "\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n";
+        ss << "!!! CRASH DETECTED by FSE Exception Handler !!!\n";
+        ss << "  Exception Code   : 0x" << std::hex << code << "\n";
+        ss << "  Fault Address    : 0x" << std::hex << (DWORD)faultAddr << " (" << modName << " + 0x" << std::hex << rva << ")\n";
+
+        if (code == EXCEPTION_ACCESS_VIOLATION && pExceptionInfo->ExceptionRecord->NumberParameters >= 2) {
+            ULONG_PTR accessType = pExceptionInfo->ExceptionRecord->ExceptionInformation[0];
+            ULONG_PTR targetAddr = pExceptionInfo->ExceptionRecord->ExceptionInformation[1];
+            ss << "  Access Type      : " << (accessType == 0 ? "READ" : (accessType == 1 ? "WRITE" : "EXECUTE")) << "\n";
+            ss << "  Target Address   : 0x" << std::hex << targetAddr << "\n";
+        }
+
+        if (pExceptionInfo->ContextRecord) {
+            PCONTEXT ctx = pExceptionInfo->ContextRecord;
+            ss << "  Registers:\n";
+            ss << "    EIP: 0x" << std::hex << ctx->Eip << "  ESP: 0x" << ctx->Esp << "  EBP: 0x" << ctx->Ebp << "\n";
+            ss << "    EAX: 0x" << std::hex << ctx->Eax << "  EBX: 0x" << ctx->Ebx << "  ECX: 0x" << ctx->Ecx << "  EDX: 0x" << ctx->Edx << "\n";
+            ss << "    ESI: 0x" << std::hex << ctx->Esi << "  EDI: 0x" << ctx->Edi << "  EFL: 0x" << ctx->EFlags << "\n";
+
+            const DWORD* pStack = (const DWORD*)ctx->Esp;
+            ss << "  Stack top:\n";
+            for (int i = 0; i < 8; ++i) {
+                DWORD val = 0;
+                if (SafeReadDword(&pStack[i], &val)) {
+                    ss << "    [ESP+" << std::dec << (i * 4) << "]: 0x" << std::hex << val << "\n";
+                }
+                else {
+                    break;
+                }
+            }
+        }
+        ss << "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n";
+        LogToFile(ss.str());
+    }
+
+    return EXCEPTION_CONTINUE_SEARCH;
+}
 
 void __fastcall CustomEntityHostDeleter(void* pHostRaw) {
     if (pHostRaw) {
         LuaEntityHost* pHost = static_cast<LuaEntityHost*>(pHostRaw);
 
-        LogToFile("    [CustomEntityHostDeleter] Deleting LuaEntityHost at 0x" + std::to_string(reinterpret_cast<uintptr_t>(pHost)));
+        LogVerboseToFile("    [CustomEntityHostDeleter] Deleting LuaEntityHost at 0x" + std::to_string(reinterpret_cast<uintptr_t>(pHost)));
 
         delete pHost;
     }
@@ -103,9 +202,9 @@ tEntityScriptAllocFunc g_entityAllocatorPool[MAX_ENTITY_SCRIPTS] = {
 };
 
 tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName) {
-    auto it = std::find(g_entityScriptFileNames.begin(), g_entityScriptFileNames.end(), scriptName);
-    if (it != g_entityScriptFileNames.end()) {
-        size_t index = std::distance(g_entityScriptFileNames.begin(), it);
+    auto it = g_entityScriptIndexMap.find(scriptName);
+    if (it != g_entityScriptIndexMap.end()) {
+        size_t index = it->second;
         if (index < MAX_ENTITY_SCRIPTS) {
             return g_entityAllocatorPool[index];
         }
@@ -134,9 +233,11 @@ void* g_LuaEntityHostVTable[] = {
     GetMemberFunctionAddress(&LuaEntityHost::OnInterrupted_Stub)
 };
 
-void InjectCustomScripts() {
-    void* pMan;
-    __asm { mov pMan, esi }
+void InjectCustomScripts(void* pMan) {
+    if (!pMan) {
+        LogToFile("!!! CRITICAL: InjectCustomScripts called with null CScriptInfoManager*! !!!");
+        return;
+    }
 
     g_loadCount++;
     LogToFile("--- Load count: " + std::to_string(g_loadCount) + " ---");
@@ -157,16 +258,20 @@ void InjectCustomScripts() {
         LuaManager::GetInstance().Reinitialize();
     }
 
-    LogToFile("--- Lua systems initialized successfully. ---");
+    LogVerboseToFile("--- Lua systems initialized successfully. ---");
 
     try {
-        LogToFile("--- Reading quests.lua definitions... ---");
+        LogVerboseToFile("--- Reading quests.lua definitions... ---");
 
         sol::state lua;
         lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table);
 
         std::string questsConfigPath = GetQuestsConfigPath();
-        LogToFile("    Loading config from: " + questsConfigPath);
+        if (GetFileAttributesA(questsConfigPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            LogToFile("--- No quests.lua found at " + questsConfigPath + "; skipping Lua script registration. ---");
+            return;
+        }
+        LogVerboseToFile("    Loading config from: " + questsConfigPath);
         lua.script_file(questsConfigPath);
 
         sol::table qTable = lua["Quests"];
@@ -178,18 +283,37 @@ void InjectCustomScripts() {
         g_questDefinitions.clear();
         g_questScriptFileNames.clear();
         g_entityScriptFileNames.clear();
+        g_entityScriptIndexMap.clear();
 
         for (auto kvp : qTable) {
             sol::table qd = kvp.second;
-            g_questDefinitions.emplace_back(QuestDefinition{
-                qd["name"], qd["file"], qd["id"]
-                });
+            std::string qName = qd["name"];
+            bool isMaster = qd["is_master"].get_or(false) || (qName == "Q_SunnyvaleMaster");
+            bool noMasterData = qd["no_master_data"].get_or(false);
+            sol::optional<std::string> optSection = qd["section"];
+            std::string sectionName = optSection.has_value()
+                ? *optSection
+                : ((isMaster || noMasterData) ? "" : ("S_" + qName));
+
+            QuestDefinition qdef;
+            qdef.name = qName;
+            qdef.file = qd["file"].get_or(std::string());
+            qdef.section = sectionName;
+            qdef.id = qd["id"].get_or(0);
+            qdef.isMaster = isMaster;
+            qdef.noMasterData = noMasterData;
+            g_questDefinitions.push_back(std::move(qdef));
+
             sol::table es = qd["entity_scripts"];
             if (es) {
                 for (auto es_kvp : es) {
                     sol::table ed = es_kvp.second;
+                    std::string esName = ed["name"].get_or(std::string());
+                    if (esName.empty() && es_kvp.first.is<std::string>()) {
+                        esName = es_kvp.first.as<std::string>();
+                    }
                     g_questDefinitions.back().entityScripts.emplace_back(
-                        EntityScriptDefinition{ ed["name"], ed["file"], ed["id"] }
+                        EntityScriptDefinition{ esName, ed["file"], ed["id"] }
                     );
                 }
             }
@@ -200,16 +324,17 @@ void InjectCustomScripts() {
                 return a.id < b.id;
             });
 
-        for (auto& q : g_questDefinitions) {
+        for (const auto& q : g_questDefinitions) {
             g_questScriptFileNames.push_back(q.file);
-            for (auto& es : q.entityScripts) {
-                if (std::find(g_entityScriptFileNames.begin(), g_entityScriptFileNames.end(), es.file) == g_entityScriptFileNames.end()) {
+            for (const auto& es : q.entityScripts) {
+                if (g_entityScriptIndexMap.find(es.file) == g_entityScriptIndexMap.end()) {
+                    size_t idx = g_entityScriptFileNames.size();
                     g_entityScriptFileNames.push_back(es.file);
+                    g_entityScriptIndexMap.emplace(es.file, idx);
                 }
             }
         }
-        LogToFile("--- Quests.lua definitions read and sorted (" + std::to_string(g_questScriptFileNames.size()) + " quests, " + std::to_string(g_entityScriptFileNames.size()) + " unique entity scripts). ---");
-
+        LogToFile("--- Quests.lua definitions loaded (" + std::to_string(g_questScriptFileNames.size()) + " quests, " + std::to_string(g_entityScriptFileNames.size()) + " unique entity scripts). ---");
     }
     catch (const std::exception& e) {
         std::string errorMsg = "C++ EXCEPTION in InjectCustomScripts (reading quests.lua): " + std::string(e.what());
@@ -218,80 +343,66 @@ void InjectCustomScripts() {
         return;
     }
 
-    if (!g_bScriptsRegisteredWithGame)
-    {
-        LogToFile("--- First-time script registration (populating g_scriptInfos)... ---");
-        try {
-            g_scriptInfos.reserve(g_questScriptFileNames.size());
-
-            size_t questIdx = 0;
-            for (auto& q : g_questDefinitions) {
-                if (questIdx >= MAX_QUEST_SCRIPTS) {
-                    LogToFile("!!! WARNING: Max quest scripts reached (" + std::to_string(MAX_QUEST_SCRIPTS) + "), skipping remaining quests!");
-                    break;
-                }
-                LogToFile("    Registering quest '" + q.name + "'...");
-
-                std::string sectionName = "S_" + q.name;
-                FableString& sectionStr = g_scriptStringRegistry.emplace_back(sectionName.c_str());
-                FableString& scriptNameStr = g_scriptStringRegistry.emplace_back(q.name.c_str());
-
-                CScriptInfo newScriptInfo = { 0 };
-                newScriptInfo.pAllocFunc = g_questAllocatorPool[questIdx++];
-                newScriptInfo.pAllocDataFunc = pSunnyvaleDataAlloc_func;
-                newScriptInfo.ID = q.id;
-                newScriptInfo.MasterScript = false;
-                CCharString_Construct_Copy(&newScriptInfo.Name, scriptNameStr);
-
-                g_scriptInfos.push_back(newScriptInfo);
-                CScriptInfo& newScriptInfoInVector = g_scriptInfos.back();
-
-                CheckSection(pMan, sectionStr);
-                AddScript(pMan, &newScriptInfoInVector, sectionStr);
-                SetScriptActiveStatus_Func(&newScriptInfoInVector.Name, ESAS_UNSTARTED);
+    try {
+        size_t registeredCount = 0;
+        for (size_t questIdx = 0; questIdx < g_questDefinitions.size(); ++questIdx) {
+            if (questIdx >= MAX_QUEST_SCRIPTS) {
+                LogToFile("!!! WARNING: Max quest scripts reached (" + std::to_string(MAX_QUEST_SCRIPTS) + "), skipping remaining quests!");
+                break;
             }
-            g_bScriptsRegisteredWithGame = true;
-            LogToFile("--- Custom scripts registered with the game. ---");
-        }
-        catch (const std::exception& e) {
-            LogToFile("C++ EXCEPTION in InjectCustomScripts (First-time registration): " + std::string(e.what()));
-        }
-    }
-    else
-    {
-        LogToFile("--- Re-registering scripts (re-creating all strings)... ---");
-        try {
-            size_t questIdx = 0;
-            for (auto& scriptInfo : g_scriptInfos) {
 
-                const std::string& scriptName = g_questDefinitions[questIdx].name;
-                const std::string sectionName = "S_" + scriptName;
+            const QuestDefinition& q = g_questDefinitions[questIdx];
+            if (!g_fseConfig.useLuaScripts && q.isMaster) {
+                LogToFile("    [INFO] Skipping Lua master quest '" + q.name + "' because UseLuaScripts=0 (vanilla Q_SunnyvaleMaster is already master).");
+                continue;
+            }
 
-                CCharString_Destroy(&scriptInfo.Name);
-                CCharString_Construct_Literal(&scriptInfo.Name, scriptName.c_str(), -1);
+            LogVerboseToFile("    Registering quest '" + q.name + "' (section='" + q.section + "')" + (q.isMaster ? " (MASTER)" : "") + "...");
 
-                FableString tempSectionStr(sectionName.c_str());
+            CScriptInfo scriptInfo = { 0 };
+            scriptInfo.pAllocFunc = g_questAllocatorPool[questIdx];
+            scriptInfo.pAllocDataFunc = q.noMasterData ? nullptr : pSunnyvaleDataAlloc_func;
+            scriptInfo.ID = q.id;
+            scriptInfo.MasterScript = q.isMaster;
+            CCharString_Construct_Literal(&scriptInfo.Name, q.name.c_str(), -1);
 
-                AddScript(pMan, &scriptInfo, tempSectionStr);
+            if (!q.isMaster && !q.section.empty()) {
+                CheckSection(pMan, MakeOwnedCCharString(q.section.c_str()));
+            }
+            AddScript(pMan, &scriptInfo, MakeOwnedCCharString(q.section.c_str()));
+            if (!q.isMaster) {
                 SetScriptActiveStatus_Func(&scriptInfo.Name, ESAS_UNSTARTED);
-
-                questIdx++;
             }
-            LogToFile("--- Scripts re-added to manager. Activation should now work. ---");
+            CCharString_Destroy(&scriptInfo.Name);
+            registeredCount++;
         }
-        catch (const std::exception& e) {
-            LogToFile("C++ EXCEPTION in InjectCustomScripts (Re-registering): " + std::string(e.what()));
-        }
+        LogToFile("--- Registered " + std::to_string(registeredCount) + " Lua scripts with CScriptInfoManager. ---");
+    }
+    catch (const std::exception& e) {
+        LogToFile("C++ EXCEPTION in InjectCustomScripts (registration): " + std::string(e.what()));
     }
 }
 
-void __declspec(naked) MyHook() {
+void __fastcall Hooked_RegisterScripts_Trampoline(void* pMan, void* /*unusedEdx*/) {
+    LoadFSEConfig();
+    LogToFile("--- UseLuaScripts=1: skipping vanilla C++ script registration (Lua-only mode). ---");
+    InjectCustomScripts(pMan);
+}
+
+void __stdcall OnRegisterScriptsEpilogue(void* pMan) {
+    LoadFSEConfig();
+    LogToFile("--- UseLuaScripts=0: vanilla CScriptInfoManager::RegisterScripts completed (epilogue hook), injecting custom Lua scripts... ---");
+    InjectCustomScripts(pMan);
+}
+
+void __declspec(naked) Hooked_RegisterScripts_Epilogue() {
     __asm {
         pushad
         sub esp, 28h
-        fstenv[esp]
-        call InjectCustomScripts
-        fldenv[esp]
+        fstenv [esp]
+        push esi
+        call OnRegisterScriptsEpilogue
+        fldenv [esp]
         add esp, 28h
         popad
         pop edi
@@ -305,42 +416,112 @@ void __declspec(naked) MyHook() {
 
 void InstallHook() {
     InitializeFableAPI();
-    DWORD hA = ASLR<DWORD>(0xCDB355);
-    DWORD hFA = (DWORD)&MyHook;
-    DWORD rO = hFA - hA - 5;
-    BYTE p[5] = { 0xE9, 0, 0, 0, 0 };
-    memcpy(p + 1, &rO, 4);
-    DWORD oP;
-    if (VirtualProtect((LPVOID)hA, 5, PAGE_EXECUTE_READWRITE, &oP)) {
-        memcpy((void*)hA, p, 5);
-        VirtualProtect((LPVOID)hA, 5, oP, &oP);
+
+    if (!g_fseConfig.useLuaScripts) {
+        DWORD hookAddr = ASLR<DWORD>(0xCDB355);
+        DWORD hookFuncAddr = reinterpret_cast<DWORD>(&Hooked_RegisterScripts_Epilogue);
+        DWORD relOffset = hookFuncAddr - hookAddr - 5;
+        BYTE patch[5] = { 0xE9, 0, 0, 0, 0 };
+        memcpy(patch + 1, &relOffset, 4);
+
+        DWORD oldProtect = 0;
+        if (VirtualProtect(reinterpret_cast<LPVOID>(hookAddr), 5, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+            memcpy(reinterpret_cast<void*>(hookAddr), patch, 5);
+            VirtualProtect(reinterpret_cast<LPVOID>(hookAddr), 5, oldProtect, &oldProtect);
+            FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<LPCVOID>(hookAddr), 5);
+            LogToFile("--- Installed RegisterScripts epilogue hook at 0xCDB355 (UseLuaScripts=0) ---");
+        }
+        else {
+            LogToFile("!!! CRITICAL: VirtualProtect failed at 0xCDB355! !!!");
+        }
+        return;
+    }
+
+    DWORD hookAddr = ASLR<DWORD>(0xCD52D0);
+    const BYTE expectedPrologue[5] = { 0x83, 0xEC, 0x18, 0x53, 0x55 };
+    const BYTE* pTargetBytes = reinterpret_cast<const BYTE*>(hookAddr);
+
+    if (memcmp(pTargetBytes, expectedPrologue, 5) != 0) {
+        std::stringstream ss;
+        ss << "!!! CRITICAL: Unexpected prologue bytes at 0xCD52D0 (ASLR 0x" << std::hex << hookAddr << "): ";
+        for (int i = 0; i < 5; ++i) {
+            ss << std::hex << (int)pTargetBytes[i] << " ";
+        }
+        ss << "- Aborting hook installation! !!!";
+        LogToFile(ss.str());
+        return;
+    }
+
+    BYTE* pTrampoline = static_cast<BYTE*>(VirtualAlloc(nullptr, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!pTrampoline) {
+        LogToFile("!!! CRITICAL: VirtualAlloc failed for RegisterScripts trampoline! !!!");
+        return;
+    }
+
+    memcpy(pTrampoline, pTargetBytes, 5);
+    DWORD resumeAddr = hookAddr + 5;
+    DWORD trampolineJumpRel = resumeAddr - (reinterpret_cast<DWORD>(pTrampoline) + 5) - 5;
+    pTrampoline[5] = 0xE9;
+    memcpy(pTrampoline + 6, &trampolineJumpRel, 4);
+    FlushInstructionCache(GetCurrentProcess(), pTrampoline, 10);
+    g_pRegisterScriptsTrampoline = pTrampoline;
+
+    DWORD hookAddrRel = reinterpret_cast<DWORD>(&Hooked_RegisterScripts_Trampoline) - hookAddr - 5;
+    BYTE patch[5] = { 0xE9, 0, 0, 0, 0 };
+    memcpy(patch + 1, &hookAddrRel, 4);
+
+    DWORD oldProtect = 0;
+    if (VirtualProtect(reinterpret_cast<LPVOID>(hookAddr), 5, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+        memcpy(reinterpret_cast<void*>(hookAddr), patch, 5);
+        VirtualProtect(reinterpret_cast<LPVOID>(hookAddr), 5, oldProtect, &oldProtect);
+        FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<LPCVOID>(hookAddr), 5);
+        LogToFile("--- Installed RegisterScripts trampoline hook at 0xCD52D0 (UseLuaScripts=1) ---");
+    }
+    else {
+        LogToFile("!!! CRITICAL: VirtualProtect failed at 0xCD52D0! !!!");
     }
 }
 
 BOOL APIENTRY DllMain(HMODULE h, DWORD r, LPVOID lp) {
     if (r == DLL_PROCESS_ATTACH) {
+        g_pVeh = AddVectoredExceptionHandler(1, FSE_VectoredExceptionHandler);
+
         InitializeFSEPaths(h);
 
         if (!PathIsDirectoryA(g_fseBasePath.c_str())) {
             _mkdir(g_fseBasePath.c_str());
         }
 
-        std::ofstream(GetLogFilePath(), std::ios::trunc);
+        LoadFSEConfig();
+        InitializeLogger();
 
-        LogToFile("--- Fable Custom Quest DLL Attached ---");
+        LogToFile("--- Fable Custom Quest DLL Attached (UseLuaScripts=" +
+            std::string(g_fseConfig.useLuaScripts ? "1" : "0") +
+            ", EnableLogging=" + std::string(g_fseConfig.enableLogging ? "1" : "0") + ") ---");
 
         std::stringstream ss;
         ss << "g_LuaEntityHostVTable = 0x" << std::hex << (DWORD)g_LuaEntityHostVTable;
-        LogToFile(ss.str());
+        LogVerboseToFile(ss.str());
 
         for (int i = 0; i < 7; i++) {
             std::stringstream ss_entry;
             ss_entry << "    [" << i << "] = 0x" << std::hex << (DWORD)g_LuaEntityHostVTable[i];
-            LogToFile(ss_entry.str());
+            LogVerboseToFile(ss_entry.str());
         }
 
         DisableThreadLibraryCalls(h);
         InstallHook();
+    }
+    else if (r == DLL_PROCESS_DETACH) {
+        if (g_pVeh) {
+            RemoveVectoredExceptionHandler(g_pVeh);
+            g_pVeh = nullptr;
+        }
+        ShutdownLogger();
+        if (g_pRegisterScriptsTrampoline) {
+            VirtualFree(g_pRegisterScriptsTrampoline, 0, MEM_RELEASE);
+            g_pRegisterScriptsTrampoline = nullptr;
+        }
     }
     return TRUE;
 }

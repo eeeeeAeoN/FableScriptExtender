@@ -4,9 +4,11 @@
 #include <string>
 #include <map>
 #include <vector>
+#include <deque>
 #include <variant>
 #include <mutex>
 
+struct CThing;
 class LuaQuestHost;
 
 class LuaQuestState {
@@ -25,24 +27,30 @@ public:
     void AddQuestCard(const std::string& questCardObjectName, const std::string& questScriptName, bool replayable, bool skip_GM_message);
     void SetHeroGuideShowsQuestCards(bool show);
     void SetHeroGuideToShowQuestCardsWhenSpokenTo(bool show);
-    void GiveQuestCardDirectly(const std::string& textDBEntry, const std::string& questName, bool flag);
+    void GiveQuestCardDirectly(const std::string& defName, const std::string& scriptName, sol::optional<bool> skipGMMessage = sol::nullopt);
     void SetQuestGoldReward(const std::string& questName, int amount);
     void SetQuestRenownReward(const std::string& questName, int amount);
     void SetQuestCardObjective(const std::string& questName, const std::string& objectiveText, const std::string& region1, const std::string& region2);
     void KickOffQuestStartScreen(const std::string& questName, bool isStory, bool isGold);
     void AddQuestRegion(const std::string& questName, const std::string& regionName);
-    void DeactivateQuest(const std::string& questName, unsigned int delay);
+    void DeactivateQuest(const std::string& scriptName, sol::optional<unsigned int> flags = sol::nullopt);
     void PrepareQuestsWhenFinalQuestIsActivated(const std::string& questName);
     void PrepareQuestsWhenFinalQuestIsCompleted();
     bool Pause(float duration);
-    void PlayCutscene(sol::object cutscene_obj, sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<sol::table> args = sol::nullopt);
-    void RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> setupcond = sol::nullopt, sol::optional<bool> skippable = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt, sol::optional<sol::table> args = sol::nullopt);
-    bool StartCutscene(sol::table actors, sol::optional<sol::table> flags = sol::nullopt, sol::optional<bool> fixCamera = sol::nullopt, sol::optional<sol::table> args = sol::nullopt);
-    bool RunCutscene(const std::string& macroName, sol::optional<bool> skippable = sol::nullopt, sol::optional<bool> setupcond = sol::nullopt, sol::optional<sol::table> args = sol::nullopt);
+    void PlayCutscene(sol::object cutscene_obj, sol::table actors, sol::object flags_obj = sol::nil, sol::object args_obj = sol::nil, sol::object skippable_obj = sol::nil);
+    void RunCutsceneWithSetup(const std::string& cutsceneName, sol::table actors, sol::object flags_obj = sol::nil, sol::object setupcond_obj = sol::nil, sol::object skippable_obj = sol::nil, sol::object fixCamera_obj = sol::nil, sol::object args_obj = sol::nil);
+    bool StartCutscene(sol::table actors, sol::object flags_obj = sol::nil, sol::object fixCamera_obj = sol::nil, sol::object args_obj = sol::nil);
+    bool RunCutscene(const std::string& macroName, sol::object skippable_obj = sol::nil, sol::object setupcond_obj = sol::nil, sol::object args_obj = sol::nil);
     void SetCutsceneArg(const std::string& key, const std::string& value);
     void ClearCutsceneArgs();
     void EndCutscene();
+    void CutsceneActorSpeak(const std::string& actorName, sol::object target_obj, const std::string& dialogueKey,
+                            sol::object selectionMethod_obj = sol::nil,
+                            sol::object makeTargetListen_obj = sol::nil,
+                            sol::object soundIn2D_obj = sol::nil,
+                            sol::object overScreenFade_obj = sol::nil);
     bool GetCutsceneFlag(const std::string& flagName);
+    void SetCutsceneFlag(const std::string& flagName, bool value);
     void SetCutsceneActionMode(bool isActionMode, const std::string& actionName);
     void FixMovieSequenceCamera(bool isFixed);
     void PauseAllNonScriptedEntities(bool isPaused);
@@ -51,13 +59,13 @@ public:
     void SetCreatureGeneratorsEnabled(const std::string& regionName, bool enabled);
     void EntitySetStockItemPrice(CScriptThing* pThing, int price);
     void EntitySetAsForSale(CScriptThing* pThing, bool bForSale);
-    void GiveHeroItem(CScriptThing* pItemThing);
+    void GiveHeroItem(sol::object item_obj);
     void EntitySetAppearanceSeed(CScriptThing* pThing, unsigned int seed);
     void ShowOnScreenMessageWithFont(sol::table position, const std::string& message, sol::table color, const std::string& fontName);
     void EntitySetTargetable(sol::object thing_obj, bool isTargetable);
     void EntityTeleportToThing(sol::object thingToMove_obj, sol::object targetThing_obj, sol::optional<bool> via_teleport = sol::nullopt);
-    void EntitySetAsDrawable(CScriptThing* pThing, bool isDrawable);
-    void GiveHeroObject(const std::string& objectDefName, int amount, sol::optional<bool> bSilent = sol::nullopt);
+    void EntitySetAsDrawable(sol::object thing_obj, bool isDrawable);
+    void GiveHeroObject(const std::string& itemName, sol::optional<int> quickAccessSlot = sol::nullopt, sol::optional<bool> silent = sol::nullopt);
     void RemoveThing(sol::object thing_obj, sol::optional<bool> optCallOnDie = sol::nullopt, sol::optional<bool> optDeathPersistent = sol::nullopt);
     void EntitySetAllStategroupsEnabled(CScriptThing* pThing, bool enabled);
     void SetQuestWorldMapOffset(const std::string& questName, int x, int y);
@@ -76,7 +84,7 @@ public:
     void OverrideMusic(int musicSetType, bool isCutscene, bool forcePlay);
     void ShowMessageWithButtons(const std::string& message, const std::string& button1Response, const std::string& button2Response, float displayTime);
     void SetTimer(int timerId, int timeValue);
-    void SetQuestAsFailed(const std::string& questName, sol::optional<bool> displayScreen = sol::nullopt, sol::optional<sol::object> reason = sol::nullopt, sol::optional<bool> offerTeleportToGuild = sol::nullopt);
+    void SetQuestAsFailed(const std::string& questName, sol::object displayScreen_obj = sol::nil, sol::object reason_obj = sol::nil, sol::object offerTeleportToGuild_obj = sol::nil);
     void StopOverrideMusic(bool isCutscene);
     void ResetPlayerCreatureCombatMultiplier();
     void SetQuestAsCompleted(const std::string& questName, sol::optional<bool> displayScreen = sol::nullopt, sol::optional<bool> autoSave = sol::nullopt, sol::optional<bool> forceRegularAutoSave = sol::nullopt);
@@ -126,11 +134,11 @@ public:
     void ResetTimeToSpendHarassingHero(const std::shared_ptr<CScriptThing>& spThing);
     void SetCombatNearbyEnemyFleeingBreakOffRange(const std::shared_ptr<CScriptThing>& spThing, float range);
     void ResetCombatNearbyEnemyFleeingBreakOffRange(const std::shared_ptr<CScriptThing>& spThing);
-    void SetCombatNearbyBreakOffRange(const std::shared_ptr<CScriptThing>& spThing, float range);
-    void ResetCombatNearbyBreakOffRange(const std::shared_ptr<CScriptThing>& spThing);
-    void SetStealStealableItems(const std::shared_ptr<CScriptThing>& spThing, bool bSteal);
+    void SetCombatNearbyBreakOffRange(sol::object thing_obj, float range);
+    void ResetCombatNearbyBreakOffRange(sol::object thing_obj);
+    void SetStealStealableItems(sol::object thing_obj, bool bSteal);
     void ResetStealStealableItems(const std::shared_ptr<CScriptThing>& spThing);
-    void SetRecoverStealableItems(const std::shared_ptr<CScriptThing>& spThing, bool bRecover);
+    void SetRecoverStealableItems(sol::object thing_obj, bool bRecover);
     void ResetRecoverStealableItems(const std::shared_ptr<CScriptThing>& spThing);
     void SetTakeStealableItemToRandomDestination(const std::shared_ptr<CScriptThing>& spThing, bool bRandom);
     void ResetTakeStealableItemToRandomDestination(const std::shared_ptr<CScriptThing>& spThing);
@@ -146,7 +154,7 @@ public:
     void ResetDisableHeadLooking(const std::shared_ptr<CScriptThing>& spThing);
     void SetIsPushableByHero(sol::object thing_obj, bool bIsPushable);
     void ResetIsPushableByHero(const std::shared_ptr<CScriptThing>& spThing);
-    void SetLookForFiniteTime(const std::shared_ptr<CScriptThing>& spThing, bool bFinite);
+    void SetLookForFiniteTime(sol::object thing_obj, bool bFinite);
     void ResetLookForFiniteTime(const std::shared_ptr<CScriptThing>& spThing);
     void SetAvoidRegionExits(const std::shared_ptr<CScriptThing>& spThing, bool bAvoid);
     void ResetAvoidRegionExits(const std::shared_ptr<CScriptThing>& spThing);
@@ -166,6 +174,10 @@ public:
     void SetGlobalTargetingDistanceOffset(float offset);
     void SetTradingPriceMult(float mult);
     void SetBoastingEnabled(bool bIsEnabled);
+    void DeactivateBoastUi();
+    void HeroPlayFireheartMinigame();
+    void HeroQuitFireheartMinigame();
+    bool HasHeroForceQuitFireheartMinigame();
     void SetActiveGossipCategories(const std::string& category, bool isActive);
     void ClearActiveGossipCategories();
     void ClearIsGossipForPlayer();
@@ -198,7 +210,7 @@ public:
     void UpdateQuestInfoCounter(int elementID, int count, int max);
     void AddScreenMessage(const std::string& message, sol::optional<int> selectionMethod);
     void ClearAllRumbles();
-    void AddScreenTitleMessage(const std::string& message, float duration, sol::optional<bool> bUnknown);
+    void AddScreenTitleMessage(const std::string& message, float displayTime, sol::optional<bool> infoDisplay = sol::nullopt);
     void DisplayGameInfo(const std::string& infoKey);
     void DisplayGameInfoText(const std::string& wideText);
     void GiveHeroWeapon(const std::string& weaponDefName, bool bEquip);
@@ -235,7 +247,7 @@ public:
     void RemoveHeroHairstyle();
     void ApplyHeroPenaltyForDeath();
     void GiveHeroTitle(const std::string& titleKey);
-    void EntitySetAsMarryable(const std::shared_ptr<CScriptThing>& spThing, bool bIsMarryable);
+    void EntitySetAsMarryable(sol::object thing_obj, bool bIsMarryable);
     void EntitySetAsAbleToRegionFollowWhenMarried(const std::shared_ptr<CScriptThing>& spThing, bool bCanFollow);
     void EntityForceMarriageToHero(const std::shared_ptr<CScriptThing>& spThing, bool bIsForced);
     void SetNumberOfTimesHeroHasHadSex(int count);
@@ -248,7 +260,7 @@ public:
     void EntitySetAsAllowedToFollowHero(sol::object thing_obj, bool bIsAllowed);
     void EntitySetAsAllowedToChangeRegionFollowingState(const std::shared_ptr<CScriptThing>& spThing, bool bIsAllowed);
     void EntitySetAsRespondingToFollowAndWaitExpressions(sol::object thing_obj, bool bDoesRespond);
-    void EntitySetAsMirroringHeroEnemyRelationsWhileFollowing(const std::shared_ptr<CScriptThing>& spThing, bool bDoesMirror);
+    void EntitySetAsMirroringHeroEnemyRelationsWhileFollowing(sol::object thing_obj, bool bDoesMirror);
     void TeleportAllFollowersToHeroPosition();
     void EntityTeleportToHeroPosition(const std::shared_ptr<CScriptThing>& spThing);
     void SendEntityEvent(int eventType, const std::shared_ptr<CScriptThing>& spSender, const std::shared_ptr<CScriptThing>& spReceiver);
@@ -296,14 +308,17 @@ public:
     void MiniMapRemoveAllMarkers();
     void MiniMapAllowRouteBetweenRegions(const std::string& region1, const std::string& region2, bool bAllow);
     void MiniMapSetAsEnabled(bool bIsEnabled);
-    void EntitySetAsHiddenOnMiniMap(const std::shared_ptr<CScriptThing>& spThing, bool bIsHidden);
+    void EntitySetAsHiddenOnMiniMap(sol::object thing_obj, bool bIsHidden);
     void SetHUDEnabled(bool bIsEnabled);
-    void EntitySetWillBeUsingNarrator(const std::shared_ptr<CScriptThing>& spThing, const std::string& dialogueKey);
+    void EntitySetWillBeUsingNarrator(sol::object thing_obj, const std::string& dialogueKey);
     void EntityResetAsPureAINarrator(const std::shared_ptr<CScriptThing>& spThing);
     void PlayAVIMovie(const std::string& movieName);
     void FadeScreenOutUntilNextCallToFadeScreenIn(float fadeTime, float holdTime);
     void EndCutFade();
     void EndLetterBox();
+    void SetCutsceneSkippable(bool bIsSkippable);
+    void SetCutsceneSkippableWhilePaused(bool bIsSkippable);
+    void SetHouseOwnedByPlayer(sol::object house_obj, bool owned, sol::optional<bool> rented = sol::nullopt);
     void PauseAllEntities(bool bIsPaused);
     void SetAllowScreenFadingOnNextRegionChange(bool bIsAllowed);
     void SetAllowScreenFadingIfAlreadyFaded(bool bIsAllowed);
@@ -316,16 +331,16 @@ public:
     void CameraCircleAroundPos(sol::table pos, sol::table offset, float duration);
     void CameraMoveToPosAndLookAtPos(sol::table camPos, sol::table targetPos, float duration);
     void CameraMoveToPosAndLookAtThing(sol::table camPos, const std::shared_ptr<CScriptThing>& spTargetThing, float duration);
-    void CameraMoveBetweenLookingAt(const std::shared_ptr<CScriptThing>& spTargetThing, sol::table startPos, sol::table endPos, float f1, float f2);
-    void CameraMoveBetweenLookingAt(sol::table targetPos, sol::table startPos, sol::table endPos, float f1, float f2);
+    void CameraMoveBetweenLookingAt(const std::shared_ptr<CScriptThing>& spTargetThing, sol::table startPos, sol::table endPos, float numSecs, float fov);
+    void CameraMoveBetweenLookingAt(sol::table targetPos, sol::table startPos, sol::table endPos, float numSecs, float fov);
     void CameraMoveBetweenLookFromAndLookTo(sol::table startFrom, sol::table startTo, sol::table endFrom, sol::table endTo, float duration);
-    void CameraUseCameraPoint(sol::object camPoint_obj, sol::object target_obj, float duration, int i1, int i2);
+    void CameraUseCameraPoint(sol::object camPoint_obj, sol::object target_obj, float fovDegrees, sol::optional<int> splineStartNode = sol::nullopt, sol::optional<int> splineEndNode = sol::nullopt);
     void CameraResetToViewBehindHero(float duration);
-    void CameraUseScreenEffect(float f1, float f2, float f3);
+    void CameraUseScreenEffect(float alpha, float scale, float angle);
     void CameraCancelScreenEffect();
     void CameraEarthquakeIntensityAtPos(sol::table pos, float intensity, float duration);
-    void CameraUseCameraPoint(sol::object camPoint_obj, sol::table offset, sol::table rotation, float duration, int i1, int i2);
-    void CameraDoConversation(const std::shared_ptr<CScriptThing>& spSpeaker, const std::shared_ptr<CScriptThing>& spListener, int eOp, sol::optional<bool> bUnknown);
+    void CameraUseCameraPoint(sol::object camPoint_obj, sol::table offset, sol::table rotation, float fovDegrees, sol::optional<int> splineStartNode = sol::nullopt, sol::optional<int> splineEndNode = sol::nullopt);
+    void CameraDoConversation(const std::shared_ptr<CScriptThing>& spSpeaker, const std::shared_ptr<CScriptThing>& spListener, int cameraOp, sol::optional<bool> wait = sol::nullopt);
     void CloseChest(const std::shared_ptr<CScriptThing>& spChest);
     void DisplayLockedChestMessage(const std::shared_ptr<CScriptThing>& spChest);
     void SetTrophyAsMountable(const std::shared_ptr<CScriptThing>& spTrophy, bool bIsMountable);
@@ -338,14 +353,14 @@ public:
     void SetThingHomeBuilding(const std::shared_ptr<CScriptThing>& spThing, const std::shared_ptr<CScriptThing>& spHouse);
     void GiveThingBestEnemyTarget(sol::object thing_obj, sol::object target_obj);
     void ClearThingBestEnemyTarget(sol::object thing_obj);
-    void EntitySetInLimbo(sol::object thing_obj, bool bIsInLimbo, sol::optional<bool> bUnknown);
-    void AddCrimeCommitted(const std::shared_ptr<CScriptThing>& spVillage, int crimeType, sol::optional<bool> bUnknown, const std::shared_ptr<CScriptThing>& spCriminal, const std::shared_ptr<CScriptThing>& spVictim, int deedType);
+    void EntitySetInLimbo(sol::object thing_obj, bool inLimbo, sol::optional<bool> persistOnUnload = sol::nullopt);
+    void AddCrimeCommitted(const std::shared_ptr<CScriptThing>& spVillage, int crimeType, sol::object forceGuardsToWitness_obj, sol::object criminal_obj, sol::object victim_obj, int deedType);
     void SetVillageAttitude(const std::shared_ptr<CScriptThing>& spVillage, int eAttitude);
     void EntitySetNegateAllHits(const std::shared_ptr<CScriptThing>& spThing, bool bNegate);
     void EntitySetEvadeAllHits(const std::shared_ptr<CScriptThing>& spThing, bool bEvade);
     void EntitySetAbleToBeEngagedInCombat(const std::shared_ptr<CScriptThing>& spThing, bool bIsAble);
     void EntitySetAlwaysBlockAttacksFromThing(sol::object blocker_obj, sol::object attacker_obj, sol::optional<bool> bBlock = sol::nullopt);
-    void EntitySetAttackThingImmediately(const std::shared_ptr<CScriptThing>& spAttacker, const std::shared_ptr<CScriptThing>& spTarget, sol::optional<bool> b1, sol::optional<bool> b2);
+    void EntitySetAttackThingImmediately(const std::shared_ptr<CScriptThing>& spAttacker, const std::shared_ptr<CScriptThing>& spTarget, sol::optional<bool> unblockable = sol::nullopt, sol::optional<bool> knockdown = sol::nullopt);
     void EntitySetCombatType(sol::object thing_obj, const std::string& combatType);
     void EntityResetCombatTypeToDefault(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetMaxNumberOfAttackers(const std::shared_ptr<CScriptThing>& spThing, int maxAttackers);
@@ -356,17 +371,17 @@ public:
     void EntityClearRangedTarget(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetTargetingValidTargetWithoutLOS(const std::shared_ptr<CScriptThing>& spThing, bool bIsValid);
     void EntitySetTargetingType(sol::object thing_obj, int eType);
-    void EntityTeleportToPosition(sol::object thing_obj, sol::table pos, float f, sol::optional<bool> b1, sol::optional<bool> b2);
-    void EntitySetFacingAngle(sol::object thing_obj, float angle, sol::optional<bool> bUnknown);
+    void EntityTeleportToPosition(sol::object thing_obj, sol::table pos, float facingAngleXY, sol::optional<bool> forceNavigable = sol::nullopt, sol::optional<bool> viaTeleport = sol::nullopt);
+    void EntitySetFacingAngle(sol::object thing_obj, float angle, sol::optional<bool> immediate = sol::nullopt);
     void AddLogbookStoryEntry(int entryID);
     void AddLogbookStoryEntryString(const std::string& textKey);
     void AddLogbookTutorialEntry(const std::string& textKey);
     void AddLogbookTutorialEntryPC(const std::string& textKey);
-    void EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float f1, float f2, float f3);
-    void EntitySetThingAsWantingMoney(const std::shared_ptr<CScriptThing>& spThing, int amount);
+    void EntitySetPerceptionVariables(const std::shared_ptr<CScriptThing>& spThing, float sightRadius, float smellRadius, float soundRadius);
+    void EntitySetThingAsWantingMoney(sol::object thing_obj, int amount);
     void EntitySetAppearanceMorphSeed(sol::object thing_obj, int seed);
-    void SetEntityAsRegionFollowing(const std::shared_ptr<CScriptThing>& spFollower, const std::shared_ptr<CScriptThing>& spTarget, bool bFollow);
-    void SetEntityAsFollowingHeroThroughTeleporters(const std::shared_ptr<CScriptThing>& spThing, bool bFollow);
+    void SetEntityAsRegionFollowing(sol::object follower_obj, sol::object target_obj, bool bFollow);
+    void SetEntityAsFollowingHeroThroughTeleporters(sol::object thing_obj, bool bFollow);
     void EntitySetMaxRunningSpeed(const std::shared_ptr<CScriptThing>& spThing, float speed);
     void EntitySetMaxWalkingSpeed(const std::shared_ptr<CScriptThing>& spThing, float speed);
     void EntityResetMaxRunningSpeed(const std::shared_ptr<CScriptThing>& spThing);
@@ -380,16 +395,16 @@ public:
     void EntityForceToLookAtThing(sol::object looker_obj, sol::object target_obj);
     void EntityForceToLookAtCamera(const std::shared_ptr<CScriptThing>& spLooker, bool bLook);
     void EntityForceToLookAtNothing(const std::shared_ptr<CScriptThing>& spLooker);
-    void EntityResetForceToLookAt(const std::shared_ptr<CScriptThing>& spLooker);
+    void EntityResetForceToLookAt(sol::object looker_obj);
     void EntitySetShotAccuracyPercentage(const std::shared_ptr<CScriptThing>& spThing, int accuracy);
     void EntityDropGenericBox(const std::shared_ptr<CScriptThing>& spThing);
-    void EntitySheatheWeapons(sol::object thing_obj, sol::optional<bool> bUnknown);
-    void EntityUnsheatheWeapons(sol::object thing_obj, sol::optional<bool> bUnknown);
-    void EntityUnsheatheMeleeWeapon(sol::object thing_obj, sol::optional<bool> bUnknown);
-    void EntityUnsheatheRangedWeapon(sol::object thing_obj, sol::optional<bool> bUnknown);
-    void EntitySetAlpha(sol::object thing_obj, float alpha, sol::optional<bool> bUnknown);
+    void EntitySheatheWeapons(sol::object thing_obj, sol::optional<bool> useAnim = sol::nullopt);
+    void EntityUnsheatheWeapons(sol::object thing_obj, sol::optional<bool> useAnim = sol::nullopt);
+    void EntityUnsheatheMeleeWeapon(sol::object thing_obj, sol::optional<bool> useAnim = sol::nullopt);
+    void EntityUnsheatheRangedWeapon(sol::object thing_obj, sol::optional<bool> useAnim = sol::nullopt);
+    void EntitySetAlpha(sol::object thing_obj, float alpha, sol::optional<bool> applyToCarriedItems = sol::nullopt);
     void EntitySetAsAbleToWalkThroughSolidObjects(sol::object thing_obj, bool bCanWalkThrough);
-    void EntitySetAsRespondToHit(const std::shared_ptr<CScriptThing>& spThing, bool bDoesRespond);
+    void EntitySetAsRespondToHit(sol::object thing_obj, bool bDoesRespond);
     void EntitySetAsLocked(const std::shared_ptr<CScriptThing>& spThing, bool bIsLocked);
     void EntityDecapitate(const std::shared_ptr<CScriptThing>& spThing);
     void EntityGiveGold(sol::object thing_obj, int amount);
@@ -424,7 +439,7 @@ public:
     void SetCreatureGeneratorsCreatureGroupAsEnabled(int eGroup, bool bIsEnabled);
     void SetTeleporterAsActive(sol::object teleporter_obj, bool bIsActive);
     void SetTeleportingAsActive(bool bIsActive);
-    void SetRegionEntranceAsActive(const std::shared_ptr<CScriptThing>& spEntrance, bool bIsActive);
+    void SetRegionEntranceAsActive(sol::object entrance_obj, bool bIsActive);
     void SetRegionTextDisplayAsActive(bool bIsActive);
     void SetHeroSleepingAsEnabled(bool bIsEnabled);
     void SetExperienceSpendingAsEnabled(bool bIsEnabled);
@@ -432,7 +447,7 @@ public:
     void SetSummonerDeathExplosionAffectsHero(bool bDoesAffect);
     void SetDiggingSpotAsHidden(const std::shared_ptr<CScriptThing>& spSpot, bool bIsHidden);
     void WaitForCameraMessage(const std::string& message);
-    void SetThingAsConscious(const std::shared_ptr<CScriptThing>& spThing, bool bIsConscious, sol::optional<std::string> animName);
+    void SetThingAsConscious(sol::object thing_obj, bool bIsConscious, sol::optional<std::string> animName);
     void SetFireToThing(const std::shared_ptr<CScriptThing>& spThing);
     void ExtinguishFiresOnThing(const std::shared_ptr<CScriptThing>& spThing);
     void AddItemToContainer(sol::object container_obj, const std::string& itemDefName);
@@ -460,21 +475,21 @@ public:
     void EntityClearPersonalityOverride(const std::shared_ptr<CScriptThing>& spThing);
     void EntitySetAsOpinionSourceByInt(const std::shared_ptr<CScriptThing>& spThing, int sourceID);
     void EntitySetAsOpinionSourceByString(sol::object thing_obj, const std::string& sourceName);
-    void EntityUnsetAsOpinionSource(const std::shared_ptr<CScriptThing>& spThing, sol::optional<bool> bUnknown);
+    void EntityUnsetAsOpinionSource(sol::object thing_obj, sol::optional<bool> onlyClearLatestSourceDef = sol::nullopt);
     void OpinionSourceSetAsExclusive(const std::shared_ptr<CScriptThing>& spSource, bool bIsExclusive);
     void OpinionSourceSetAsAttentionGrabbing(const std::shared_ptr<CScriptThing>& spSource, bool bIsGrabbing);
     void EntityPostOpinionDeedToAll(const std::shared_ptr<CScriptThing>& spActor, int eDeed);
     void EntityPostOpinionDeedToRecipient(const std::shared_ptr<CScriptThing>& spActor, int eDeed, const std::shared_ptr<CScriptThing>& spRecipient);
     void EntityPostOpinionDeedToRecipientVillage(const std::shared_ptr<CScriptThing>& spActor, int eDeed, const std::shared_ptr<CScriptThing>& spVillage);
     void RemoveOpinionDeedStillSearchingForWitnesses(const std::shared_ptr<CScriptThing>& spActor, int deedID);
-    void EntitySetAsAwareOfThing(const std::shared_ptr<CScriptThing>& spThing1, const std::shared_ptr<CScriptThing>& spThing2);
+    void EntitySetAsAwareOfThing(sol::object thing1_obj, sol::object thing2_obj);
     void EntitySetSoundRadius(const std::shared_ptr<CScriptThing>& spThing, float radius);
     void EntitySetSmellRadius(const std::shared_ptr<CScriptThing>& spThing, float radius);
     void EntitySetSightRadius(sol::object thing_obj, float radius);
     void EntitySetExtendedSightRadius(sol::object thing_obj, float radius);
     void EntitySetGiveUpChaseRadius(const std::shared_ptr<CScriptThing>& spThing, float radius);
     void SetTimeOfDay(float time);
-    void SetTimeAsStopped(bool bIsStopped);
+    int SetTimeAsStopped(bool stopTime, sol::optional<int> timeStopIndex = sol::nullopt);
     void FastForwardTimeTo(float time, float duration);
     void TransitionToTheme(const std::string& themeName, float duration);
     void ResetToDefaultTheme(float duration);
@@ -487,14 +502,14 @@ public:
     void SetEnvironmentThemeWeightExternals(const std::string& themeName, float weight);
     void SetSoundThemesAsEnabledForRegion(const std::string& regionName, bool bIsEnabled);
     void SetAllSoundsAsMuted(bool bIsMuted);
-    void* RadialBlurFadeTo_NoPos(float f1, float f2, float f3, float f4, float f5, float f6, float f7);
-    void* RadialBlurFadeTo_WithPos(float f1, sol::table v1, float f2, sol::table v2, float f3, float f4, float f5);
+    void* RadialBlurFadeTo_NoPos(float duration, float threshold, float length, float intensity, float fade, float range, float twist);
+    void* RadialBlurFadeTo_WithPos(float duration, sol::table thresholdCol, float length, sol::table intensityCol, float fade, float range, float twist);
     void RadialBlurFadeOut(float duration, void* pBlur);
     void CancelRadialBlurFade();
     void RadialBlurSetCenterWorldPos(void* pBlur, sol::table pos);
     void* DisplacementMonochromeEffectColourFadeTo(float duration, sol::table color);
     void DisplacementMonochromeEffectColourFadeOut(float duration, void* pEffect);
-    void* ScreenFilterFadeTo(float f1, float f2, float f3, float f4, float f5, sol::table color);
+    void* ScreenFilterFadeTo(float duration, float alpha, float sat, float contrast, float brightness, sol::table tintColor);
     void ScreenFilterFadeOut(float duration, void* pFilter);
     void SetThingAndCarriedItemsNotAffectedByScreenFilter(const std::shared_ptr<CScriptThing>& spThing, void* pFilter);
     void UnSetThingAndCarriedItemsNotAffectedByScreenFilter(const std::shared_ptr<CScriptThing>& spThing);
@@ -512,7 +527,7 @@ public:
     void SetSaveGameMarkerPos(sol::table pos);
     void ResetToFrontEnd();
     void SetGuildSealRecallLocation(sol::table pos, float angle);
-    void SetReadableObjectText(const std::shared_ptr<CScriptThing>& spThing, const std::string& text);
+    void SetReadableObjectText(sol::object thing_obj, const std::string& text);
     void SetReadableObjectTextTag(const std::shared_ptr<CScriptThing>& spThing, const std::string& textTag);
     void RemoveRumourCategory(const std::string& categoryName);
     void SetCategoryActivity(const std::string& categoryName, bool bIsActive);
@@ -523,18 +538,18 @@ public:
     void SetUseableByHero(const std::shared_ptr<CScriptThing>& spThing, bool bIsUseable);
     void SetOwnedByHero(const std::shared_ptr<CScriptThing>& spThing, bool bIsOwned);
     void SetTavernTableAvailableForUse(const std::shared_ptr<CScriptThing>& spTable, bool bIsAvailable);
-    void SetIsThingTurncoatable(const std::shared_ptr<CScriptThing>& spThing, bool bIsTurncoatable);
+    void SetIsThingTurncoatable(sol::object thing_obj, bool bIsTurncoatable);
     void SetIsThingForcePushable(sol::object thing_obj, bool bIsPushable);
     void SetIsThingLightningable(const std::shared_ptr<CScriptThing>& spThing, bool bIsLightningable);
     void SetIsThingEpicSpellable(const std::shared_ptr<CScriptThing>& spThing, bool bIsSpellable);
-    void AddCreatureScriptedMode(const std::shared_ptr<CScriptThing>& spCreature, const std::string& mode);
+    void AddCreatureScriptedMode(sol::object creature_obj, const std::string& mode);
     void RemoveCreatureScriptedMode(const std::shared_ptr<CScriptThing>& spCreature);
     void ForceShipsVisible();
-    void SetBedAvailability(const std::shared_ptr<CScriptThing>& spBed, bool bIsAvailable);
+    void SetBedAvailability(sol::object bed_obj, bool bIsAvailable);
     void RepopulateVillage(const std::shared_ptr<CScriptThing>& spVillage);
     void SmashAllWindowsWithinRadiusOfPoint(sol::table pos, float radius);
     void SetThankingPhrase(const std::shared_ptr<CScriptThing>& spThing, unsigned int phraseID);
-    void EntityPlayObjectAnimation(sol::object thing_obj, const std::string& animName, sol::optional<bool> bUnknown);
+    void EntityPlayObjectAnimation(sol::object thing_obj, const std::string& animName, sol::optional<bool> looping = sol::nullopt);
     void ResetThankingPhrase(const std::shared_ptr<CScriptThing>& spThing);
     void SetIgnoringPhrase(const std::shared_ptr<CScriptThing>& spThing, unsigned int phraseID);
     void ResetIgnoringPhrase(const std::shared_ptr<CScriptThing>& spThing);
@@ -565,18 +580,21 @@ public:
     void ResetCreatureCreationDelayFrames();
     void RemoveBoastMessage();
     void RemoveAllCutSceneSkippedMessages();
-    void RespawnHero(bool bUnknown);
+    void RespawnHero(sol::optional<bool> autoload = sol::nullopt);
     void CancelHeroTeleportEffects();
-    void EntityFollowThing(sol::object follower_obj, sol::object target_obj, float distance, bool bUnknown);
+    void EntityFollowThing(sol::object follower_obj, sol::object target_obj, float followRange, sol::optional<bool> avoidDynamicObstacles = sol::nullopt);
     void EntityStopFollowing(sol::object follower_obj);
     void SetCreatureBrain(sol::object creature_obj, const std::string& brainName);
     void OverrideAutomaticHouseLocking(sol::object thing_obj, bool bOverride);
+    void SetBuyableHouseAsScripted(sol::object thing_obj, bool bIsScripted);
     void OpenHouseDoors(sol::object thing_obj);
 
     bool NewScriptFrame();
     bool NewScriptFrame(CScriptThing* pMe);
+    bool IsActiveThreadTerminating();
     bool IsRegionLoaded(const std::string& regionName);
     bool IsDistanceBetweenThingsUnder(sol::object obj1, sol::object obj2, float distance);
+    bool IsDistanceBetweenThingsOver(sol::object obj1, sol::object obj2, float distance);
     float GetDistanceBetweenThings(sol::object obj1, sol::object obj2);
     float GetDistanceBetweenThingAndPos(sol::object thing_obj, sol::table pos);
     bool IsLevelLoaded(const std::string& levelName);
@@ -633,9 +651,9 @@ public:
     bool IsHeroRenownLevelFull();
     bool IsPlayerCreatureFlourishEnabled();
     bool IsHeroHandLampLit();
-    bool IsWearingClothingItem(const std::shared_ptr<CScriptThing>& spThing, const std::string& clothingDefName);
+    bool IsWearingClothingItem(sol::object arg1, sol::optional<std::string> optClothingDefName);
     bool IsHeroNaked();
-    bool IsWearingHairstyle(const std::shared_ptr<CScriptThing>& spThing, const std::string& hairstyleDefName);
+    bool IsWearingHairstyle(sol::object arg1, sol::optional<std::string> optHairstyleDefName);
     bool IsPlayerCarryingItemOfType(const std::string& defName);
     bool IsPlayerWieldingWeapon();
     bool IsEntityWieldingWeapon(const std::shared_ptr<CScriptThing>& spThing);
@@ -657,11 +675,11 @@ public:
     bool IsScreenFadingOut();
     bool IsCameraPosOnScreen(sol::table pos);
     bool IsChestOpen(const std::shared_ptr<CScriptThing>& spChest);
-    bool OpenChest(const std::shared_ptr<CScriptThing>& spChest, sol::optional<bool> bUnknown);
+    bool OpenChest(const std::shared_ptr<CScriptThing>& spChest, sol::optional<bool> viaCreatureAction = sol::nullopt);
     bool IsSleepingTime(const std::shared_ptr<CScriptThing>& spThing);
     bool IsEntityInLimbo(const std::shared_ptr<CScriptThing>& spThing);
-    bool EntityCastForcePush(const std::shared_ptr<CScriptThing>& spCaster, sol::optional<bool> bUnknown);
-    bool EntityWillTeleportToArea(sol::object thing_obj, sol::table pos, sol::optional<float> f1, sol::optional<float> f2);
+    bool EntityCastForcePush(const std::shared_ptr<CScriptThing>& spCaster, sol::optional<bool> onlyAffectEnemies = sol::nullopt);
+    bool EntityWillTeleportToArea(sol::object thing_obj, sol::table centrePos, sol::optional<float> minDistance = sol::nullopt, sol::optional<float> maxDistance = sol::nullopt);
     bool CreatureGeneratorIsDepleted(const std::shared_ptr<CScriptThing>& spGenerator);
     bool CreatureGeneratorIsDestroyed(const std::shared_ptr<CScriptThing>& spGenerator);
     bool CreatureGeneratorAreAllCreaturesAlive(const std::shared_ptr<CScriptThing>& spGenerator);
@@ -717,7 +735,7 @@ public:
 
     int EntityGetStockItemPrice(CScriptThing* pThing);
     int GetWorldFrame();
-    int GiveHeroYesNoQuestion(const std::string& question, const std::string& button1, const std::string& button2, const std::string& button3);
+    int GiveHeroYesNoQuestion(const std::string& question, const std::string& button1, const std::string& button2, const std::string& button3, sol::object waitBeforeAsking_obj = sol::nil);
     int RegisterTimer();
     int GetTimer(int timerId);
     int EntityGetBossPhase(sol::object thing_obj);
@@ -781,13 +799,13 @@ public:
     int MsgIsQuestionAnsweredYesOrNo();
 
     unsigned int GetThankingPhrase(const std::shared_ptr<CScriptThing>& spThing);
-    unsigned int PlayCriteriaSoundOnThing(const std::shared_ptr<CScriptThing>& spThing, const std::string& soundName);
+    unsigned int PlayCriteriaSoundOnThing(sol::object thing_obj, const std::string& soundName);
     unsigned int PersistTransferUInt(void* pContext, const std::string& name, unsigned int value);
     unsigned int GetBeerRequestPhrase(const std::shared_ptr<CScriptThing>& spThing);
     unsigned int EntityGetAppearanceSeed(const std::shared_ptr<CScriptThing>& spThing);
     unsigned int GetIgnoringPhrase(const std::shared_ptr<CScriptThing>& spThing);
     unsigned int GetWarningPhrase(const std::shared_ptr<CScriptThing>& spThing);
-    unsigned int PlaySoundOnThing(std::shared_ptr<CScriptThing> pThing, const std::string& soundName);
+    unsigned int PlaySoundOnThing(sol::object thing_obj, const std::string& soundName);
     unsigned int Play2DSound(const std::string& soundName);
     unsigned int PlaySoundAtPos(sol::table position, const std::string& soundName);
 
@@ -840,16 +858,22 @@ public:
     sol::object MsgOnHeroHairTypeChanged(int area, sol::this_state s);
     sol::object MsgOnHeroUsedTeleporter(sol::this_state s);
     sol::object MsgOnRegionLoaded(sol::this_state s);
+    sol::object MsgOnRegionUnloaded(sol::this_state s);
+    sol::table MsgOnLevelLoaded(sol::this_state s);
+    sol::object MsgOnAnyQuestCompleted(sol::this_state s);
+    bool MsgOnQuestCompletedBeforeScreenShown(const std::string& questName);
+    bool MsgOnQuestFailedBeforeScreenShown(const std::string& questName);
+    void CancelUsingAbility(int eAbility);
     sol::object MsgOnHeroSlept(sol::this_state s);
     sol::object GetPreviouslyWieldedMeleeWeaponName(sol::this_state s);
     sol::object GetPreviouslyWieldedRangedWeaponName(sol::this_state s);
     sol::object GetNumberOfKeysNeededToUnlockChest(const std::shared_ptr<CScriptThing>& spChest, sol::this_state s);
     sol::object MsgOnExpressionPerformed(sol::this_state s);
-    sol::object IsQuestStartScreenActive(sol::this_state s);
-    sol::object MsgOnLeavingQuestStartScreen(sol::this_state s);
+    sol::object IsQuestStartScreenActive(sol::optional<std::string> optQuestName, sol::this_state s);
+    sol::object MsgOnLeavingQuestStartScreen(sol::optional<std::string> optQuestName, sol::this_state s);
     sol::object MsgOnFeatAccepted(sol::this_state s);
     sol::object IsPlayerCreatureReadyToFireProjectileWeapon(sol::this_state s);
-    sol::object EntityGetShotStrikePos(const std::shared_ptr<CScriptThing>& spThing, sol::this_state s);
+    sol::object EntityGetShotStrikePos(sol::object thing_obj, sol::this_state s);
     sol::object GetGossipVillages(const std::string& category, sol::this_state s);
     sol::object GetGossipFactions(const std::string& category, sol::this_state s);
 
@@ -866,16 +890,16 @@ public:
     std::shared_ptr<CScriptThing> CreateObjectOnEntity(const std::string& defName, const std::shared_ptr<CScriptThing>& spOnThing, const std::string& scriptName);
     std::shared_ptr<CScriptThing> CreateCreatureOnEntity(const std::string& defName, sol::object onThing_obj, const std::string& scriptName);
     std::shared_ptr<CScriptThing> TurnCreatureInto(sol::object target_obj, const std::string& newDefName);
-    std::shared_ptr<CScriptThing> CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName); 
+    std::shared_ptr<CScriptThing> CreateCreature(const std::string& defName, sol::table position, const std::string& scriptName, sol::optional<bool> doGenerateAction = sol::nullopt); 
     std::shared_ptr<CScriptThing> CreateObjectWithRotation(const std::string& defName, sol::table position, float rotation, const std::string& scriptName);
     std::shared_ptr<CScriptThing> CreateObject(const std::string& defName, sol::table position, const std::string& scriptName);
-    std::shared_ptr<CScriptThing> CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName);
+    std::shared_ptr<CScriptThing> CreateCreatureNearby(const std::string& defName, sol::table position, float radius, const std::string& scriptName, sol::optional<bool> doGenerateAction = sol::nullopt);
     std::shared_ptr<CScriptThing> CreateEffectAtPos(const std::string& effectName, sol::table position,sol::optional<float> angle, sol::optional<bool> independent, sol::optional<bool> alwaysUpdate);
     std::shared_ptr<CScriptThing> CreateEffectOnThing(const std::string& effectName, CScriptThing* pTarget, const std::string& boneName,sol::optional<bool> independent, sol::optional<bool> alwaysUpdate);
     std::shared_ptr<CScriptThing> CreateExperienceOrb(sol::table position, int amount);
     std::shared_ptr<CScriptThing> CreateExplosion(const std::string& defName, sol::table position, sol::table direction, const std::string& scriptName);
-    std::shared_ptr<CScriptThing> CreatePhysicalBarrier(float size, sol::table position, sol::table direction, const std::string& scriptName);
-    std::shared_ptr<CScriptThing> CreateRumble(sol::table position, float f1, float f2, const std::string& scriptName);
+    std::shared_ptr<CScriptThing> CreatePhysicalBarrier(float size, sol::table position, sol::object direction_obj, const std::string& scriptName);
+    std::shared_ptr<CScriptThing> CreateRumble(sol::table position, float intensity, float duration, const std::string& scriptName);
     std::shared_ptr<CScriptThing> TryToRespawnDefNamed(const std::shared_ptr<CScriptThing>& spThing, const std::string& defName, sol::table pos);
     std::shared_ptr<CScriptThing> GetMostRecentValidUsedTarget();
     std::shared_ptr<CScriptThing> EntityGetStandingOnThing(const std::shared_ptr<CScriptThing>& spThing);
@@ -888,7 +912,7 @@ public:
     sol::table GetItemDefNamesFromContainer(const std::shared_ptr<CScriptThing>& spContainer, sol::this_state s);
     sol::table GetAllThingsWithDefName(const std::string& defName, sol::this_state s);
     sol::table GetAllThingsWithScriptName(const std::string& scriptName, sol::this_state s);
-    sol::table GetFollowingEntityList(const std::shared_ptr<CScriptThing>& spTarget, sol::this_state s);
+    sol::table GetFollowingEntityList(sol::object target_obj, sol::this_state s);
     sol::table GetHeroSummonedCreaturesList(sol::this_state s);
     sol::table GetPerceivingHeroEntityList(sol::this_state s);
     sol::table GetAllCreaturesExcludingHero(sol::this_state s);
@@ -898,7 +922,7 @@ public:
     sol::table DebugGetAllTextEntriesForTargetedThing(sol::this_state s);
     sol::table GetThingDebugInfo(CScriptThing* pThing, sol::this_state s);
     sol::table MsgOnBoastsMade(sol::this_state s);
-    sol::table GetSleepingPositionAndOrientationFromBed(const std::shared_ptr<CScriptThing>& spBed, const std::shared_ptr<CScriptThing>& spSleeper, sol::this_state s);
+    sol::table GetSleepingPositionAndOrientationFromBed(sol::object sleeper_obj, sol::object bed_obj, sol::this_state s);
     sol::table GetAllActiveQuestInfo(sol::this_state s);
     sol::table GetGuildSealRecallPos(sol::this_state s);
 
@@ -923,33 +947,47 @@ public:
     bool IsInMovieSequence();
     bool IsDPadButtonHeldForExpression(const std::string& expressionName);
     bool IsHeroControlledByPlayer();
-    void SetCutsceneMode(bool bIsInCutscene, bool bUnknown);
+    void SetCutsceneMode(bool isInCutscene, sol::optional<bool> skippable = sol::nullopt);
+    void PreloadNewScene(sol::optional<float> timeout = sol::nullopt);
     void HeroGoDigging();
     void HeroStopDigging();
     void HeroGoFishing(bool bGo);
     void SetToDisplayTutorialsDuringCutscenes(bool bDoDisplay);
+    void SetToKeepHeroAbilitiesDuringCutscenes(bool bDoKeep);
     void DisableFishingSpot(sol::object spot_obj);
     void UpdateFishWeight(sol::object fish_obj);
     bool IsPlayerHoldingLockTargetButton();
     bool IsPlayerHoldingFireRangedWeaponButton();
     bool IsHeroInProjectileWeaponMode();
+    void UpdateOnlineScore_ChickenKick(float score);
+    void SetHackGameInfoFormattedString(const std::string& textKey, sol::table args);
+    void ClearHackGameInfoString();
+    float GetBestFishWeight(const std::string& fishDefName);
+    void UpdateOnlineScore_FishingCompo(float score);
+    void UpdateScore_FishingCompetition(float score);
+    void SetReadableObjectFormattedText(sol::object thing_obj, const std::string& textKey, sol::table args);
 
 private:
     LuaQuestHost* m_pParentHost;
     CGameScriptInterfaceBase* m_pGameInterface;
     CScriptGameResourceObjectMovieBase* m_pCurrentMovieHandle = nullptr;
+    int m_movieSequenceDepth = 0;
 
     struct ActiveCutsceneActor {
+        std::string actorName;
+        CScriptThing* pScriptThing = nullptr;
+        CThing* pEntity = nullptr;
         CScriptGameResourceObjectScriptedThingBase handle;
         bool acquired = false;
     };
     bool m_bCutsceneSessionActive = false;
+    bool m_bCutsceneOwnsMovie = false;
     void* m_pCutsceneMapBuffer = nullptr;
     void* m_pCutsceneFlagsBuffer = nullptr;
     void* m_pCutsceneArgsBuffer = nullptr;
     char m_cutsceneMovieObjectBuffer[16];
     bool m_bCutsceneCameraFixed = false;
-    std::vector<ActiveCutsceneActor> m_cutsceneAcquiredActors;
+    std::deque<ActiveCutsceneActor> m_cutsceneAcquiredActors;
 
     struct BindingInfo {
         std::string entityName;

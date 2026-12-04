@@ -2,17 +2,99 @@
 #include <Shlwapi.h>
 #include <sstream>
 #include <memory>
+#include <mutex>
 #include "EntityScriptingAPI.h"
 #pragma comment(lib, "shlwapi.lib")
 
+std::string g_fseDllDir = "";
 std::string g_fseBasePath = "";
+FSEConfig g_fseConfig;
+
+static std::ofstream g_logFile;
+static std::mutex g_logMutex;
 
 void InitializeFSEPaths(HMODULE hMod) {
     char dllPath[MAX_PATH] = { 0 };
     GetModuleFileNameA(hMod, dllPath, MAX_PATH);
     PathRemoveFileSpecA(dllPath);
 
-    g_fseBasePath = std::string(dllPath) + "/FSE";
+    g_fseDllDir = std::string(dllPath);
+    g_fseBasePath = g_fseDllDir + "/FSE";
+}
+
+void LoadFSEConfig() {
+    g_fseConfig = FSEConfig{};
+
+    std::string iniPath;
+    if (!g_fseDllDir.empty()) {
+        std::string candidate = g_fseDllDir + "/FableScriptExtender.ini";
+        if (GetFileAttributesA(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            iniPath = candidate;
+        }
+    }
+
+    if (!iniPath.empty()) {
+        g_fseConfig.useLuaScripts =
+            (GetPrivateProfileIntA("General", "UseLuaScripts", 1, iniPath.c_str()) != 0);
+        g_fseConfig.enableLogging =
+            (GetPrivateProfileIntA("General", "EnableLogging", 0, iniPath.c_str()) != 0);
+    }
+    if (!g_fseConfig.enableLogging) {
+        ShutdownLogger();
+    }
+}
+
+void InitializeLogger() {
+    if (!g_fseConfig.enableLogging) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_logMutex);
+    if (g_logFile.is_open()) {
+        g_logFile.flush();
+        g_logFile.close();
+    }
+    std::string logPath = GetLogFilePath();
+    if (!logPath.empty()) {
+        g_logFile.open(logPath, std::ios::out | std::ios::trunc);
+    }
+}
+
+void ShutdownLogger() {
+    std::lock_guard<std::mutex> lock(g_logMutex);
+    if (g_logFile.is_open()) {
+        g_logFile.flush();
+        g_logFile.close();
+    }
+}
+
+void LogToFile(const std::string& message) {
+    if (!g_fseConfig.enableLogging) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_logMutex);
+    if (!g_logFile.is_open()) {
+        std::string logPath = GetLogFilePath();
+        if (logPath.empty()) return;
+        g_logFile.open(logPath, std::ios::out | std::ios::app);
+        if (!g_logFile.is_open()) return;
+    }
+
+    g_logFile << message << '\n';
+
+    bool shouldFlush =
+        message.find("!!!") != std::string::npos ||
+        message.find("ERROR") != std::string::npos ||
+        message.find("CRASH") != std::string::npos ||
+        message.find("CRITICAL") != std::string::npos ||
+        message.find("EXCEPTION") != std::string::npos;
+    if (shouldFlush) {
+        g_logFile.flush();
+    }
+}
+
+void LogVerboseToFile(const std::string& message) {
+    if (!g_fseConfig.enableLogging) return;
+    LogToFile(message);
 }
 
 void LogCScriptThingDetails(const std::string& context, CScriptThing* pThing) {
@@ -118,9 +200,10 @@ tCheckSection                           CheckSection = nullptr;
 tAddScript                              AddScript = nullptr;
 tSetScriptActiveStatus                  SetScriptActiveStatus_Func = nullptr;
 tCScriptBase_Constructor                CScriptBase_Construct = nullptr;
+tCScriptBase_Destructor                 CScriptBase_Destruct = nullptr;
 tCSpawnedFunc_Constructor               CSpawnedFunc_Construct = nullptr;
 tAddSpawnedFunction                     AddSpawnedFunction_func = nullptr;
-tScriptAllocFunc                        pSunnyvaleDataAlloc_func = nullptr;
+tMasterDataAllocFunc                    pSunnyvaleDataAlloc_func = nullptr;
 CGameScriptInterfaceBase** g_pDSTGame = nullptr;
 tRunCutsceneMacro                       RunCutsceneMacro_Func = nullptr;
 tAddEntityScriptBinding                 AddEntityScriptBinding_API = nullptr;
@@ -140,6 +223,7 @@ tCBaseObject_Constructor                CBaseObject_Construct_API = nullptr;
 tCBaseObject_AssignmentOperator         CBaseObject_Assign_API = nullptr;
 tCBaseObject_Destructor                 CBaseObject_Destroy_API = nullptr;
 tCleanupPImp                            CleanupMoviePImp_API = nullptr;
+int                                     g_ActiveMovieSequenceCount = 0;
 tInitScriptObjectHelper1                InitScriptObjectHelper1_API = nullptr;
 tInitScriptObjectHelper2                InitScriptObjectHelper2_API = nullptr;
 tCCharString_AssignmentOperator         CCharString_Assign_API = nullptr;
@@ -160,10 +244,14 @@ tAddLogbookStoryEntryString             AddLogbookStoryEntryString_API = nullptr
 tAddLogbookTutorialEntry                AddLogbookTutorialEntry_API = nullptr;
 tAddLogbookTutorialEntryPC              AddLogbookTutorialEntryPC_API = nullptr;
 tCCharString_ToWideString               CCharString_ToWideString_API = nullptr;
+tCWideString_DefaultCtor                CWideString_DefaultCtor_API = nullptr;
+tCWideString_Assign                     CWideString_Assign_API = nullptr;
+tCWideString_AssignWChar                CWideString_AssignWChar_API = nullptr;
 tCWideString_Destructor                 CWideString_Destructor_API = nullptr;
+CWideString*                            g_pHackGameInfoString = nullptr;
 
 void InitializeFableAPI() {
-    LogToFile("--- Initializing Fable API Pointers ---");
+    LogVerboseToFile("--- Initializing Fable API Pointers ---");
     g_fableBase = (DWORD)GetModuleHandleA(NULL);
     if (!g_fableBase) {
         LogToFile("!!! CRITICAL: GetModuleHandleA failed! Can't initialize API. !!!");
@@ -172,7 +260,7 @@ void InitializeFableAPI() {
 
     std::stringstream ss;
     ss << "Module Base Address (g_fableBase): 0x" << std::hex << g_fableBase;
-    LogToFile(ss.str());
+    LogVerboseToFile(ss.str());
 
     Game_malloc = ASLR<t_malloc>(0xBFEA0E);
     Game_free = ASLR<t_free>(0xBFEA14);
@@ -183,10 +271,11 @@ void InitializeFableAPI() {
     AddScript = ASLR<tAddScript>(0xCB5C90);
     SetScriptActiveStatus_Func = ASLR<tSetScriptActiveStatus>(0xCBFAB8);
     CScriptBase_Construct = ASLR<tCScriptBase_Constructor>(0xCB8110);
+    CScriptBase_Destruct = ASLR<tCScriptBase_Destructor>(0xCBD510);
     CSpawnedFunc_Construct = ASLR<tCSpawnedFunc_Constructor>(0xCDD450);
     AddSpawnedFunction_func = ASLR<tAddSpawnedFunction>(0xCB7E50);
     pEmptyDataAlloc = ASLR<void*>(0xCD4AC0);
-    pSunnyvaleDataAlloc_func = ASLR<tScriptAllocFunc>(0xCDBD20);
+    pSunnyvaleDataAlloc_func = ASLR<tMasterDataAllocFunc>(0xCDBD20);
     g_pDSTGame = ASLR<CGameScriptInterfaceBase**>(0x143E8F8);
     AddEntityScriptBinding_API = ASLR<tAddEntityScriptBinding>(0xCB8230);
     PostAddScriptedEntities_CScriptBase_API = ASLR<tPostAddScriptedEntities_CScriptBase>(0xCB8930);
@@ -204,6 +293,10 @@ void InitializeFableAPI() {
     StdMap_String_OperatorBracket_API = ASLR<tStdMap_String_OperatorBracket>(0x009AC700);
     CCharString_AssignFromChar_API = ASLR<tCCharString_AssignFromChar>(0x0099EFE0);
     CBaseObject_Construct_API = ASLR<tCBaseObject_Constructor>(0x99A380);
+    // NOTE: 0x99A3B0 was a generic/wrong CBaseObject assignment operator instantiation.
+    // Verified against real Fable.exe disasm of EmptyGrave::Main: the actual call used to
+    // assign a CScriptGameResourceObjectScriptedThingBase handle into the
+    // std::map<CCharString,CScriptGameResourceObjectScriptedThingBase> actor slot is at 0x8ABD10.
     CBaseObject_Assign_API = ASLR<tCBaseObject_AssignmentOperator>(0x8ABD10);
     CBaseObject_Destroy_API = ASLR<tCBaseObject_Destructor>(0x99A430);
     g_pMovieObjectVTable = ASLR<void**>(0x1260EF4);
@@ -230,7 +323,11 @@ void InitializeFableAPI() {
     AddLogbookTutorialEntry_API = ASLR<tAddLogbookTutorialEntry>(0x00CBE9EE);
     AddLogbookTutorialEntryPC_API = ASLR<tAddLogbookTutorialEntryPC>(0x00CBEA81);
     CCharString_ToWideString_API = ASLR<tCCharString_ToWideString>(0x0099E480);
+    CWideString_DefaultCtor_API = ASLR<tCWideString_DefaultCtor>(0x0099AED0);
+    CWideString_Assign_API = ASLR<tCWideString_Assign>(0x0099B7D0);
+    CWideString_AssignWChar_API = ASLR<tCWideString_AssignWChar>(0x0099B800);
     CWideString_Destructor_API = ASLR<tCWideString_Destructor>(0x0099B510);
+    g_pHackGameInfoString = ASLR<CWideString*>(0x0143E908);
 
-    LogToFile("--- Fable API Pointers Initialized ---");
+    LogVerboseToFile("--- Fable API Pointers Initialized ---");
 }

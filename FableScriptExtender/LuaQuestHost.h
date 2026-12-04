@@ -8,6 +8,7 @@
 #include "MasterQuest.h"
 
 class LuaQuestState;
+class LuaEntityAPI;
 struct CScriptDataBase;
 
 extern void* g_LuaQuestHostVTable[];
@@ -41,6 +42,7 @@ public:
     LuaQuestState* GetQuestState() { return m_pQuestState.get(); }
     sol::environment& GetEnvironment() { return m_env; }
     sol::state* GetLuaState() { return m_pLuaState.get(); }
+    std::shared_ptr<LuaEntityAPI> GetEntityAPI() const { return m_pEntityAPI; }
 
     CQ_SunnyvaleMasterData* GetMasterData() { return m_pMasterData; }
 
@@ -56,6 +58,7 @@ private:
     std::string m_scriptName;
     std::unique_ptr<LuaQuestState> m_pQuestState;
     std::unique_ptr<sol::state> m_pLuaState;
+    std::shared_ptr<LuaEntityAPI> m_pEntityAPI;
     sol::environment m_env;
 
     lua_State* m_mainThreadState = nullptr;

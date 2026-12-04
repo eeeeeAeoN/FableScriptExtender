@@ -6,6 +6,13 @@
 #include "LuaQuestHost.h"
 #include <windows.h>
 #include <sstream>
+#include <algorithm>
+
+std::vector<LuaEntityAPI*> LuaEntityAPI::s_instances;
+
+LuaEntityAPI::LuaEntityAPI() {
+    s_instances.push_back(this);
+}
 
 CScriptGameResourceObjectScriptedThingVTable* LuaEntityAPI::GetExpertVTable(CScriptThing* pMe) {
     // Basic null checks
@@ -31,14 +38,54 @@ CScriptGameResourceObjectScriptedThingVTable* LuaEntityAPI::GetExpertVTable(CScr
     return reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable);
 }
 
+LuaEntityAPI::~LuaEntityAPI() {
+    ReleaseControl(nullptr);
+    s_instances.erase(std::remove(s_instances.begin(), s_instances.end(), this), s_instances.end());
+}
+
+CScriptGameResourceObjectScriptedThingBase* LuaEntityAPI::FindExistingControlHandle(CScriptThing* pMe) {
+    if (!pMe) return nullptr;
+    for (LuaEntityAPI* inst : s_instances) {
+        if (!inst) continue;
+        for (const auto& kv : inst->m_controlHandles) {
+            if (kv.second && kv.second->pImp.Data != nullptr) {
+                if (kv.first == pMe || (kv.first && pMe->pImp.Info && kv.first->pImp.Info == pMe->pImp.Info)) {
+                    return kv.second;
+                }
+            }
+        }
+    }
+    return nullptr;
+}
+
 void LuaEntityAPI::SetGameInterface(CGameScriptInterfaceBase* pInterface)
 {
     m_pGameInterface = pInterface;
 }
 
+CScriptGameResourceObjectScriptedThingBase* LuaEntityAPI::GetControlHandle(CScriptThing* pMe) {
+    if (pMe) {
+        auto it = m_controlHandles.find(pMe);
+        if (it != m_controlHandles.end()) {
+            return it->second;
+        }
+        return FindExistingControlHandle(pMe);
+    }
+    if (m_pControlHandle) return m_pControlHandle;
+    if (!m_controlHandles.empty()) return m_controlHandles.begin()->second;
+    return nullptr;
+}
+
 bool LuaEntityAPI::AcquireControl(CScriptThing* pMe, sol::optional<int> priority) {
-    if (m_pControlHandle) {
-        LogToFile("    [LuaEntityAPI::AcquireControl] Warning: Handle already acquired.");
+    if (pMe) {
+        auto it = m_controlHandles.find(pMe);
+        if (it != m_controlHandles.end() && it->second && it->second->pImp.Data) {
+            return true;
+        }
+        if (FindExistingControlHandle(pMe) != nullptr) {
+            return true;
+        }
+    } else if (m_pControlHandle && m_pControlHandle->pImp.Data) {
         return true;
     }
 
@@ -62,52 +109,71 @@ bool LuaEntityAPI::AcquireControl(CScriptThing* pMe, sol::optional<int> priority
         aiPriority = static_cast<EScriptAIPriority>(priority.value());
     }
 
-    m_pControlHandle = static_cast<CScriptGameResourceObjectScriptedThingBase*>(Game_malloc(sizeof(CScriptGameResourceObjectScriptedThingBase)));
-    if (!m_pControlHandle) {
+    CScriptGameResourceObjectScriptedThingBase* pNewHandle = static_cast<CScriptGameResourceObjectScriptedThingBase*>(Game_malloc(sizeof(CScriptGameResourceObjectScriptedThingBase)));
+    if (!pNewHandle) {
         LogToFile("!!! ERROR: AcquireControl - Failed to malloc handle!");
         return false;
     }
 
-    CBaseObject_Construct_API(m_pControlHandle);
-    m_pControlHandle->pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
-    m_pControlHandle->pImp.Data = nullptr;
-    m_pControlHandle->pImp.Info = nullptr;
+    CBaseObject_Construct_API(pNewHandle);
+    pNewHandle->pVTable = g_pCScriptGameResourceObjectScriptedThingBaseVTable;
+    pNewHandle->pImp.Data = nullptr;
+    pNewHandle->pImp.Info = nullptr;
 
-    if (InitScriptObjectHelper1_API(m_pControlHandle)) {
-        InitScriptObjectHelper2_API(m_pControlHandle);
+    if (InitScriptObjectHelper1_API(pNewHandle)) {
+        InitScriptObjectHelper2_API(pNewHandle);
     }
 
     while (true) {
-        if (StartScriptingEntity_API(m_pGameInterface, pMe, m_pControlHandle, aiPriority)) {
+        if (StartScriptingEntity_API(m_pGameInterface, pMe, pNewHandle, aiPriority)) {
+            if (pMe) {
+                m_controlHandles[pMe] = pNewHandle;
+            }
+            m_pControlHandle = pNewHandle;
             return true;
         }
         NewScriptFrame_API(m_pGameInterface);
         if (IsActiveThreadTerminating_API(m_pGameInterface)) {
-            ReleaseControl();
+            if (InitScriptObjectHelper2_API) InitScriptObjectHelper2_API(pNewHandle);
+            CSGROSTB_Destroy_API(pNewHandle);
+            Game_free(pNewHandle);
             return false;
         }
     }
 }
 
-void LuaEntityAPI::ReleaseControl() {
-    if (!m_pControlHandle) {
+void LuaEntityAPI::ReleaseControl(CScriptThing* pMe) {
+    if (pMe) {
+        auto it = m_controlHandles.find(pMe);
+        if (it != m_controlHandles.end()) {
+            CScriptGameResourceObjectScriptedThingBase* pHandle = it->second;
+            m_controlHandles.erase(it);
+            if (pHandle) {
+                if (InitScriptObjectHelper2_API) InitScriptObjectHelper2_API(pHandle);
+                if (CSGROSTB_Destroy_API) CSGROSTB_Destroy_API(pHandle);
+                if (Game_free) Game_free(pHandle);
+            }
+            if (m_pControlHandle == pHandle) m_pControlHandle = nullptr;
+        }
         return;
     }
 
-    if (!CSGROSTB_Destroy_API || !Game_free) {
-        LogToFile("!!! ERROR: ReleaseControl - Destructor or Game_free API is null!");
-        return;
+    // Clean up all handles only when pMe is null (teardown)
+    for (auto& pair : m_controlHandles) {
+        if (pair.second) {
+            if (InitScriptObjectHelper2_API) InitScriptObjectHelper2_API(pair.second);
+            if (CSGROSTB_Destroy_API) CSGROSTB_Destroy_API(pair.second);
+            if (Game_free) Game_free(pair.second);
+        }
     }
+    m_controlHandles.clear();
 
-    if (InitScriptObjectHelper2_API) {
-        InitScriptObjectHelper2_API(m_pControlHandle);
+    if (m_pControlHandle) {
+        if (InitScriptObjectHelper2_API) InitScriptObjectHelper2_API(m_pControlHandle);
+        if (CSGROSTB_Destroy_API) CSGROSTB_Destroy_API(m_pControlHandle);
+        if (Game_free) Game_free(m_pControlHandle);
+        m_pControlHandle = nullptr;
     }
-
-    CSGROSTB_Destroy_API(m_pControlHandle);
-
-    Game_free(m_pControlHandle);
-
-    m_pControlHandle = nullptr;
 }
 
 void LuaEntityAPI::MakeBehavioral(CScriptThing* pMe) {
@@ -160,7 +226,8 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
         return;
     }
 
-    if (!m_pControlHandle) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         LogToFile("!!! ERROR: SpeakAndWait - No control handle! Did you call AcquireControl()?");
         return;
     }
@@ -171,18 +238,21 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
 
     do
     {
-        CBaseObject_Construct_API(&speech_movie);
-        speech_movie.pVTable = g_pMovieObjectVTable;
-        speech_movie.pImp.Data = nullptr;
-        speech_movie.pImp.Info = nullptr;
-        movieStarted = true;
+        if (g_ActiveMovieSequenceCount == 0) {
+            CBaseObject_Construct_API(&speech_movie);
+            speech_movie.pVTable = g_pMovieObjectVTable;
+            speech_movie.pImp.Data = nullptr;
+            speech_movie.pImp.Info = nullptr;
+            movieStarted = true;
 
-        FableString classStr("Class");
-        StartMovieSequence_API(m_pGameInterface, classStr, &speech_movie);
-        PauseAllNonScriptedEntities_API(m_pGameInterface, true);
-        worldPaused = true;
+            FableString classStr("Class");
+            StartMovieSequence_API(m_pGameInterface, classStr, &speech_movie);
+            ++g_ActiveMovieSequenceCount;
+            PauseAllNonScriptedEntities_API(m_pGameInterface, true);
+            worldPaused = true;
+        }
 
-        CScriptGameResourceObjectScriptedThing* pExpert = (CScriptGameResourceObjectScriptedThing*)m_pControlHandle->pImp.Data;
+        CScriptGameResourceObjectScriptedThing* pExpert = (CScriptGameResourceObjectScriptedThing*)pHandle->pImp.Data;
         if (!pExpert || !pExpert->pVTable) {
             LogToFile("!!! ERROR: SpeakAndWait - Expert script object (pExpert) or its VTable is null!");
             break;
@@ -243,6 +313,7 @@ void LuaEntityAPI::SpeakAndWait(CScriptThing* pMe, const std::string& dialogueKe
     if (movieStarted) {
         if (CleanupMoviePImp_API) {
             CleanupMoviePImp_API(&speech_movie.pImp);
+            if (g_ActiveMovieSequenceCount > 0) --g_ActiveMovieSequenceCount;
         }
         else {
             LogToFile("!!! WARNING: CleanupMoviePImp_API is null during SpeakAndWait cleanup!");
@@ -300,15 +371,18 @@ void LuaEntityAPI::GainControlAndSpeak(CScriptThing* pMe, const std::string& dia
             break;
         }
 
-        CBaseObject_Construct_API(&speech_movie);
-        speech_movie.pVTable = g_pMovieObjectVTable;
-        speech_movie.pImp.Data = nullptr;
-        speech_movie.pImp.Info = nullptr;
-        movieStarted = true;
-        FableString classStr("Class");
-        StartMovieSequence_API(m_pGameInterface, classStr, &speech_movie);
-        PauseAllNonScriptedEntities_API(m_pGameInterface, true);
-        worldPaused = true;
+        if (g_ActiveMovieSequenceCount == 0) {
+            CBaseObject_Construct_API(&speech_movie);
+            speech_movie.pVTable = g_pMovieObjectVTable;
+            speech_movie.pImp.Data = nullptr;
+            speech_movie.pImp.Info = nullptr;
+            movieStarted = true;
+            FableString classStr("Class");
+            StartMovieSequence_API(m_pGameInterface, classStr, &speech_movie);
+            ++g_ActiveMovieSequenceCount;
+            PauseAllNonScriptedEntities_API(m_pGameInterface, true);
+            worldPaused = true;
+        }
 
         CScriptGameResourceObjectScriptedThing* pExpert = (CScriptGameResourceObjectScriptedThing*)seh_me.pImp.Data;
         if (pExpert && pExpert->pVTable) {
@@ -332,18 +406,26 @@ void LuaEntityAPI::GainControlAndSpeak(CScriptThing* pMe, const std::string& dia
     if (movieStarted) {
         if (CleanupMoviePImp_API) {
             CleanupMoviePImp_API(&speech_movie.pImp);
+            if (g_ActiveMovieSequenceCount > 0) --g_ActiveMovieSequenceCount;
         }
         CBaseObject_Destroy_API(&speech_movie);
     }
 
     if (controlAcquired) {
-        InitScriptObjectHelper2_API(&seh_me);
-        CBaseObject_Destroy_API(&seh_me);
+        if (InitScriptObjectHelper2_API) {
+            InitScriptObjectHelper2_API(&seh_me);
+        }
+        if (CSGROSTB_Destroy_API) {
+            CSGROSTB_Destroy_API(&seh_me);
+        } else if (CBaseObject_Destroy_API) {
+            CBaseObject_Destroy_API(&seh_me);
+        }
     }
 }
 
 bool LuaEntityAPI::IsNull(CScriptThing* pMe) {
-    if (!pMe || !pMe->pVTable) return true;
+    if (!pMe || !pMe->pVTable || !pMe->pImp.Data) return true;
+    if (pMe->pImp.Info && pMe->pImp.Info->RefCount <= 0) return true;
     CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
     if (!pVTable->IsNull) return true;
     return pVTable->IsNull(pMe);
@@ -364,6 +446,9 @@ sol::table LuaEntityAPI::GetPos(CScriptThing* pMe, sol::this_state s) {
         pos_table["x"] = pPos->x;
         pos_table["y"] = pPos->y;
         pos_table["z"] = pPos->z;
+        pos_table["X"] = pPos->x;
+        pos_table["Y"] = pPos->y;
+        pos_table["Z"] = pPos->z;
     }
 
     return pos_table;
@@ -544,26 +629,21 @@ bool LuaEntityAPI::IsAwareOfHero(CScriptThing* pMe) {
     return pVTable->IsAwareOfHero(pMe);
 }
 
-bool LuaEntityAPI::IsPerformingScriptTask() { // No longer takes pMe
-    // 1. Check if we have the handle from AcquireControl()
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
-        // LogToFile("!!! ERROR: IsPerformingScriptTask - No control handle! Did you call AcquireControl()?");
-        // This is not an error. If we have no handle, we are not performing a script task.
+bool LuaEntityAPI::IsPerformingScriptTask(CScriptThing* pMe) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return false;
     }
 
-    // 2. Get the Expert object and VTable from the *existing* handle
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
-    // 3. Check VTable and the specific function pointer
     if (!pVTable || !pVTable->IsPerformingScriptTask) {
         LogToFile("!!! ERROR: IsPerformingScriptTask function pointer invalid!");
         return false;
     }
 
-    // 4. Call the function using the handle's implementation pointer (pExpert)
     try {
         return pVTable->IsPerformingScriptTask(pExpert);
     }
@@ -589,10 +669,15 @@ sol::object LuaEntityAPI::MsgExpressionPerformedTo(CScriptThing* pMe, sol::this_
         const char* text = CCharString_ToConstChar_API(&expressionNameResult);
         if (text) {
             std::string name(text);
+            LogToFile("[MsgExpressionPerformedTo] Triggered: " + name);
             CCharString_Destroy(&expressionNameResult);
             return sol::make_object(lua, name); // Return expression name string
         }
+        LogToFile("[MsgExpressionPerformedTo] WARNING: messageTriggered=true but CCharString_ToConstChar returned null!");
         CCharString_Destroy(&expressionNameResult); // Destroy even if conversion failed
+    }
+    else if (messageTriggered) {
+        LogToFile("[MsgExpressionPerformedTo] WARNING: messageTriggered=true but pStringData is null!");
     }
 
     // Message not triggered or string conversion failed
@@ -630,7 +715,7 @@ sol::object LuaEntityAPI::MsgReceivedMoney(CScriptThing* pMe, sol::this_state s)
     }
 }
 
-void LuaEntityAPI::MoveToPosition(CScriptThing* pMe, sol::table position, float radius, int moveType) {
+void LuaEntityAPI::MoveToPosition(CScriptThing* pMe, sol::table position, float radius, int moveType, sol::optional<bool> avoidDynamicObstacles, sol::optional<bool> wait) {
     // --- Prerequisite Checks ---
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API ||
         !CBaseObject_Construct_API || !CSGROSTB_Destroy_API ||
@@ -652,8 +737,11 @@ void LuaEntityAPI::MoveToPosition(CScriptThing* pMe, sol::table position, float 
 
     // Extract position from Lua table
     sol::optional<float> optX = position["x"];
+    if (!optX) optX = position["X"];
     sol::optional<float> optY = position["y"];
+    if (!optY) optY = position["Y"];
     sol::optional<float> optZ = position["z"];
+    if (!optZ) optZ = position["Z"];
     C3DVector pos = {
         optX ? *optX : 0.0f,
         optY ? *optY : 0.0f,
@@ -704,28 +792,30 @@ void LuaEntityAPI::MoveToPosition(CScriptThing* pMe, sol::table position, float 
             if (pVTable->MoveToPosition) {
                 EScriptEntityMoveType eMoveType = static_cast<EScriptEntityMoveType>(moveType);
 
-                // Parameters: wait = nullptr (false for FSE-managed wait loop), avoid_dynamic_obstacles = true
                 CTCScriptedControl* pWait = nullptr;
-                bool bAvoidDynamicObstacles = true;
+                bool bAvoidDynamicObstacles = avoidDynamicObstacles.value_or(true);
+                bool bWait = wait.value_or(true);
 
                 try {
                     pVTable->MoveToPosition(pExpert, &pos, radius, eMoveType, pWait, bAvoidDynamicObstacles);
 
                     // *** CRITICAL: Wait for the action to complete ***
-                    if (pVTable->IsPerformingScriptTask) {
-                        int waitFrames = 0;
-                        while (pVTable->IsPerformingScriptTask(pExpert)) {
-                            NewScriptFrame_API(m_pGameInterface);
-                            waitFrames++;
+                    if (bWait) {
+                        if (pVTable->IsPerformingScriptTask) {
+                            int waitFrames = 0;
+                            while (pVTable->IsPerformingScriptTask(pExpert)) {
+                                NewScriptFrame_API(m_pGameInterface);
+                                waitFrames++;
 
-                            // Check for thread termination
-                            if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
-                                break;
+                                // Check for thread termination
+                                if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
+                                    break;
+                                }
                             }
                         }
-                    }
-                    else {
-                        LogToFile("!!! WARNING: IsPerformingScriptTask not available - cannot wait for completion!");
+                        else {
+                            LogToFile("!!! WARNING: IsPerformingScriptTask not available - cannot wait for completion!");
+                        }
                     }
                 }
                 catch (...) {
@@ -749,7 +839,7 @@ void LuaEntityAPI::MoveToPosition(CScriptThing* pMe, sol::table position, float 
     }
 }
 
-void LuaEntityAPI::MoveToThing(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType /*EScriptEntityMoveType*/) {
+void LuaEntityAPI::MoveToThing(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType /*EScriptEntityMoveType*/, sol::optional<bool> avoidDynamicObstacles, sol::optional<bool> ignorePathPreferability, sol::optional<bool> faceMovement, sol::optional<bool> wait) {
     // --- Prerequisite Checks ---
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API ||
         !CBaseObject_Construct_API || !CSGROSTB_Destroy_API ||
@@ -818,29 +908,32 @@ void LuaEntityAPI::MoveToThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
                 const CScriptThing* pConstTargetThing = pTargetThing;
                 float proximity = radius;
                 CTCScriptedControl* pWait = nullptr;
-                bool bAvoidObstacles = true;
-                bool bIgnorePathPref = false;
-                bool bFaceMovement = true;
+                bool bAvoidObstacles = avoidDynamicObstacles.value_or(true);
+                bool bIgnorePathPref = ignorePathPreferability.value_or(false);
+                bool bFaceMovement = faceMovement.value_or(true);
+                bool bWait = wait.value_or(true);
 
                 try {
                     pVTable->MoveToThing(pExpert, pConstTargetThing, proximity, eMoveType,
                         pWait, bAvoidObstacles, bIgnorePathPref, bFaceMovement);
 
                     // *** CRITICAL: Wait for the action to complete ***
-                    if (pVTable->IsPerformingScriptTask) {
-                        int waitFrames = 0;
-                        while (pVTable->IsPerformingScriptTask(pExpert)) {
-                            NewScriptFrame_API(m_pGameInterface);
-                            waitFrames++;
+                    if (bWait) {
+                        if (pVTable->IsPerformingScriptTask) {
+                            int waitFrames = 0;
+                            while (pVTable->IsPerformingScriptTask(pExpert)) {
+                                NewScriptFrame_API(m_pGameInterface);
+                                waitFrames++;
 
-                            // Check for thread termination
-                            if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
-                                break;
+                                // Check for thread termination
+                                if (IsActiveThreadTerminating_API && IsActiveThreadTerminating_API(m_pGameInterface)) {
+                                    break;
+                                }
                             }
                         }
-                    }
-                    else {
-                        LogToFile("!!! WARNING: IsPerformingScriptTask not available - cannot wait for completion!");
+                        else {
+                            LogToFile("!!! WARNING: IsPerformingScriptTask not available - cannot wait for completion!");
+                        }
                     }
                 }
                 catch (...) {
@@ -881,7 +974,8 @@ void LuaEntityAPI::PerformExpression(CScriptThing* pMe, const std::shared_ptr<CS
 }
 
 void LuaEntityAPI::PlayAnimation(CScriptThing* pMe, const std::string& animName,
-    sol::optional<bool> waitForFinish, sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking)
+    sol::optional<bool> waitForFinish, sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking,
+    sol::optional<bool> overwriteExistingActions, sol::optional<bool> addAsQueuedAction, sol::optional<bool> usePhysics, sol::optional<bool> updateCameraInSpeakAndWait)
 {
     // --- Prerequisite Checks ---
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API ||
@@ -942,10 +1036,10 @@ void LuaEntityAPI::PlayAnimation(CScriptThing* pMe, const std::string& animName,
                 bool bWaitForFinish = waitForFinish.value_or(true);
                 bool bStayOnLastFrame = stayOnLastFrame.value_or(false);
                 bool bAllowLooking = allowLooking.value_or(false);
-                CTCScriptedControl* overwrite_actions = nullptr;
-                bool add_as_queued = false;
-                bool use_physics = true;
-                bool camera_update = false;
+                CTCScriptedControl* overwrite_actions = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(overwriteExistingActions.value_or(true) ? 1 : 0));
+                bool add_as_queued = addAsQueuedAction.value_or(false);
+                bool use_physics = usePhysics.value_or(true);
+                bool camera_update = updateCameraInSpeakAndWait.value_or(false);
 
                 try {
                     pVTable->PlayAnimation(
@@ -995,7 +1089,8 @@ void LuaEntityAPI::PlayAnimation(CScriptThing* pMe, const std::string& animName,
 }
 
 void LuaEntityAPI::PlayCombatAnimation(CScriptThing* pMe, const std::string& animName,
-    sol::optional<bool> waitForFinish, sol::optional<bool> allowLooking) // Keep optionals for flexibility, override below
+    sol::optional<bool> waitForFinish, sol::optional<bool> allowLooking,
+    sol::optional<bool> usePhysics, sol::optional<bool> overwriteExistingActions, sol::optional<bool> addAsQueuedAction, sol::optional<bool> updateCameraInSpeakAndWait)
 {
     // --- Prerequisite Checks ---
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API ||
@@ -1051,14 +1146,12 @@ void LuaEntityAPI::PlayCombatAnimation(CScriptThing* pMe, const std::string& ani
             if (pVTable->PlayCombatAnimation) {
                 FableString fsAnim(animName.c_str());
 
-                // --- Set parameters based on user request ---
-                bool bWaitForFinish = true; // Hardcoded true as requested
-                bool bAllowLooking = true;  // Hardcoded true as requested
-                bool use_physics = true;    // Hardcoded true as requested
-                CTCScriptedControl* overwrite_actions = nullptr; // Pass nullptr
-                bool add_as_queued = true;   // Hardcoded true as requested
-                bool camera_update = true;   // Hardcoded true as requested
-                // --- End Parameter Setup ---
+                bool bWaitForFinish = waitForFinish.value_or(true);
+                bool bAllowLooking = allowLooking.value_or(true);
+                bool use_physics = usePhysics.value_or(true);
+                CTCScriptedControl* overwrite_actions = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(overwriteExistingActions.value_or(true) ? 1 : 0));
+                bool add_as_queued = addAsQueuedAction.value_or(true);
+                bool camera_update = updateCameraInSpeakAndWait.value_or(true);
 
                 try {
                     // Call the VTable function using pExpert as 'this'
@@ -1109,7 +1202,8 @@ void LuaEntityAPI::PlayCombatAnimation(CScriptThing* pMe, const std::string& ani
 }
 
 void LuaEntityAPI::PlayLoopingAnimation(CScriptThing* pMe, const std::string& animName, int loopCount,
-    sol::optional<bool> waitForFinish, sol::optional<bool> useMovement, sol::optional<bool> allowLooking) // Keep allowLooking optional
+    sol::optional<bool> waitForFinish, sol::optional<bool> useMovement, sol::optional<bool> allowLooking,
+    sol::optional<bool> overwriteExistingActions, sol::optional<bool> addAsQueuedAction, sol::optional<bool> usePhysics, sol::optional<bool> updateCameraInSpeakAndWait)
 {
     // --- Prerequisite Checks ---
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API ||
@@ -1165,18 +1259,15 @@ void LuaEntityAPI::PlayLoopingAnimation(CScriptThing* pMe, const std::string& an
             if (pVTable->PlayLoopingAnimation) { // Check function pointer
                 FableString fsAnim(animName.c_str());
 
-                // --- Set parameters based on user request ---
                 bool bWaitForFinish = waitForFinish.value_or(false); // Default non-blocking for loops
                 bool bUseMovement = useMovement.value_or(false);     // Default no root motion for loops
-                bool bAllowLooking = true; // Hardcoded true as requested
+                bool bAllowLooking = allowLooking.value_or(true);
                 int num_loops = loopCount; // Direct from Lua
 
-                // Hardcoded defaults based on user request / common sense
-                CTCScriptedControl* overwrite_actions = nullptr; // Pass nullptr
-                bool add_as_queued = true;   // Hardcoded true as requested
-                bool use_physics = true;     // Hardcoded true as requested
-                bool camera_update = true;   // Hardcoded true as requested
-                // --- End Parameter Setup ---
+                CTCScriptedControl* overwrite_actions = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(overwriteExistingActions.value_or(true) ? 1 : 0));
+                bool add_as_queued = addAsQueuedAction.value_or(true);
+                bool use_physics = usePhysics.value_or(true);
+                bool camera_update = updateCameraInSpeakAndWait.value_or(true);
 
                 try {
                     // Call the VTable function using pExpert as 'this'
@@ -1288,7 +1379,7 @@ void LuaEntityAPI::TakeExclusiveControl(CScriptThing* pMe)
     EntitySetDeedReactionsEnabled_API(m_pGameInterface, pMe, true);
 }
 
-void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float distance, bool avoidObstacles) {
+void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float distance, sol::optional<bool> avoidDynamicObstacles) {
     if (!m_pGameInterface || !StartScriptingEntity_API || !NewScriptFrame_API || !IsActiveThreadTerminating_API ||
         !CBaseObject_Construct_API || !CSGROSTB_Destroy_API ||
         !g_pCScriptGameResourceObjectScriptedThingBaseVTable)
@@ -1349,7 +1440,7 @@ void LuaEntityAPI::FollowThing(CScriptThing* pMe, const std::shared_ptr<CScriptT
             if (pVTable->FollowThing) {
                 const CScriptThing* pConstTargetThing = pTargetThing;
                 try {
-                    pVTable->FollowThing(pExpert, pConstTargetThing, distance, avoidObstacles);
+                    pVTable->FollowThing(pExpert, pConstTargetThing, distance, avoidDynamicObstacles.value_or(true));
                 }
                 catch (...) {
                     LogToFile("!!! EXCEPTION during FollowThing call!");
@@ -1472,8 +1563,9 @@ bool LuaEntityAPI::IsFollowingThing(CScriptThing* pMe) {
     // LogToFile("===== IsFollowingThing Wrapper END =====");
 }
 
-void LuaEntityAPI::MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType /*EScriptEntityMoveType*/) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+void LuaEntityAPI::MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float radius, int moveType /*EScriptEntityMoveType*/, sol::optional<bool> avoidDynamicObstacles, sol::optional<bool> ignorePathPreferability, sol::optional<bool> faceMovement, sol::optional<bool> wait) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
@@ -1482,7 +1574,7 @@ void LuaEntityAPI::MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1495,10 +1587,10 @@ void LuaEntityAPI::MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_
             EScriptEntityMoveType eMoveType = static_cast<EScriptEntityMoveType>(moveType);
             const CScriptThing* pConstTargetThing = pTargetThing;
             float proximity = radius;
-            CTCScriptedControl* pWait = nullptr;
-            bool bAvoidObstacles = true;
-            bool bIgnorePathPref = false;
-            bool bFaceMovement = true;
+            CTCScriptedControl* pWait = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(wait.value_or(false) ? 1 : 0));
+            bool bAvoidObstacles = avoidDynamicObstacles.value_or(true);
+            bool bIgnorePathPref = ignorePathPreferability.value_or(false);
+            bool bFaceMovement = faceMovement.value_or(true);
 
             try {
                 pVTable->MoveToThing(pExpert, pConstTargetThing, proximity, eMoveType,
@@ -1518,18 +1610,22 @@ void LuaEntityAPI::MoveToThing_NonBlocking(CScriptThing* pMe, const std::shared_
 }
 
 void LuaEntityAPI::PlayAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName,
-    sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking, sol::optional<bool> waitForFinish)
+    sol::optional<bool> stayOnLastFrame, sol::optional<bool> allowLooking, sol::optional<bool> waitForFinish,
+    sol::optional<bool> overwriteExistingActions, sol::optional<bool> addAsQueuedAction, sol::optional<bool> usePhysics, sol::optional<bool> updateCameraInSpeakAndWait)
 {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
-        if (pVTable->ClearCommands) {
+        bool bOverwrite = overwriteExistingActions.value_or(true);
+        bool bAddAsQueued = addAsQueuedAction.value_or(false);
+        if (bOverwrite && !bAddAsQueued && pVTable->ClearCommands) {
             pVTable->ClearCommands(pExpert);
         }
 
@@ -1540,10 +1636,10 @@ void LuaEntityAPI::PlayAnimation_NonBlocking(CScriptThing* pMe, const std::strin
             bool bAllowLooking = allowLooking.value_or(false);
             bool bWaitForFinish = waitForFinish.value_or(true);
 
-            CTCScriptedControl* overwrite_actions = nullptr;
-            bool add_as_queued = false;
-            bool use_physics = true;
-            bool camera_update = false;
+            CTCScriptedControl* overwrite_actions = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(bOverwrite ? 1 : 0));
+            bool add_as_queued = bAddAsQueued;
+            bool use_physics = usePhysics.value_or(true);
+            bool camera_update = updateCameraInSpeakAndWait.value_or(false);
 
             try {
                 pVTable->PlayAnimation(
@@ -1572,25 +1668,31 @@ void LuaEntityAPI::PlayAnimation_NonBlocking(CScriptThing* pMe, const std::strin
 }
 
 void LuaEntityAPI::PlayLoopingAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName, int loopCount,
-    sol::optional<bool> useMovement, sol::optional<bool> allowLooking)
+    sol::optional<bool> useMovement, sol::optional<bool> allowLooking,
+    sol::optional<bool> overwriteExistingActions, sol::optional<bool> addAsQueuedAction, sol::optional<bool> waitForFinish, sol::optional<bool> usePhysics, sol::optional<bool> updateCameraInSpeakAndWait)
 {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) { return; }
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) { return; }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ? reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
-        if (pVTable->ClearCommands) pVTable->ClearCommands(pExpert);
+        bool bOverwrite = overwriteExistingActions.value_or(true);
+        bool bAddAsQueued = addAsQueuedAction.value_or(true);
+        if (bOverwrite && !bAddAsQueued && pVTable->ClearCommands) {
+            pVTable->ClearCommands(pExpert);
+        }
 
         if (pVTable->PlayLoopingAnimation) {
             FableString fsAnim(animName.c_str());
             bool bUseMovement = useMovement.value_or(false);
-            bool bAllowLooking = true; // Hardcoded
-            CTCScriptedControl* overwrite_actions = nullptr;
-            bool add_as_queued = true; // Hardcoded
-            bool bWaitForFinish = false; // <<< NON-BLOCKING
-            bool use_physics = true; // Hardcoded
-            bool camera_update = true; // Hardcoded
+            bool bAllowLooking = allowLooking.value_or(true);
+            CTCScriptedControl* overwrite_actions = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(bOverwrite ? 1 : 0));
+            bool add_as_queued = bAddAsQueued;
+            bool bWaitForFinish = waitForFinish.value_or(false);
+            bool use_physics = usePhysics.value_or(true);
+            bool camera_update = updateCameraInSpeakAndWait.value_or(true);
 
             try {
                 pVTable->PlayLoopingAnimation(
@@ -1605,11 +1707,13 @@ void LuaEntityAPI::PlayLoopingAnimation_NonBlocking(CScriptThing* pMe, const std
 }
 
 void LuaEntityAPI::PlayCombatAnimation_NonBlocking(CScriptThing* pMe, const std::string& animName,
-    sol::optional<bool> allowLooking)
+    sol::optional<bool> allowLooking,
+    sol::optional<bool> usePhysics, sol::optional<bool> overwriteExistingActions, sol::optional<bool> addAsQueuedAction, sol::optional<bool> waitForFinish, sol::optional<bool> updateCameraInSpeakAndWait)
 {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) { return; }
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) { return; }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ? reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
@@ -1617,12 +1721,12 @@ void LuaEntityAPI::PlayCombatAnimation_NonBlocking(CScriptThing* pMe, const std:
 
         if (pVTable->PlayCombatAnimation) {
             FableString fsAnim(animName.c_str());
-            bool bAllowLooking = true; // Hardcoded
-            CTCScriptedControl* overwrite_actions = nullptr;
-            bool add_as_queued = true; // Hardcoded
-            bool bWaitForFinish = false; // <<< NON-BLOCKING
-            bool use_physics = true; // Hardcoded
-            bool camera_update = true; // Hardcoded
+            bool bAllowLooking = allowLooking.value_or(true);
+            CTCScriptedControl* overwrite_actions = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(overwriteExistingActions.value_or(true) ? 1 : 0));
+            bool add_as_queued = addAsQueuedAction.value_or(true);
+            bool bWaitForFinish = waitForFinish.value_or(false);
+            bool use_physics = usePhysics.value_or(true);
+            bool camera_update = updateCameraInSpeakAndWait.value_or(true);
 
             try {
                 pVTable->PlayCombatAnimation(
@@ -1636,16 +1740,20 @@ void LuaEntityAPI::PlayCombatAnimation_NonBlocking(CScriptThing* pMe, const std:
     }
 }
 
-void LuaEntityAPI::MoveToPosition_NonBlocking(CScriptThing* pMe, sol::table position, float radius, int moveType) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) { return; }
+void LuaEntityAPI::MoveToPosition_NonBlocking(CScriptThing* pMe, sol::table position, float radius, int moveType, sol::optional<bool> avoidDynamicObstacles, sol::optional<bool> wait) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) { return; }
 
     // Extract position safely
     sol::optional<float> optX = position["x"];
+    if (!optX) optX = position["X"];
     sol::optional<float> optY = position["y"];
+    if (!optY) optY = position["Y"];
     sol::optional<float> optZ = position["z"];
+    if (!optZ) optZ = position["Z"];
     C3DVector pos = { optX.value_or(0.0f), optY.value_or(0.0f), optZ.value_or(0.0f) };
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ? reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
@@ -1653,24 +1761,25 @@ void LuaEntityAPI::MoveToPosition_NonBlocking(CScriptThing* pMe, sol::table posi
 
         if (pVTable->MoveToPosition) {
             EScriptEntityMoveType eMoveType = static_cast<EScriptEntityMoveType>(moveType);
-            CTCScriptedControl* pWait = nullptr; // Non-blocking: do not block in WaitWhilePerformingTasks
-            bool bAvoidDynamicObstacles = true;
+            CTCScriptedControl* pArg4 = reinterpret_cast<CTCScriptedControl*>(static_cast<uintptr_t>(avoidDynamicObstacles.value_or(false) ? 1 : 0));
+            bool bArg5 = wait.value_or(true);
 
             try {
-                pVTable->MoveToPosition(pExpert, &pos, radius, eMoveType, pWait, bAvoidDynamicObstacles);
+                pVTable->MoveToPosition(pExpert, &pos, radius, eMoveType, pArg4, bArg5);
             }
             catch (...) { /* Log Exception */ }
         }
     }
 }
 
-void LuaEntityAPI::FollowThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float distance, bool avoidObstacles) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) { return; }
+void LuaEntityAPI::FollowThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, float distance, sol::optional<bool> avoidDynamicObstacles) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) { return; }
 
     CScriptThing* pTargetThing = spTargetThing.get();
     if (!pTargetThing) { return; }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ? reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
@@ -1679,7 +1788,7 @@ void LuaEntityAPI::FollowThing_NonBlocking(CScriptThing* pMe, const std::shared_
         if (pVTable->FollowThing) {
             const CScriptThing* pConstTargetThing = pTargetThing;
             try {
-                pVTable->FollowThing(pExpert, pConstTargetThing, distance, avoidObstacles);
+                pVTable->FollowThing(pExpert, pConstTargetThing, distance, avoidDynamicObstacles.value_or(true));
             }
             catch (...) { /* Log Exception */ }
         }
@@ -1687,9 +1796,10 @@ void LuaEntityAPI::FollowThing_NonBlocking(CScriptThing* pMe, const std::shared_
 }
 
 void LuaEntityAPI::ClearCommands_NonBlocking(CScriptThing* pMe) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) { return; }
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) { return; }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ? reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable && pVTable->ClearCommands) {
@@ -1701,7 +1811,8 @@ void LuaEntityAPI::ClearCommands_NonBlocking(CScriptThing* pMe) {
 }
 
 void LuaEntityAPI::StopFollowingThing_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
@@ -1710,7 +1821,7 @@ void LuaEntityAPI::StopFollowingThing_NonBlocking(CScriptThing* pMe, const std::
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1738,7 +1849,8 @@ void LuaEntityAPI::StopFollowingThing_NonBlocking(CScriptThing* pMe, const std::
 }
 
 void LuaEntityAPI::MoveToAndPickUpGenericBox_NonBlocking(CScriptThing* pMe, CScriptThing* pBox, int moveType, sol::optional<bool> avoidObstacles) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
@@ -1746,7 +1858,7 @@ void LuaEntityAPI::MoveToAndPickUpGenericBox_NonBlocking(CScriptThing* pMe, CScr
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1776,11 +1888,12 @@ void LuaEntityAPI::MoveToAndPickUpGenericBox_NonBlocking(CScriptThing* pMe, CScr
 }
 
 void LuaEntityAPI::DropGenericBox_NonBlocking(CScriptThing* pMe) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1805,7 +1918,8 @@ void LuaEntityAPI::DropGenericBox_NonBlocking(CScriptThing* pMe) {
 void LuaEntityAPI::FollowPreCalculatedRoute_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spRoute,
     int moveType, sol::optional<bool> avoidObstacles,
     sol::optional<bool> ignorePathPreferability) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
@@ -1814,7 +1928,7 @@ void LuaEntityAPI::FollowPreCalculatedRoute_NonBlocking(CScriptThing* pMe, const
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1846,7 +1960,8 @@ void LuaEntityAPI::FollowPreCalculatedRoute_NonBlocking(CScriptThing* pMe, const
 }
 
 bool LuaEntityAPI::IsFollowActionRunning_NonBlocking(CScriptThing* pMe, sol::object target_obj) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return false;
     }
 
@@ -1862,7 +1977,7 @@ bool LuaEntityAPI::IsFollowActionRunning_NonBlocking(CScriptThing* pMe, sol::obj
         return false;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1880,11 +1995,12 @@ bool LuaEntityAPI::IsFollowActionRunning_NonBlocking(CScriptThing* pMe, sol::obj
 }
 
 void LuaEntityAPI::Wait_NonBlocking(CScriptThing* pMe, float seconds) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1907,7 +2023,8 @@ void LuaEntityAPI::Wait_NonBlocking(CScriptThing* pMe, float seconds) {
 }
 
 void LuaEntityAPI::WaitForEntityToFinishPerformingTasks_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetEntity) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
@@ -1916,7 +2033,7 @@ void LuaEntityAPI::WaitForEntityToFinishPerformingTasks_NonBlocking(CScriptThing
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1940,11 +2057,12 @@ void LuaEntityAPI::WaitForEntityToFinishPerformingTasks_NonBlocking(CScriptThing
 }
 
 void LuaEntityAPI::ClearAllActions_NonBlocking(CScriptThing* pMe) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1967,11 +2085,12 @@ void LuaEntityAPI::ClearAllActions_NonBlocking(CScriptThing* pMe) {
 }
 
 void LuaEntityAPI::ClearAllActionsIncludingLoopingAnimations_NonBlocking(CScriptThing* pMe) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -1994,11 +2113,12 @@ void LuaEntityAPI::ClearAllActionsIncludingLoopingAnimations_NonBlocking(CScript
 }
 
 void LuaEntityAPI::UnsheatheWeapons_NonBlocking(CScriptThing* pMe) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -2021,7 +2141,8 @@ void LuaEntityAPI::UnsheatheWeapons_NonBlocking(CScriptThing* pMe) {
 }
 
 void LuaEntityAPI::SummonerLightningOrbAttackTarget_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         LogToFile("!!! ERROR: SummonerLightningOrbAttackTarget_NonBlocking - No control handle! Did you call AcquireControl()?");
         return;
     }
@@ -2032,7 +2153,7 @@ void LuaEntityAPI::SummonerLightningOrbAttackTarget_NonBlocking(CScriptThing* pM
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -2055,7 +2176,8 @@ void LuaEntityAPI::SummonerLightningOrbAttackTarget_NonBlocking(CScriptThing* pM
 }
 
 void LuaEntityAPI::FireProjectileWeaponAtTarget_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
@@ -2064,7 +2186,7 @@ void LuaEntityAPI::FireProjectileWeaponAtTarget_NonBlocking(CScriptThing* pMe, c
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -2086,11 +2208,71 @@ void LuaEntityAPI::FireProjectileWeaponAtTarget_NonBlocking(CScriptThing* pMe, c
     }
 }
 
+namespace {
+    // Opens a temporary movie sequence around standalone Speak / SpeakWithID calls when no outer movie is active,
+    // so CleanupMoviePImp_API runs and resets the dialogue camera instead of leaving the player stuck.
+    struct ScopedAutoMovieSequence {
+        CScriptGameResourceObjectMovieBase movie;
+        bool started = false;
+
+        explicit ScopedAutoMovieSequence(CGameScriptInterfaceBase* pInterface) {
+            memset(&movie, 0, sizeof(movie));
+            if (g_ActiveMovieSequenceCount == 0 && pInterface &&
+                StartMovieSequence_API && CleanupMoviePImp_API &&
+                CBaseObject_Construct_API && CBaseObject_Destroy_API && g_pMovieObjectVTable) {
+                CBaseObject_Construct_API(&movie);
+                movie.pVTable = g_pMovieObjectVTable;
+                movie.pImp.Data = nullptr;
+                movie.pImp.Info = nullptr;
+                FableString classStr("Class");
+                StartMovieSequence_API(pInterface, classStr, &movie);
+                ++g_ActiveMovieSequenceCount;
+                started = true;
+            }
+        }
+
+        ~ScopedAutoMovieSequence() {
+            if (started) {
+                if (CleanupMoviePImp_API) {
+                    CleanupMoviePImp_API(&movie.pImp);
+                }
+                if (g_ActiveMovieSequenceCount > 0) {
+                    --g_ActiveMovieSequenceCount;
+                }
+                if (CBaseObject_Destroy_API) {
+                    CBaseObject_Destroy_API(&movie);
+                }
+            }
+        }
+    };
+
+    void WaitForEntitySpeechCompletion(CScriptGameResourceObjectScriptedThing* pExpert,
+        CScriptGameResourceObjectScriptedThingVTable* pVTable,
+        CGameScriptInterfaceBase* pActualInterface,
+        const char* callerName)
+    {
+        if (pVTable->IsPerformingScriptTask) {
+            while (pExpert && pVTable->IsPerformingScriptTask(pExpert)) {
+                if (NewScriptFrame_API && pActualInterface) {
+                    NewScriptFrame_API(pActualInterface);
+                }
+                if (IsActiveThreadTerminating_API && pActualInterface && IsActiveThreadTerminating_API(pActualInterface)) {
+                    break;
+                }
+            }
+        }
+        else {
+            LogToFile(std::string("!!! WARNING: ") + callerName + " - IsPerformingScriptTask function pointer is null! Cannot block.");
+        }
+    }
+}
+
 void LuaEntityAPI::Speak_Blocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& dialogueKey,
     int selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade)
 {
     // 1. Check if we have the persistent handle
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         LogToFile("!!! ERROR: Speak_Blocking - No control handle! Did you call AcquireControl()?");
         return;
     }
@@ -2105,42 +2287,22 @@ void LuaEntityAPI::Speak_Blocking(CScriptThing* pMe, const std::shared_ptr<CScri
     CScriptThing* pTargetThing = spTargetThing.get();
 
     // 4. Get Expert and VTable from our existing handle
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
     if (pExpert && pVTable) {
-        // --- Issue Speak Command ---
         if (pVTable->Speak) {
             ETextGroupSelectionMethod eSelectMethod = static_cast<ETextGroupSelectionMethod>(selectionMethod);
+            CGameScriptInterfaceBase* pActualInterface = (g_pCurrentRunningEntityHost && g_pCurrentRunningEntityHost->pInterface)
+                ? g_pCurrentRunningEntityHost->pInterface
+                : m_pGameInterface;
 
+            ScopedAutoMovieSequence autoMovie(pActualInterface);
             try {
-                // Call the Speak function directly with the dialogueKey C-string matching the game binary
                 pVTable->Speak(pExpert, pTargetThing, dialogueKey.c_str(), eSelectMethod,
                     makeTargetListen, soundIn2D, overScreenFade);
-
-                // --- BLOCKING Wait Loop (Matching game disassembly: while IsPerformingScriptTask NewScriptFrame) ---
-                if (pVTable->IsPerformingScriptTask) {
-                    CGameScriptInterfaceBase* pActualInterface = m_pGameInterface;
-                    if (g_pCurrentRunningEntityHost && g_pCurrentRunningEntityHost->pInterface) {
-                        pActualInterface = g_pCurrentRunningEntityHost->pInterface;
-                    }
-
-                    while (pExpert && pVTable->IsPerformingScriptTask(pExpert)) {
-                        if (NewScriptFrame_API && pActualInterface) {
-                            NewScriptFrame_API(pActualInterface);
-                        }
-
-                        if (IsActiveThreadTerminating_API && pActualInterface && IsActiveThreadTerminating_API(pActualInterface)) {
-                            break;
-                        }
-                    }
-                }
-                else {
-                    LogToFile("!!! WARNING: Speak_Blocking - IsPerformingScriptTask function pointer is null! Cannot block.");
-                }
-                // --- End BLOCKING Wait Loop ---
-
+                WaitForEntitySpeechCompletion(pExpert, pVTable, pActualInterface, "Speak_Blocking");
             }
             catch (...) {
                 LogToFile("!!! EXCEPTION during Speak_Blocking call or wait loop!");
@@ -2155,8 +2317,74 @@ void LuaEntityAPI::Speak_Blocking(CScriptThing* pMe, const std::shared_ptr<CScri
     }
 }
 
+void LuaEntityAPI::SpeakWithID_Blocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, unsigned int dialogueID,
+    int selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade)
+{
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
+        LogToFile("!!! ERROR: SpeakWithID_Blocking - No control handle! Did you call AcquireControl()?");
+        return;
+    }
+
+    if (!NewScriptFrame_API || !IsActiveThreadTerminating_API) {
+        LogToFile("!!! ERROR: SpeakWithID_Blocking - Wait prerequisites not met (NewScriptFrame or IsActiveThreadTerminating_API missing)!");
+        return;
+    }
+
+    CScriptThing* pTargetThing = spTargetThing.get();
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
+        reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
+
+    if (pExpert && pVTable) {
+        if (pVTable->SpeakWithID) {
+            ETextGroupSelectionMethod eSelectMethod = static_cast<ETextGroupSelectionMethod>(selectionMethod);
+            CGameScriptInterfaceBase* pActualInterface = (g_pCurrentRunningEntityHost && g_pCurrentRunningEntityHost->pInterface)
+                ? g_pCurrentRunningEntityHost->pInterface
+                : m_pGameInterface;
+
+            ScopedAutoMovieSequence autoMovie(pActualInterface);
+            try {
+                pVTable->SpeakWithID(pExpert, pTargetThing, dialogueID, eSelectMethod,
+                    makeTargetListen, soundIn2D, overScreenFade);
+                WaitForEntitySpeechCompletion(pExpert, pVTable, pActualInterface, "SpeakWithID_Blocking");
+            }
+            catch (...) {
+                LogToFile("!!! EXCEPTION during SpeakWithID_Blocking call or wait loop!");
+            }
+        }
+        else {
+            LogToFile("!!! ERROR: SpeakWithID_Blocking - SpeakWithID function pointer is null in derived VTable!");
+        }
+    }
+    else {
+        LogToFile("!!! ERROR: SpeakWithID_Blocking - Failed to get valid Expert object or derived VTable from handle!");
+    }
+}
+
+void LuaEntityAPI::PerformExpression_WithControl(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& expressionName) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
+        LogToFile("!!! ERROR: PerformExpression_WithControl - No control handle! Did you call AcquireControl()?");
+        return;
+    }
+
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
+        reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
+
+    if (pExpert && pVTable && pVTable->PerformExpression) {
+        FableString fsExpr(expressionName.c_str());
+        pVTable->PerformExpression(pExpert, spTargetThing.get(), fsExpr);
+    }
+    else {
+        LogToFile("!!! ERROR: PerformExpression_WithControl - Invalid Expert object, VTable, or PerformExpression pointer!");
+    }
+}
+
 void LuaEntityAPI::Converse_NonBlocking(CScriptThing* pMe, const std::shared_ptr<CScriptThing>& spTargetThing, const std::string& dialogueKey) {
-    if (!m_pControlHandle || !m_pControlHandle->pImp.Data) {
+    CScriptGameResourceObjectScriptedThingBase* pHandle = GetControlHandle(pMe);
+    if (!pHandle || !pHandle->pImp.Data) {
         return;
     }
 
@@ -2180,7 +2408,7 @@ void LuaEntityAPI::Converse_NonBlocking(CScriptThing* pMe, const std::shared_ptr
         return;
     }
 
-    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(m_pControlHandle->pImp.Data);
+    CScriptGameResourceObjectScriptedThing* pExpert = reinterpret_cast<CScriptGameResourceObjectScriptedThing*>(pHandle->pImp.Data);
     CScriptGameResourceObjectScriptedThingVTable* pVTable = pExpert ?
         reinterpret_cast<CScriptGameResourceObjectScriptedThingVTable*>(pExpert->pVTable) : nullptr;
 
@@ -2255,6 +2483,9 @@ sol::table LuaEntityAPI::GetHomePos(CScriptThing* pMe, sol::this_state s) {
     pos_table["x"] = resultPos.x;
     pos_table["y"] = resultPos.y;
     pos_table["z"] = resultPos.z;
+    pos_table["X"] = resultPos.x;
+    pos_table["Y"] = resultPos.y;
+    pos_table["Z"] = resultPos.z;
 
     return pos_table;
 }
@@ -2349,6 +2580,34 @@ std::shared_ptr<CScriptThing> LuaEntityAPI::MsgWhoHitMe(CScriptThing* pMe) {
     return WrapScriptThingOutput(pResultBuffer);
 }
 
+sol::table LuaEntityAPI::MsgGetThingsKilled(CScriptThing* pMe, sol::this_state s) {
+    sol::state_view lua(s);
+    sol::table result = lua.create_table();
+    if (!pMe || !pMe->pVTable) return result;
+
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgGetThingsKilled) return result;
+
+    struct FableVectorULong {
+        unsigned long* _Myfirst = nullptr;
+        unsigned long* _Mylast  = nullptr;
+        unsigned long* _Myend   = nullptr;
+    };
+
+    FableVectorULong fableVec;
+    bool ok = pVTable->MsgGetThingsKilled(pMe, reinterpret_cast<std::vector<unsigned long>*>(&fableVec));
+    if (ok && fableVec._Myfirst && fableVec._Mylast) {
+        int idx = 1;
+        for (unsigned long* pCur = fableVec._Myfirst; pCur < fableVec._Mylast; ++pCur) {
+            result[idx++] = static_cast<unsigned int>(*pCur);
+        }
+    }
+    if (fableVec._Myfirst && Game_free) {
+        Game_free(fableVec._Myfirst);
+    }
+    return result;
+}
+
 bool LuaEntityAPI::MsgIsHitByHeroWithFlourish(CScriptThing* pMe) {
     if (!pMe || !pMe->pVTable) return false;
     CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
@@ -2375,6 +2634,16 @@ bool LuaEntityAPI::MsgIsHitByHeroWithWeapon(CScriptThing* pMe, const std::string
     FableString heroName("SCRIPT_NAME_HERO");
     FableString fsWeapon(weaponName.c_str());
     return pVTable->MsgIsHitByWithWeapon(pMe, heroName.get(), fsWeapon.get());
+}
+
+bool LuaEntityAPI::MsgIsHitByWithWeapon(CScriptThing* pMe, const std::string& attackerName, const std::string& weaponName) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitByWithWeapon) return false;
+
+    FableString fsAttacker(attackerName.c_str());
+    FableString fsWeapon(weaponName.c_str());
+    return pVTable->MsgIsHitByWithWeapon(pMe, fsAttacker.get(), fsWeapon.get());
 }
 
 sol::object LuaEntityAPI::MsgIsHitByHeroWithProjectileWeapon(CScriptThing* pMe, sol::this_state s) {
@@ -2420,6 +2689,14 @@ bool LuaEntityAPI::MsgIsUsedByHero(CScriptThing* pMe) {
 
     FableString heroName("SCRIPT_NAME_HERO");
     return pVTable->MsgIsUsedBy(pMe, heroName.get());
+}
+
+bool LuaEntityAPI::MsgHitEnemyWithMeleeWeapon(CScriptThing* pMe) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgHitEnemyWithMeleeWeapon) return false;
+
+    return pVTable->MsgHitEnemyWithMeleeWeapon(pMe);
 }
 
 bool LuaEntityAPI::MsgIsTriggeredByHero(CScriptThing* pMe) {
@@ -2523,6 +2800,14 @@ bool LuaEntityAPI::IsOpenDoor(CScriptThing* pMe) {
     return pVTable->IsOpenDoor(pMe);
 }
 
+bool LuaEntityAPI::IsSummonedCreature(CScriptThing* pMe) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->IsSummonedCreature) return false;
+
+    return pVTable->IsSummonedCreature(pMe);
+}
+
 void LuaEntityAPI::SetAsUsable(CScriptThing* pMe, bool isUsable) {
     if (!pMe || !pMe->pVTable) return;
     CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
@@ -2553,4 +2838,70 @@ void LuaEntityAPI::SetToKillOnLevelUnload(CScriptThing* pMe, bool shouldKill) {
     if (!pVTable->SetToKillOnLevelUnload) return;
 
     pVTable->SetToKillOnLevelUnload(pMe, shouldKill);
+}
+
+std::string LuaEntityAPI::GetName(CScriptThing* pMe) {
+    if (!pMe || !pMe->pVTable) return "";
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->GetName) return "";
+
+    const CCharString* pResult = pVTable->GetName(pMe);
+    if (pResult && pResult->pStringData && CCharString_ToConstChar_API) {
+        const char* text = CCharString_ToConstChar_API(pResult);
+        if (text) {
+            return std::string(text);
+        }
+    }
+    return "";
+}
+
+void LuaEntityAPI::SetDataString(CScriptThing* pMe, const std::string& dataString) {
+    if (!pMe || !pMe->pVTable) return;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->SetDataString) return;
+
+    FableString fsData(dataString.c_str());
+    pVTable->SetDataString(pMe, fsData.get());
+}
+
+bool LuaEntityAPI::IsBeingCarriedBy(CScriptThing* pMe, const std::string& carrierName) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->IsBeingCarriedBy) return false;
+
+    FableString fsCarrier(carrierName.c_str());
+    return pVTable->IsBeingCarriedBy(pMe, fsCarrier.get());
+}
+
+bool LuaEntityAPI::MsgIsHitByWithFlourish(CScriptThing* pMe, const std::string& hitterName) {
+    if (!pMe || !pMe->pVTable) return false;
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->MsgIsHitByWithFlourish) return false;
+
+    FableString fsHitter(hitterName.c_str());
+    return pVTable->MsgIsHitByWithFlourish(pMe, fsHitter.get());
+}
+
+std::string LuaEntityAPI::GetUniqueID(CScriptThing* pMe) {
+    if (!pMe || !pMe->pVTable) return "";
+    CScriptThingVTable* pVTable = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    if (!pVTable->GetPThingUniqueID) return "";
+
+    unsigned __int64 uid = pVTable->GetPThingUniqueID(pMe);
+    if (uid == 0) return "";
+    return std::to_string(uid);
+}
+
+bool LuaEntityAPI::IsEqualTo(CScriptThing* pMe, CScriptThing* pOther) {
+    if (!pMe || !pOther) return false;
+    if (pMe == pOther) return true;
+    if (!pMe->pVTable || !pOther->pVTable) return false;
+
+    CScriptThingVTable* pVTable1 = reinterpret_cast<CScriptThingVTable*>(pMe->pVTable);
+    CScriptThingVTable* pVTable2 = reinterpret_cast<CScriptThingVTable*>(pOther->pVTable);
+    if (!pVTable1->GetPThingUniqueID || !pVTable2->GetPThingUniqueID) return false;
+
+    unsigned __int64 uid1 = pVTable1->GetPThingUniqueID(pMe);
+    unsigned __int64 uid2 = pVTable2->GetPThingUniqueID(pOther);
+    return uid1 != 0 && uid1 == uid2;
 }

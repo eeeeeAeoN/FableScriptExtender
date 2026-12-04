@@ -7,17 +7,20 @@
 #include <variant>
 #include <mutex>
 
+class LuaQuestHost;
 class LuaQuestState;
 class LuaEntityHost;
 struct CPersistContext;
 
 struct EntityScriptData {
+    sol::state* pLuaState = nullptr;      // Non-owning pointer to parent LuaQuestHost's VM
+    LuaQuestHost* pParentHost = nullptr;  // Owning parent quest host
+    lua_State* threadState = nullptr;     // Dedicated coroutine stack for Init()/Main()
+    int threadRef = LUA_NOREF;            // Registry ref pinning threadState on parent mainL
     std::string scriptName;
-    LuaQuestState* pQuestState;
-    sol::environment env;
-    sol::protected_function luaMain;
+    LuaQuestState* pQuestState = nullptr;
+    sol::environment env;                 // Per-entity env with __index = parentQuestEnv (NO __newindex)
     bool errorLogged = false;
-    std::unique_ptr<sol::state> pLuaState;
 };
 
 class LuaManager {
@@ -29,10 +32,11 @@ public:
     void ClearAllEntityData();
     bool IsInitialized() const { return m_initialized; }
 
-    void RegisterBindingsInState(sol::state& lua);
+    std::shared_ptr<LuaEntityAPI> RegisterBindingsInState(sol::state& lua);
 
-    void RegisterEntityScriptData(LuaEntityHost* pHost, const std::string& scriptName, LuaQuestState* pQuestState);
+    void RegisterEntityScriptData(LuaEntityHost* pHost, const std::string& scriptName, LuaQuestHost* pParentQuest);
     void UnregisterEntityScriptData(LuaEntityHost* pHost);
+    void UnregisterEntitiesForParent(LuaQuestHost* pParentQuest);
     EntityScriptData* GetEntityScriptData(LuaEntityHost* pHost);
 
     void SetGlobalStateBool(const std::string& key, bool value);

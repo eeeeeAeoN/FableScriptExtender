@@ -250,26 +250,26 @@ struct CScriptGameResourceObjectScriptedThingBaseVTable {
     void(__thiscall* Validate)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                             // 0x04 (Index 1)
     void(__thiscall* SummonerLightningOrbAttackTarget)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget);                                       // 0x08 (Index 2)
     void(__thiscall* FireProjectileWeaponAtTarget)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget);                                           // 0x0C (Index 3)
-    void(__thiscall* MoveToPosition)(CScriptGameResourceObjectScriptedThingBase* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles); // 0x10 (Index 4)
-    void(__thiscall* MoveToThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing, float radius, EScriptEntityMoveType moveType, bool b1, bool b2, bool b3, bool b4); // 0x14 (Index 5)
-    void(__thiscall* FollowPreCalculatedRoute)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles); // 0x18 (Index 6)
-    void(__thiscall* FollowThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing, float distance, bool b1);                                    // 0x1C (Index 7)
+    void(__thiscall* MoveToPosition)(CScriptGameResourceObjectScriptedThingBase* This, const C3DVector* pPos, float proximity, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoidDynamicObstacles); // 0x10 (Index 4)
+    void(__thiscall* MoveToThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, float proximity, EScriptEntityMoveType moveType, bool wait, bool avoidDynamicObstacles, bool ignorePathPreferability, bool faceMovement); // 0x14 (Index 5)
+    void(__thiscall* FollowPreCalculatedRoute)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoidDynamicObstacles); // 0x18 (Index 6)
+    void(__thiscall* FollowThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, float followRange, bool avoidDynamicObstacles);                                    // 0x1C (Index 7)
     void(__thiscall* StopFollowingThing)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing);                                                      // 0x20 (Index 8)
     bool(__thiscall* IsFollowActionRunning)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pThing);                                                   // 0x24 (Index 9)
     void(__thiscall* ClearCommands)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                       // 0x28 (Index 10)
     void(__thiscall* WaitWhilePerformingTasks)(CScriptGameResourceObjectScriptedThingBase* This);                                                                            // 0x2C (Index 11)
     CScriptThing* (__thiscall* GetScriptThing)(CScriptGameResourceObjectScriptedThingBase* This, CScriptThing* pResult);                                                      // 0x30 (Index 12)
-    void(__thiscall* Speak)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, const char* dialogueKey, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3); // 0x34 (Index 13)
-    void(__thiscall* SpeakWithID)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, unsigned int dialogueID, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3); // 0x38 (Index 14)
-    void(__thiscall* AskHeroQuestion)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pHero, const char* questionKey, const CCharString* pOption1, const CCharString* pOption2, const CCharString* pOption3, bool b1, bool b2); // 0x3C (Index 15)
+    void(__thiscall* Speak)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pSpeakee, const char* pTextName, ETextGroupSelectionMethod selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade); // 0x34 (Index 13)
+    void(__thiscall* SpeakWithID)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pSpeakee, unsigned int textIndex, ETextGroupSelectionMethod selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade); // 0x38 (Index 14)
+    void(__thiscall* AskHeroQuestion)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pSpeakee, const char* pTextName, const CCharString* pButton1Response, const CCharString* pButton2Response, const CCharString* pButton3Response, bool makeTargetListen, bool soundIn2D); // 0x3C (Index 15)
     void(__thiscall* Converse)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptGameResourceObjectScriptedThingBase* pOther, const char* dialogueKey);        // 0x40 (Index 16)
     void(__thiscall* PerformExpression)(CScriptGameResourceObjectScriptedThingBase* This, const CScriptThing* pTarget, const CCharString* pExpressionName);                 // 0x44 (Index 17)
-    void(__thiscall* PlayAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnimName, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6, bool b7); // 0x48 (Index 18)
-    void(__thiscall* PlayCombatAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnimName, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6); // 0x4C (Index 19)
-    void(__thiscall* PlayLoopingAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnimName, int loopCount, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6, bool b7); // 0x50 (Index 20)
+    void(__thiscall* PlayAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnim, bool stayOnLastFrame, bool overwriteExistingActions, bool addAsQueuedAction, bool waitForAnimToFinish, bool usePhysics, bool updateCameraInSpeakAndWait, bool allowLooking); // 0x48 (Index 18)
+    void(__thiscall* PlayCombatAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnim, bool usePhysics, bool overwriteExistingActions, bool addAsQueuedAction, bool waitForAnimToFinish, bool updateCameraInSpeakAndWait, bool allowLooking); // 0x4C (Index 19)
+    void(__thiscall* PlayLoopingAnimation)(CScriptGameResourceObjectScriptedThingBase* This, const CCharString* pAnim, int numLoops, bool useMovement, bool overwriteExistingActions, bool addAsQueuedAction, bool waitForAnimToFinish, bool usePhysics, bool updateCameraInSpeakAndWait, bool allowLooking); // 0x50 (Index 20)
     void(__thiscall* ClearAllActions)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                     // 0x54 (Index 21)
     void(__thiscall* ClearAllActionsIncludingLoopingAnimations)(CScriptGameResourceObjectScriptedThingBase* This);                                                          // 0x58 (Index 22)
-    void(__thiscall* MoveToAndPickUpGenericBox)(CScriptGameResourceObjectScriptedThingBase* This, CScriptThing* pBox, EScriptEntityMoveType moveType, bool b1);            // 0x5C (Index 23)
+    void(__thiscall* MoveToAndPickUpGenericBox)(CScriptGameResourceObjectScriptedThingBase* This, CScriptThing* pBox, EScriptEntityMoveType moveType, bool avoidDynamicObstacles);            // 0x5C (Index 23)
     void(__thiscall* DropGenericBox)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                      // 0x60 (Index 24)
     void(__thiscall* UnsheatheWeapons)(CScriptGameResourceObjectScriptedThingBase* This);                                                                                    // 0x64 (Index 25)
     bool(__thiscall* IsPerformingScriptTask)(CScriptGameResourceObjectScriptedThingBase* This);                                                                             // 0x68 (Index 26)
@@ -470,26 +470,26 @@ typedef void(__thiscall* tCSGrost_Destructor)(void* This);
 typedef void(__thiscall* tCSGrost_Validate)(void* This);
 typedef void(__thiscall* tCSGrost_SummonerLightningOrbAttackTarget)(void* This, const CScriptThing* pTarget);
 typedef void(__thiscall* tCSGrost_FireProjectileWeaponAtTarget)(void* This, const CScriptThing* pTarget);
-typedef void(__thiscall* tCSGrost_MoveToPosition)(void* This, const C3DVector* pPos, float radius, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles);
-typedef void(__thiscall* tCSGrost_MoveToThing)(void* This,const CScriptThing* target,float proximity,EScriptEntityMoveType move_type,CTCScriptedControl* wait,bool avoid_dynamic_obstacles,bool ignore_path_preferability,bool face_movement); 
-typedef void(__thiscall* tCSGrost_FollowPreCalculatedRoute)(void* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoid_dynamic_obstacles);
-typedef void(__thiscall* tCSGrost_FollowThing)(void* This, const CScriptThing* pThing, float distance, bool b1);
+typedef void(__thiscall* tCSGrost_MoveToPosition)(void* This, const C3DVector* pPos, float proximity, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoidDynamicObstacles);
+typedef void(__thiscall* tCSGrost_MoveToThing)(void* This, const CScriptThing* pTarget, float proximity, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoidDynamicObstacles, bool ignorePathPreferability, bool faceMovement); 
+typedef void(__thiscall* tCSGrost_FollowPreCalculatedRoute)(void* This, const CScriptThing* pRoute, EScriptEntityMoveType moveType, CTCScriptedControl* wait, bool avoidDynamicObstacles);
+typedef void(__thiscall* tCSGrost_FollowThing)(void* This, const CScriptThing* pTarget, float followRange, bool avoidDynamicObstacles);
 typedef void(__thiscall* tCSGrost_StopFollowingThing)(void* This, const CScriptThing* pThing);
 typedef bool(__thiscall* tCSGrost_IsFollowActionRunning)(void* This, const CScriptThing* pThing);
 typedef void(__thiscall* tCSGrost_ClearCommands)(void* This);
 typedef void(__thiscall* tCSGrost_WaitWhilePerformingTasks)(void* This);
 typedef CScriptThing* (__thiscall* tCSGrost_GetScriptThing)(void* This, CScriptThing* pResult);
-typedef void(__thiscall* tCSGrost_Speak)(void* This, const CScriptThing* pTarget, const char* dialogueKey, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3);
-typedef void(__thiscall* tCSGrost_SpeakWithID)(void* This, const CScriptThing* pTarget, unsigned int dialogueID, ETextGroupSelectionMethod method, bool b1, bool b2, bool b3);
-typedef void(__thiscall* tCSGrost_AskHeroQuestion)(void* This, const CScriptThing* pHero, const char* questionKey, const CCharString* pOption1, const CCharString* pOption2, const CCharString* pOption3, bool b1, bool b2);
+typedef void(__thiscall* tCSGrost_Speak)(void* This, const CScriptThing* pSpeakee, const char* pTextName, ETextGroupSelectionMethod selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade);
+typedef void(__thiscall* tCSGrost_SpeakWithID)(void* This, const CScriptThing* pSpeakee, unsigned int textIndex, ETextGroupSelectionMethod selectionMethod, bool makeTargetListen, bool soundIn2D, bool overScreenFade);
+typedef void(__thiscall* tCSGrost_AskHeroQuestion)(void* This, const CScriptThing* pSpeakee, const char* pTextName, const CCharString* pButton1Response, const CCharString* pButton2Response, const CCharString* pButton3Response, bool makeTargetListen, bool soundIn2D);
 typedef void(__thiscall* tCSGrost_Converse)(void* This, const CScriptGameResourceObjectScriptedThingBase* pOther, const char* dialogueKey);
 typedef void(__thiscall* tCSGrost_PerformExpression)(void* This, const CScriptThing* pTarget, const CCharString* pExpressionName);
-typedef void(__thiscall* tCSGrost_PlayAnimation)(void* This,const CCharString* anim,bool stay_on_last_frame,CTCScriptedControl* overwrite_existing_actions,bool add_as_queued_action,bool wait_for_anim_to_finish,bool use_physics,bool anim_may_need_camera_position_updated,bool allow_looking);
-typedef void(__thiscall* tCSGrost_PlayCombatAnimation)(void* This,const CCharString* pAnimName,bool use_physics,void* overwrite_existing_actions,bool add_as_queued_action,bool wait_for_anim_to_finish,bool anim_may_need_camera_position_updated,bool allow_looking);
-typedef void(__thiscall* tCSGrost_PlayLoopingAnimation)(void* This,const CCharString* pAnimName,int num_loops,bool use_movement,void* overwrite_existing_actions,bool add_as_queued_action,bool wait_for_anim_to_finish,bool use_physics,bool anim_may_need_camera_position_updated,bool allow_looking);
+typedef void(__thiscall* tCSGrost_PlayAnimation)(void* This, const CCharString* pAnim, bool stayOnLastFrame, CTCScriptedControl* overwriteExistingActions, bool addAsQueuedAction, bool waitForAnimToFinish, bool usePhysics, bool updateCameraInSpeakAndWait, bool allowLooking);
+typedef void(__thiscall* tCSGrost_PlayCombatAnimation)(void* This, const CCharString* pAnim, bool usePhysics, void* overwriteExistingActions, bool addAsQueuedAction, bool waitForAnimToFinish, bool updateCameraInSpeakAndWait, bool allowLooking);
+typedef void(__thiscall* tCSGrost_PlayLoopingAnimation)(void* This, const CCharString* pAnim, int numLoops, bool useMovement, void* overwriteExistingActions, bool addAsQueuedAction, bool waitForAnimToFinish, bool usePhysics, bool updateCameraInSpeakAndWait, bool allowLooking);
 typedef void(__thiscall* tCSGrost_ClearAllActions)(void* This);
 typedef void(__thiscall* tCSGrost_ClearAllActionsIncludingLoopingAnimations)(void* This);
-typedef void(__thiscall* tCSGrost_MoveToAndPickUpGenericBox)(void* This,CScriptThing* pBox,EScriptEntityMoveType moveType,BOOL avoid_dynamic_obstacles);
+typedef void(__thiscall* tCSGrost_MoveToAndPickUpGenericBox)(void* This, CScriptThing* pBox, EScriptEntityMoveType moveType, BOOL avoidDynamicObstacles);
 typedef void(__thiscall* tCSGrost_DropGenericBox)(void* This);
 typedef void(__thiscall* tCSGrost_UnsheatheWeapons)(void* This);
 typedef bool(__thiscall* tCSGrost_IsPerformingScriptTask)(void* This);

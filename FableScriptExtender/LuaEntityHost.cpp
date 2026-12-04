@@ -2,20 +2,27 @@
 #include "LuaQuestHost.h"
 #include "LuaQuestState.h"
 #include "LuaManager.h" 
+#include "LuaEntityAPI.h"
 #include "GameInterface.h"
 #include <sstream> 
 
 thread_local LuaEntityHost* g_pCurrentRunningEntityHost = nullptr;
 
 void* __thiscall LuaEntityHost::Destructor(unsigned int flags) {
-    LogToFile("    (Entity) LuaEntityHost::Destructor called (flags=" + std::to_string(flags) + ")");
+    LogVerboseToFile("    (Entity) LuaEntityHost::Destructor called (flags=" + std::to_string(flags) + ")");
     if (flags & 1) {
         delete this;
+    }
+    else {
+        this->~LuaEntityHost();
     }
     return this;
 }
 
 void LuaEntityHost::Main() {
+    if (IsActiveThreadTerminating_Entity_API && IsActiveThreadTerminating_Entity_API(this)) {
+        return;
+    }
     if (m_pParentHost && IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&m_pParentHost->base)) {
         return;
     }
@@ -33,19 +40,32 @@ void LuaEntityHost::Main() {
 
     try {
         pData = LuaManager::GetInstance().GetEntityScriptData(this);
-        if (!pData || !pData->luaMain.valid()) {
+        if (!pData || !pData->pLuaState || !pData->threadState) {
             return;
         }
 
         scriptNameForLog = pData->scriptName;
 
-        sol::protected_function_result result = pData->luaMain(pData->pQuestState, &this->m_Me);
+        // Fetch Main() directly from the entity's own env (raw_get avoids inheriting parent quest's Main)
+        sol::environment threadEnv(pData->threadState, pData->env);
+        sol::optional<sol::protected_function> optMain = threadEnv.raw_get<sol::optional<sol::protected_function>>("Main");
+        if (!optMain || !optMain->valid()) {
+            return;
+        }
+        sol::protected_function luaMain = *optMain;
+
+        sol::protected_function_result result = luaMain(pData->pQuestState, this->m_spMe);
 
         if (!result.valid()) {
-            if (!pData->errorLogged) {
-                sol::error err = result;
-                LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + pData->scriptName + "': " + std::string(err.what()));
-                pData->errorLogged = true;
+            sol::error err = result;
+            std::string errWhat = err.what();
+            if (errWhat.find("SCRIPT_THREAD_TERMINATING") == std::string::npos) {
+                if (!pData->errorLogged) {
+                    LogToFile("!!! LUA RUNTIME ERROR in Main() of '" + pData->scriptName + "': " + errWhat);
+                    pData->errorLogged = true;
+                }
+            } else {
+                LogVerboseToFile("    (Entity) '" + pData->scriptName + "': Gracefully terminated via script thread termination.");
             }
         }
     }
@@ -58,22 +78,21 @@ void LuaEntityHost::Init() {
     EntityScriptData* pScriptData = nullptr;
     try {
         pScriptData = LuaManager::GetInstance().GetEntityScriptData(this);
-        if (!pScriptData || !pScriptData->pLuaState) { // <-- ADDED check for pLuaState
-            LogToFile("!!! ERROR: LuaEntityHost::Init - No script data or pLuaState!");
+        if (!pScriptData || !pScriptData->pLuaState || !pScriptData->threadState) {
+            LogToFile("!!! ERROR: LuaEntityHost::Init - No script data, pLuaState, or threadState!");
             return;
         }
 
         std::string scriptPath = GetScriptPath(pScriptData->scriptName);
-        LogToFile("    Loading entity script from: " + scriptPath);
+        LogVerboseToFile("    Loading entity script from: " + scriptPath);
 
-        // <-- MODIFY THIS LINE to use the entity's isolated state -->
         pScriptData->pLuaState->script_file(scriptPath, pScriptData->env);
 
-        sol::protected_function luaInit = pScriptData->env["Init"];
-        pScriptData->luaMain = pScriptData->env["Main"];
+        sol::environment threadEnv(pScriptData->threadState, pScriptData->env);
+        sol::optional<sol::protected_function> optInit = threadEnv.raw_get<sol::optional<sol::protected_function>>("Init");
 
-        if (luaInit.valid()) {
-            sol::protected_function_result result = luaInit(pScriptData->pQuestState, &this->m_Me);
+        if (optInit && optInit->valid()) {
+            sol::protected_function_result result = (*optInit)(pScriptData->pQuestState, this->m_spMe);
             if (!result.valid()) {
                 sol::error err = result;
                 LogToFile("!!! LUA RUNTIME ERROR in Init() of '" + pScriptData->scriptName + "': " + std::string(err.what()));
@@ -94,17 +113,18 @@ CScriptBase_Retail* LuaEntityHost::GetParentScript_Stub() {
 
 void LuaEntityHost::OnPersist(void* pCtx) {
     EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
-    if (!pData) {
-        LogToFile("--- Entity <Unknown>: C++ OnPersist triggered (Could not get script data). ---");
+    if (!pData || !pData->pLuaState) {
+        LogVerboseToFile("--- Entity <Unknown>: C++ OnPersist triggered (Could not get script data). ---");
         return;
     }
 
-    LogToFile("--- Entity '" + pData->scriptName + "': C++ OnPersist triggered. ---");
+    LogVerboseToFile("--- Entity '" + pData->scriptName + "': C++ OnPersist triggered. ---");
 
     try {
-        sol::protected_function luaOnPersist = pData->env["OnPersist"];
-        if (luaOnPersist.valid()) {
-            sol::protected_function_result result = luaOnPersist(pData->pQuestState, &this->m_Me, pCtx);
+        // Synchronous callback executes on mainL (via pData->env) using raw_get so parent quest's OnPersist is not inherited
+        sol::optional<sol::protected_function> optOnPersist = pData->env.raw_get<sol::optional<sol::protected_function>>("OnPersist");
+        if (optOnPersist && optOnPersist->valid()) {
+            sol::protected_function_result result = (*optOnPersist)(pData->pQuestState, this->m_spMe, pCtx);
             if (!result.valid()) {
                 sol::error err = result;
                 LogToFile("!!! LUA RUNTIME ERROR in OnPersist() of entity '" + pData->scriptName + "': " + std::string(err.what()));
@@ -116,6 +136,8 @@ void LuaEntityHost::OnPersist(void* pCtx) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaEntityHost::OnPersist for entity '" + pData->scriptName + "': " + std::string(e.what()));
         pData->errorLogged = true;
     }
+
+    LogVerboseToFile("--- Entity '" + pData->scriptName + "': C++ OnPersist completed. ---");
 }
 
 LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParentQuest, const CScriptThing* thing, const std::string& scriptName)
@@ -129,16 +151,48 @@ LuaEntityHost::LuaEntityHost(CScriptDataBase* pMasterData, LuaQuestHost* pParent
         this->m_Me.pImp.Info->RefCount++;
     }
 
-    LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest ? pParentQuest->GetQuestState() : nullptr);
+    CScriptThing* pOwnedMe = new CScriptThing();
+    pOwnedMe->pVTable = g_pCScriptThingVTable;
+    pOwnedMe->pImp.Data = this->m_Me.pImp.Data;
+    pOwnedMe->pImp.Info = this->m_Me.pImp.Info;
+    if (pOwnedMe->pImp.Info) {
+        pOwnedMe->pImp.Info->RefCount++;
+    }
+    this->m_spMe = std::shared_ptr<CScriptThing>(pOwnedMe, [](CScriptThing* p) {
+        if (!p) return;
+        if (p->pImp.Info) {
+            if (--p->pImp.Info->RefCount == 0) {
+                if (p->pImp.Info->DeleteFunc) {
+                    p->pImp.Info->DeleteFunc(p->pImp.Info->Data);
+                }
+                if (Game_free) {
+                    Game_free(p->pImp.Info);
+                }
+            }
+            p->pImp.Data = nullptr;
+            p->pImp.Info = nullptr;
+        }
+        delete p;
+    });
+
+    LuaManager::GetInstance().RegisterEntityScriptData(this, scriptName, pParentQuest);
 }
 
 LuaEntityHost::~LuaEntityHost() {
+    if (m_pParentHost && m_pParentHost->GetEntityAPI()) {
+        m_pParentHost->GetEntityAPI()->ReleaseControl(&this->m_Me);
+        if (this->m_spMe) {
+            m_pParentHost->GetEntityAPI()->ReleaseControl(this->m_spMe.get());
+        }
+    }
     if (this->m_Me.pImp.Info) {
         if (--this->m_Me.pImp.Info->RefCount == 0) {
             if (this->m_Me.pImp.Info->DeleteFunc) {
                 this->m_Me.pImp.Info->DeleteFunc(this->m_Me.pImp.Info->Data);
             }
-            operator delete(this->m_Me.pImp.Info);
+            if (Game_free) {
+                Game_free(this->m_Me.pImp.Info);
+            }
         }
         this->m_Me.pImp.Data = nullptr;
         this->m_Me.pImp.Info = nullptr;
@@ -148,17 +202,18 @@ LuaEntityHost::~LuaEntityHost() {
 
 void LuaEntityHost::OnPredicateFail_Stub() {
     EntityScriptData* pData = LuaManager::GetInstance().GetEntityScriptData(this);
-    if (!pData) {
-        LogToFile("    [LuaEntityHost::OnPredicateFail] CALLED! (No script data)");
+    if (!pData || !pData->pLuaState) {
+        LogVerboseToFile("    [LuaEntityHost::OnPredicateFail] CALLED! (No script data)");
         return;
     }
 
-    LogToFile("    [LuaEntityHost::OnPredicateFail] CALLED for '" + pData->scriptName + "'");
+    LogVerboseToFile("    [LuaEntityHost::OnPredicateFail] CALLED for '" + pData->scriptName + "'");
 
     try {
-        sol::protected_function luaOnPredicateFail = pData->env["OnPredicateFail"];
-        if (luaOnPredicateFail.valid()) {
-            sol::protected_function_result result = luaOnPredicateFail(pData->pQuestState, &this->m_Me);
+        // Synchronous callback executes on mainL (via pData->env) using raw_get so parent quest's callback is not inherited
+        sol::optional<sol::protected_function> optOnPredicateFail = pData->env.raw_get<sol::optional<sol::protected_function>>("OnPredicateFail");
+        if (optOnPredicateFail && optOnPredicateFail->valid()) {
+            sol::protected_function_result result = (*optOnPredicateFail)(pData->pQuestState, this->m_spMe);
             if (!result.valid()) {
                 sol::error err = result;
                 LogToFile("!!! LUA RUNTIME ERROR in OnPredicateFail() of entity '" + pData->scriptName + "': " + std::string(err.what()));
@@ -173,5 +228,5 @@ void LuaEntityHost::OnPredicateFail_Stub() {
 }
 
 void LuaEntityHost::OnInterrupted_Stub() {
-    LogToFile("    [LuaEntityHost::OnInterrupted] CALLED!");
+    LogVerboseToFile("    [LuaEntityHost::OnInterrupted] CALLED!");
 }

@@ -12,21 +12,24 @@
 #include <windows.h>
 #include <memory>
 
+struct FSEConfig {
+    bool useLuaScripts = true;
+    bool enableLogging = false;
+};
+
+extern FSEConfig g_fseConfig;
+extern std::string g_fseDllDir;
 extern std::string g_fseBasePath;
 void InitializeFSEPaths(HMODULE hMod);
+void LoadFSEConfig();
 std::string GetLogFilePath();
 std::string GetQuestsConfigPath();
 std::string GetScriptPath(const std::string& scriptFile);
 
-inline void LogToFile(const std::string& message) {
-    std::string logPath = GetLogFilePath();
-    if (logPath.empty()) return;
-
-    std::ofstream logfile(logPath, std::ios_base::app);
-    if (logfile.is_open()) {
-        logfile << message << std::endl;
-    }
-}
+void InitializeLogger();
+void ShutdownLogger();
+void LogToFile(const std::string& message);
+void LogVerboseToFile(const std::string& message);
 extern DWORD g_fableBase;
 
 template<typename T>
@@ -138,6 +141,7 @@ struct CScriptBase_Retail {
     char unknown2[4];                   // 0x3C (Padding to 0x40)
 };
 
+typedef CScriptDataBase* (__fastcall* tMasterDataAllocFunc)();
 typedef void* (__fastcall* tScriptAllocFunc)(CScriptDataBase*, CGameScriptInterfaceBase*);
 typedef void* (__fastcall* tEntityScriptAllocFunc)(void* a1, CScriptBase_Retail* parent, CScriptDataBase* pdata, const CScriptThing* thing);
 
@@ -145,7 +149,7 @@ tEntityScriptAllocFunc GetEntityAllocatorForScript(const std::string& scriptName
 
 struct CScriptInfo {
     void* pAllocFunc;
-    tScriptAllocFunc pAllocDataFunc;
+    tMasterDataAllocFunc pAllocDataFunc;
     CCharString Name;
     int ID;
     bool MasterScript;
@@ -186,6 +190,7 @@ typedef void(__thiscall* tCheckSection)(void* This, CCharString name);
 typedef void(__thiscall* tAddScript)(void* This, const CScriptInfo* script_info, CCharString section_name);
 typedef void(__fastcall* tSetScriptActiveStatus)(const CCharString* script_name, EScriptActiveStatus new_status);
 typedef void(__thiscall* tCScriptBase_Constructor)(CScriptBase_Retail* This);
+typedef void(__thiscall* tCScriptBase_Destructor)(CScriptBase_Retail* This);
 typedef void(__thiscall* tCSpawnedFunc_Constructor)(CSpawnedFunc* This, const CCharString* name, int unknown_zero);
 typedef void(__thiscall* tAddSpawnedFunction)(CScriptBase_Retail* This, CSpawnedFunc* pFunc, const CCharString* sectionName);
 typedef void(__thiscall* tShowMessageAndSuspend)(CGameScriptInterfaceBase* This, const CCharString* pMessage, float duration);
@@ -229,6 +234,9 @@ typedef void(__fastcall* tAddLogbookTutorialEntryPC)(const CCharString* pString)
 
 struct CWideString;
 typedef CWideString* (__thiscall* tCCharString_ToWideString)(const CCharString* This, CWideString* pOutResult);
+typedef CWideString* (__thiscall* tCWideString_DefaultCtor)(CWideString* This);
+typedef CWideString* (__thiscall* tCWideString_Assign)(CWideString* This, const CWideString* pOther);
+typedef CWideString* (__thiscall* tCWideString_AssignWChar)(CWideString* This, const wchar_t* pWideStr);
 typedef void (__thiscall* tCWideString_Destructor)(CWideString* This);
 
 extern t_malloc                         Game_malloc;
@@ -239,10 +247,11 @@ extern tCheckSection                    CheckSection;
 extern tAddScript                       AddScript;
 extern tSetScriptActiveStatus           SetScriptActiveStatus_Func;
 extern tCScriptBase_Constructor         CScriptBase_Construct;
+extern tCScriptBase_Destructor          CScriptBase_Destruct;
 extern tCSpawnedFunc_Constructor        CSpawnedFunc_Construct;
 extern tAddSpawnedFunction              AddSpawnedFunction_func;
 extern void* pEmptyDataAlloc;
-extern tScriptAllocFunc                 pSunnyvaleDataAlloc_func;
+extern tMasterDataAllocFunc             pSunnyvaleDataAlloc_func;
 extern CGameScriptInterfaceBase** g_pDSTGame;
 extern tRunCutsceneMacro                RunCutsceneMacro_Func;
 extern t_free                           Game_free;
@@ -264,6 +273,7 @@ extern tCBaseObject_AssignmentOperator CBaseObject_Assign_API;
 extern tCBaseObject_Destructor CBaseObject_Destroy_API;
 extern void** g_pMovieObjectVTable;
 extern tCleanupPImp CleanupMoviePImp_API;
+extern int g_ActiveMovieSequenceCount;
 extern tInitScriptObjectHelper1 InitScriptObjectHelper1_API;
 extern tInitScriptObjectHelper2 InitScriptObjectHelper2_API;
 extern tIsActiveThreadTerminating_Entity IsActiveThreadTerminating_Entity_API;
@@ -286,7 +296,11 @@ extern tAddLogbookStoryEntryString AddLogbookStoryEntryString_API;
 extern tAddLogbookTutorialEntry AddLogbookTutorialEntry_API;
 extern tAddLogbookTutorialEntryPC AddLogbookTutorialEntryPC_API;
 extern tCCharString_ToWideString CCharString_ToWideString_API;
+extern tCWideString_DefaultCtor CWideString_DefaultCtor_API;
+extern tCWideString_Assign CWideString_Assign_API;
+extern tCWideString_AssignWChar CWideString_AssignWChar_API;
 extern tCWideString_Destructor CWideString_Destructor_API;
+extern CWideString* g_pHackGameInfoString;
 
 std::shared_ptr<CScriptThing> WrapScriptThingOutput(CScriptThing* pThingBuffer);
 
@@ -321,6 +335,14 @@ public:
     FableString(const FableString&) = delete;
     FableString& operator=(const FableString&) = delete;
 };
+
+inline CCharString MakeOwnedCCharString(const char* str) {
+    CCharString cs = { 0 };
+    if (CCharString_Construct_Literal) {
+        CCharString_Construct_Literal(&cs, str ? str : "", -1);
+    }
+    return cs;
+}
 
 inline void AutoRegisterMain(CScriptBase_Retail* pScriptBase, void* pMainFunction) {
     CSpawnedFunc* pSpawnedFunc = (CSpawnedFunc*)Game_malloc(sizeof(CSpawnedFunc));

@@ -1,7 +1,9 @@
 #include "LuaQuestHost.h"
 #include "LuaQuestState.h"
 #include "LuaManager.h"
+#include "LuaEntityAPI.h"
 #include "GameInterface.h"
+#include <algorithm>
 
 typedef void(LuaQuestHost::* tThreadRunner)();
 
@@ -16,29 +18,34 @@ tThreadRunner g_threadRunnerPool[MAX_QUEST_THREADS] = {
 LuaQuestHost::LuaQuestHost(CScriptDataBase* data, CGameScriptInterfaceBase* interface, const std::string& scriptName)
     : m_scriptName(scriptName),
     m_pQuestState(nullptr),
-    m_pLuaState(std::make_unique<sol::state>()), // Create the isolated state
-    m_env(*m_pLuaState, sol::create, m_pLuaState->globals()), // Use the new state to init the env
+    m_pLuaState(std::make_unique<sol::state>()),
+    m_pEntityAPI(nullptr),
+    m_env(*m_pLuaState, sol::create, m_pLuaState->globals()),
     m_mainThreadState(nullptr),
     m_mainThreadRef(LUA_NOREF),
     m_activeSlots{ false }
 {
-    // Now that the state and env are created, open libs and register bindings
-    m_pLuaState->open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table);
-    LuaManager::GetInstance().RegisterBindingsInState(*m_pLuaState);
+    m_pLuaState->open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::table, sol::lib::package);
 
-    // Allocate dedicated coroutine stack for Main()
+    if (!g_fseBasePath.empty()) {
+        std::string normalizedBase = g_fseBasePath;
+        std::replace(normalizedBase.begin(), normalizedBase.end(), '\\', '/');
+        (*m_pLuaState)["package"]["path"] = normalizedBase + "/?.lua;" + normalizedBase + "/?/init.lua";
+    }
+
+    m_pEntityAPI = LuaManager::GetInstance().RegisterBindingsInState(*m_pLuaState);
+
     lua_State* mainL = m_pLuaState->lua_state();
     m_mainThreadState = lua_newthread(mainL);
     m_mainThreadRef = luaL_ref(mainL, LUA_REGISTRYINDEX);
 
-    // Continue with original constructor logic
     CScriptBase_Construct(&this->base);
 
     this->base.pVTable = g_LuaQuestHostVTable;
     this->pInterface = interface;
     this->m_pMasterData = static_cast<CQ_SunnyvaleMasterData*>(data);
     m_pQuestState = std::make_unique<LuaQuestState>(this, interface);
-    LogToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created, owning its state AND isolated Lua VM (Fiber-to-Lua-Thread enabled).");
+    LogVerboseToFile("    (Quest) LuaQuestHost for '" + scriptName + "' created (Shared Quest VM enabled).");
 }
 
 void LuaQuestHost::CleanupThreads() {
@@ -62,7 +69,20 @@ void LuaQuestHost::CleanupThreads() {
 }
 
 LuaQuestHost::~LuaQuestHost() {
+    // Run CScriptBase::~CScriptBase FIRST while m_pLuaState and m_pEntityAPI are still alive,
+    // so child LuaEntityHost instances cleanly unref their Lua threads and release control handles.
+    if (CScriptBase_Destruct) {
+        CScriptBase_Destruct(&this->base);
+    }
+    LuaManager::GetInstance().UnregisterEntitiesForParent(this);
     CleanupThreads();
+    if (m_pEntityAPI) {
+        m_pEntityAPI->ReleaseControl(nullptr);
+    }
+    m_env = sol::environment();
+    m_pQuestState.reset();
+    m_pEntityAPI.reset();
+    m_pLuaState.reset();
 }
 
 void LuaQuestHost::SetMasterData(CScriptDataBase* pdata)
@@ -75,11 +95,11 @@ const std::string& LuaQuestHost::GetScriptName() const {
 }
 
 void LuaQuestHost::Init() {
-    LogToFile("--- Quest '" + m_scriptName + "': C++ Init() phase ---");
+    LogVerboseToFile("--- Quest '" + m_scriptName + "': C++ Init() phase ---");
     try {
         std::string scriptPath = GetScriptPath(m_scriptName);
-        LogToFile("    Loading quest script from: " + scriptPath);
-        m_pLuaState->script_file(scriptPath, m_env); // <-- USE m_pLuaState
+        LogVerboseToFile("    Loading quest script from: " + scriptPath);
+        m_pLuaState->script_file(scriptPath, m_env);
 
         sol::protected_function luaInit = m_env["Init"];
         if (luaInit.valid()) {
@@ -99,7 +119,7 @@ void LuaQuestHost::Init() {
 }
 
 void LuaQuestHost::Main() {
-    LogToFile("--- Quest '" + m_scriptName + "': C++ Main() phase ---");
+    LogVerboseToFile("--- Quest '" + m_scriptName + "': C++ Main() phase ---");
     if (IsActiveThreadTerminating_Quest_API && IsActiveThreadTerminating_Quest_API(&this->base)) {
         return;
     }
@@ -119,7 +139,7 @@ void LuaQuestHost::Main() {
             }
         }
         else {
-            LogToFile("--- Quest '" + m_scriptName + "': No Lua Main() function found. ---");
+            LogVerboseToFile("--- Quest '" + m_scriptName + "': No Lua Main() function found. ---");
         }
     }
     catch (const std::exception& e) {
@@ -167,7 +187,7 @@ void LuaQuestHost::CreateThread(const std::string& luaFunctionName, const std::s
         pFunc->pOwnerScript = &this->base;
         FableString section(regionName.c_str());
         AddSpawnedFunction_func(&this->base, pFunc, section);
-        LogToFile(logMessage);
+        LogVerboseToFile(logMessage);
     }
     else {
         if (threadRef != LUA_NOREF) {
@@ -256,16 +276,18 @@ template<int N> void LuaQuestHost::ThreadRunner() {
 INST_TR_64(0)
 
 void* __thiscall LuaQuestHost::Destructor(unsigned int flags) {
-    LogToFile("    (Quest) LuaQuestHost::Destructor called for '" + m_scriptName + "' (flags=" + std::to_string(flags) + ")");
-    CleanupThreads();
+    LogVerboseToFile("    (Quest) LuaQuestHost::Destructor called for '" + m_scriptName + "' (flags=" + std::to_string(flags) + ")");
     if (flags & 1) {
         delete this;
+    }
+    else {
+        this->~LuaQuestHost();
     }
     return this;
 }
 
 void LuaQuestHost::OnPersist(void* pCtx) {
-    LogToFile("--- Quest '" + m_scriptName + "': C++ OnPersist() triggered. ---");
+    LogVerboseToFile("--- Quest '" + m_scriptName + "': C++ OnPersist() triggered. ---");
 
     try {
         sol::protected_function luaOnPersist = m_env["OnPersist"];
@@ -277,12 +299,14 @@ void LuaQuestHost::OnPersist(void* pCtx) {
             }
         }
         else {
-            LogToFile("--- Quest '" + m_scriptName + "': No Lua OnPersist() function found. ---");
+            LogVerboseToFile("--- Quest '" + m_scriptName + "': No Lua OnPersist() function found. ---");
         }
     }
     catch (const std::exception& e) {
         LogToFile("!!!!!!!!!! C++ EXCEPTION in LuaQuestHost::OnPersist for '" + m_scriptName + "': " + std::string(e.what()));
     }
+
+    LogVerboseToFile("--- Quest '" + m_scriptName + "': C++ OnPersist() completed. ---");
 }
 
 void LuaQuestHost::RegisterMain() { AutoRegisterMain(&this->base, GetMemberFunctionAddress(&LuaQuestHost::Main)); }

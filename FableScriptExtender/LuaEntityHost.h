@@ -2,6 +2,7 @@
 #include "FableAPI.h"
 #include "sol/sol.hpp"
 #include <string>
+#include <memory>
 
 class LuaQuestHost;
 class LuaQuestState;
@@ -17,6 +18,8 @@ public:
     LuaQuestHost* m_pParentHost;  // 0x14
     CScriptDataBase* pData;          // 0x18
     DWORD            unknown_1C;     // 0x1C
+    int              m_terminationFrameCount = 0;
+    std::shared_ptr<CScriptThing> m_spMe;
 
     void* __thiscall Destructor(unsigned int flags);
     void Main();
