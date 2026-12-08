@@ -782,22 +782,24 @@ function CheckFriendlyAttacks(quest)
             local warnings = quest:GetStateInt("HeroWarnings") or 0
             if warnings >= 3 then
                 quest:SetMasterGameState("GuildWarningOccuring", true)
-                while quest:GetMasterGameState("SkillTestOccuring") or quest:GetMasterGameState("WillTestOccuring") do
-                    if not quest:NewScriptFrame() then
-                        quest:SetMasterGameState("GuildWarningOccuring", false)
-                        return
+                if not (quest:GetMasterGameState("SkillTestOccuring") or quest:GetMasterGameState("WillTestOccuring")) then
+                    local maze = quest:GetThingWithScriptName("PreMeleeMaze")
+                    if quest:StartCutscene({ HERO = hero, MAZE = maze }, nil, false) then
+                        local conv = quest:AddNewConversation(hero, false, false)
+                        quest:AddLineToConversation(conv, "TEXT_QST_028_GUILD_SEAL_FOURTH_WARNING", hero, hero, false)
+                        quest:Pause(2.0)
+                        quest:FixMovieSequenceCamera(true)
+                        quest:RunCutscene("CS_GUILD_BADHERO", true, false)
+                        quest:FixMovieSequenceCamera(false)
+                        quest:EndCutscene()
                     end
-                end
-
-                local maze = quest:GetThingWithScriptName("PreMeleeMaze")
-                if quest:StartCutscene({ HERO = hero, MAZE = maze }, nil, false) then
-                    local conv = quest:AddNewConversation(hero, false, false)
-                    quest:AddLineToConversation(conv, "TEXT_QST_028_GUILD_SEAL_FOURTH_WARNING", hero, hero, false)
-                    quest:Pause(2.0)
-                    quest:FixMovieSequenceCamera(true)
-                    quest:RunCutscene("CS_GUILD_BADHERO", true, false)
-                    quest:FixMovieSequenceCamera(false)
-                    quest:EndCutscene()
+                else
+                    while quest:GetMasterGameState("SkillTestOccuring") or quest:GetMasterGameState("WillTestOccuring") do
+                        if not quest:NewScriptFrame() then
+                            quest:SetMasterGameState("GuildWarningOccuring", false)
+                            return
+                        end
+                    end
                 end
                 quest:SetStateInt("HeroWarnings", 0)
                 quest:SetMasterGameState("GuildWarningOccuring", false)
