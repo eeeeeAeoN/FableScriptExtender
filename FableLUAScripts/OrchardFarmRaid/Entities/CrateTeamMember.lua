@@ -119,7 +119,7 @@ function OnPredicateFail(quest, me)
     quest:SetStateInt(memberKey, (quest:GetStateInt(memberKey) or 0) - 1)
     quest:SetStateInt(stateKey, (quest:GetStateInt(stateKey) or 0) - 1)
 
-    if me:MsgIsKilledBy("") or me:IsDead() then
+    if me:MsgIsKilledBy("") then
         if TeamID == 1 then
             quest:SetMasterGameState("OrchardFarmBanditKilled", true)
         else
@@ -345,7 +345,7 @@ function Main(quest, me)
         end
 
         quest:FadeOutAndKillEntity(me, true, 3.0, true)
-        while StepFrame(quest, me) do end
+        while quest:NewScriptFrame(me) do end
     elseif not me:IsAlive() then
         OnPredicateFail(quest, me)
     end

@@ -1,6 +1,6 @@
 -- BanditCampBossBattle quest script (ported from NScript::CQ_BanditCampBossBattleScript)
 
-local SCRIPT_AI_PRIORITY_HIGHEST      = 5
+local SCRIPT_AI_PRIORITY_HIGHEST      = 4
 local HERO_ABILITY_SUMMON_SPELL       = 10
 local HERO_ABILITY_GHOST_SWORD_SPELL  = 15
 local MUSIC_SET_NULL                  = 1

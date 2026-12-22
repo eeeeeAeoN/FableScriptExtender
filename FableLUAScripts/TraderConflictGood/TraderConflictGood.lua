@@ -423,6 +423,7 @@ function Main(quest)
     local outroHero = quest:GetHero()
     local outroActors = (outroHero and not outroHero:IsNull()) and { HERO = outroHero } or {}
     quest:PlayCutscene("CS_TRADERCON_GOOD_OUTRO", outroActors, {}, {}, true)
+    quest:FadeScreenIn()
     S.OutroDone = true
 
     quest:SetQuestAsCompleted(activeQuest, true, true, false)

@@ -1,6 +1,6 @@
 -- CROWDBANDITS entity script (ported from NScript::CQ_BanditCampBossBattleScript::CCROWDBANDITS)
 
-local SCRIPT_AI_PRIORITY_HIGHEST   = 5
+local SCRIPT_AI_PRIORITY_HIGHEST   = 4
 local HERO_ABILITY_HEAL_LIFE_SPELL = 14
 local CUTSCENE_BEHAVIOUR_PAUSED    = 1
 
@@ -102,7 +102,7 @@ function Main(quest, me)
                 if king and not king:IsNull() and quest:IsDistanceBetweenThingsOver(me, king, 8.0) then
                     if math.random(0, 1) == 0 then
                         local anim = (math.random(0, 1) == 1) and "ST_WAVE_SPECIAL_01" or "SPECIAL_BOAST"
-                        me:PlayAnimation(anim, false, false, false)
+                        me:PlayAnimation_NonBlocking(anim, false, false, false)
                     end
                     if math.random(0, 7) == 0 then
                         local cid = quest:AddNewConversation(me, false, false)
@@ -116,7 +116,7 @@ function Main(quest, me)
                 else
                     if math.random(0, 1) == 0 then
                         local anim = (math.random(0, 1) == 1) and "ST_UNPERTURBED_GESTURE" or "COCKY"
-                        me:PlayAnimation(anim, false, false, false)
+                        me:PlayAnimation_NonBlocking(anim, false, false, false)
                     end
                     local snd = (math.random(0, 1) == 1) and "SND_CROWDLARGEBOASTREACT_02" or "SND_CROWDLARGEBOASTREACT_01"
                     quest:PlaySoundOnThing(me, snd)
@@ -126,16 +126,16 @@ function Main(quest, me)
                 if math.random(0, 1) == 0 then
                     if math.random(0, 1) == 1 then
                         if math.random(0, 1) == 1 then
-                            me:PlayAnimation("SCRIPT_SHOUT", false, false, false)
+                            me:PlayAnimation_NonBlocking("SCRIPT_SHOUT", false, false, false)
                         else
-                            me:PlayAnimation("ST_THREATEN", false, false, false)
+                            me:PlayAnimation_NonBlocking("ST_THREATEN", false, false, false)
                         end
                         if math.random(0, 3) == 0 then
                             local snd = (math.random(0, 1) == 1) and "SND_CROWDBOASTBOOS_02" or "SND_CROWDBOASTBOOS_01"
                             quest:PlaySoundOnThing(me, snd)
                         end
                     else
-                        me:PlayAnimation("SPECIAL_BOAST", false, false, false)
+                        me:PlayAnimation_NonBlocking("SPECIAL_BOAST", false, false, false)
                     end
                 end
             end
@@ -197,6 +197,7 @@ function Main(quest, me)
             if hero and not hero:IsNull() then
                 quest:GiveThingBestEnemyTarget(me, hero)
             end
+            quest:EntitySetAsUseMovementInActions(me, true)
             quest:EntitySetAbleToBeEngagedInCombat(me, true)
             me:ReleaseControl()
             if S.AngryBanditNeeded > 0 then

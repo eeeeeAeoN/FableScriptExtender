@@ -1,7 +1,7 @@
 -- BanditKing entity script (ported from NScript::CQ_BanditCampBossBattleScript::CBanditKing)
 
 local GROUP_SELECT_NONE            = 0
-local SCRIPT_AI_PRIORITY_HIGHEST   = 5
+local SCRIPT_AI_PRIORITY_HIGHEST   = 4
 local HERO_ABILITY_HEAL_LIFE_SPELL = 14
 
 local healthBarIndex = -1

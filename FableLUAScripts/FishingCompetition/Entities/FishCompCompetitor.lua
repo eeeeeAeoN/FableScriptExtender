@@ -1,7 +1,7 @@
 -- FishCompCompetitor entity script (ported from NScript::CV_FishingCompetitionScript::CFishCompCompetitor)
 
 local GROUP_SELECT_RANDOM_NO_REPEAT = 2
-local SCRIPT_AI_PRIORITY_HIGHEST    = 5
+local SCRIPT_AI_PRIORITY_HIGHEST    = 4
 local HERO_ABILITY_HEAL_LIFE_SPELL  = 14
 
 local function HitByHeroNonHeal(me)

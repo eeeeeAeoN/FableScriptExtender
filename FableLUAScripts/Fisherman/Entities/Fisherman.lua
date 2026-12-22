@@ -246,7 +246,7 @@ function Main(quest, me)
     end
 
     me:TakeExclusiveControl()
-    me:AcquireControl()
+    me:AcquireControl(2) -- SCRIPT_AI_PRIORITY_MEDIUM
 
     local chatterTimer = quest:RegisterTimer()
     quest:SetTimer(chatterTimer, F_FishermanIdleChatDelay)
@@ -304,7 +304,7 @@ function Main(quest, me)
                 quest:AddLineToConversation(convoID, textEntry, me, hero, false)
             end
 
-            me:PlayAnimation("SCRIPT_CHEER_1", false, false, true)
+            me:PlayAnimation_NonBlocking("SCRIPT_CHEER_1", false, false, false)
             quest:NewScriptFrame(me)
             while me:IsPerformingScriptTask() do
                 if not quest:NewScriptFrame(me) then
@@ -347,7 +347,7 @@ function Main(quest, me)
     -- =========================================================================
     if quest:GetStateInt("FishermanTasks") == 4 then
         me:TakeExclusiveControl()
-        me:AcquireControl()
+        me:AcquireControl(2) -- SCRIPT_AI_PRIORITY_MEDIUM
 
         local lookAtRiver = quest:GetThingWithScriptName("M_FishermanLookAtRiver")
         if lookAtRiver then

@@ -1,6 +1,6 @@
 -- FishCompOrganiser entity script (ported from NScript::CV_FishingCompetitionScript::CFishCompOrganiser)
 
-local SCRIPT_AI_PRIORITY_HIGHEST   = 5
+local SCRIPT_AI_PRIORITY_HIGHEST   = 4
 local HERO_ABILITY_HEAL_LIFE_SPELL = 14
 local ENTITY_MOVE_RUN              = 1
 

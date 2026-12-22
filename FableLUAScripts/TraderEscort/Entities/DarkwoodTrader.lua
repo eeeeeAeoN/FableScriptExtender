@@ -130,7 +130,7 @@ local function FollowHero(quest, me)
     local hero = quest:GetHero()
     if hero then
         quest:EntityFollowThing(me, hero, 3.0, true)
-        quest:SetEntityAsRegionFollowing(me, hero, true)
+        quest:SetEntityAsRegionFollowing(hero, me, true)
     end
 end
 
@@ -138,7 +138,7 @@ local function StopFollowingHero(quest, me)
     quest:EntityStopFollowing(me)
     local hero = quest:GetHero()
     if hero then
-        quest:SetEntityAsRegionFollowing(me, hero, false)
+        quest:SetEntityAsRegionFollowing(hero, me, false)
     end
 end
 
